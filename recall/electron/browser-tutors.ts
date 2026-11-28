@@ -1,3 +1,4 @@
+import {PracticeTimer} from '../src/core/practice-timer';
 import {BrowserWindow,WebContentsView,ipcMain,screen} from 'electron';
 import {spawn,type ChildProcess} from 'node:child_process';
 import {readFile} from 'node:fs/promises';
@@ -6,7 +7,6 @@ import {setTimeout as wait} from 'node:timers/promises';
 import {FocusGuard} from './focus-guard';
 import type {Store} from './store';
 import {clockDue,kyivDayKey,type ClockTime} from '../src/core/calendar';
-import {minuteMs} from '../src/core/tracks';
 import {SNOOZE_MS} from '../src/core/scheduler';
 
 export const BROWSER_TUTORS=['git','vim'] as const;
@@ -16,7 +16,7 @@ type Progress={done:number;total:number};
 type Endpoint={version:1;id:BrowserTutorId;pid:number;origin:string;token?:string};
 type Offer={day:string;offered:boolean;snoozedUntil?:number};
 type Schedule={version:1;offers:Partial<Record<BrowserTutorId,Offer>>};
-type Session={tutor:Tutor;window:BrowserWindow;site:WebContentsView;deadline:number;monotonicDeadline:number;closing:boolean;ready:boolean};
+type Session={tutor:Tutor;window:BrowserWindow;site:WebContentsView;timer:PracticeTimer;closing:boolean;ready:boolean};
 const file='schedules/browser-tutors.json';
 const page='recall://app/browser-tutor.html';
 const validOffer=(o:Offer)=>o&&/^\d{4}-\d{2}-\d{2}$/.test(o.day)&&typeof o.offered==='boolean'&&
@@ -38,7 +38,7 @@ export class BrowserTutors {
     store:Store;preloadRoot:string;isolated:boolean;testGuard:boolean;
     chat:(id:BrowserTutorId,value:unknown)=>Promise<unknown>;
     chatPreferences:(id:BrowserTutorId,value?:unknown)=>Promise<unknown>;
-    duration:(id:BrowserTutorId)=>number;startTime:(id:BrowserTutorId)=>ClockTime|null;
+    pauseMinutes:()=>number;duration:(id:BrowserTutorId)=>number;startTime:(id:BrowserTutorId)=>ClockTime|null;
     isAvailable:()=>boolean;beforeStart:()=>void;update:()=>void;warn:(message:string)=>void;
   }){}
 
@@ -70,19 +70,24 @@ export class BrowserTutors {
       if(run?.tutor.id!=='vim'||event.sender!==run.site.webContents||
           event.senderFrame!==run.site.webContents.mainFrame||!run.ready||run.closing)
         throw Error('Відкрий активну сесію Neovim Quest.');
-      if(action==='state')return {deadline:run.deadline};
+      if(action==='state')return run.timer.view(this.options.pauseMinutes());
       if(action==='finish')return this.finish();
+      if(action==='pause'||action==='resume')return this.pause(run,action==='resume');
       throw Error('Невідома дія Neovim Quest.');
     });
     ipcMain.handle('recall:tutor-state',event=>{
       if(event.sender===this.session?.window.webContents)return {
-        mode:'session',title:this.session.tutor.title,deadline:this.session.deadline,showBar:this.session.tutor.id!=='vim',
+        mode:'session',title:this.session.tutor.title,...this.session.timer.view(this.options.pauseMinutes()),showBar:this.session.tutor.id!=='vim',
       };
       if(event.sender===this.invitation?.window.webContents)return {mode:'invite',title:this.invitation.tutor.title};
       throw Error('Невідоме вікно тренажера.');
     });
     ipcMain.handle('recall:tutor-action',async(event,action:unknown)=>{
-      if(event.sender===this.session?.window.webContents&&action==='finish')return this.finish();
+      const run=this.session;
+      if(run&&event.sender===run.window.webContents){
+        if(action==='finish')return this.finish();
+        if(action==='pause'||action==='resume')return this.pause(run,action==='resume');
+      }
       if(event.sender!==this.invitation?.window.webContents||action!=='start'&&action!=='snooze')throw Error('Невідома дія тренажера.');
       const {tutor,day}=this.invitation;
       this.closeInvitation();
@@ -151,7 +156,11 @@ export class BrowserTutors {
   }
 
   async tick(now:Date,active:boolean){
-    if(this.session&&this.guard.active&&(now.getTime()>=this.session.deadline||performance.now()>=this.session.monotonicDeadline))this.release();
+    const run=this.session;
+    if(run?.ready){
+      run.timer.tick(now.getTime(),active&&run.window.isFocused());
+      if(this.guard.active&&run.timer.expired)this.release();
+    }
     const day=kyivDayKey(now);
     if(this.invitation&&this.invitation.day!==day)this.closeInvitation();
     if(this.options.isolated||this.checking||!active||this.busy||!this.options.isAvailable()||now.getTime()<this.probeAt)return;
@@ -223,8 +232,7 @@ export class BrowserTutors {
       const win=this.trusted({...geometry,frame:false,minWidth:560,minHeight:480,title:tutor.title});
       const site=new WebContentsView({webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false,
         preload:path.join(this.options.preloadRoot,'browser-tutor-site-preload.cjs'),partition:this.options.isolated?'tutor-test-'+id:'persist:recall-tutor-'+id}});
-      const duration=this.options.duration(id)*minuteMs;
-      const run:Session={tutor,window:win,site,deadline:Date.now()+duration,monotonicDeadline:performance.now()+duration,closing:false,ready:false};
+      const run:Session={tutor,window:win,site,timer:new PracticeTimer(this.options.duration(id)),closing:false,ready:false};
       this.session=run;
       win.contentView.addChildView(site);
       const layout=()=>{
@@ -286,9 +294,18 @@ export class BrowserTutors {
     if(result!==true)throw Error('Збереження не підтверджено. Спробуй ще раз після завершення дії в тренажері.');
   }
 
+  creditTest(ms:number){this.session?.timer.credit(ms);if(this.session?.timer.expired)this.release();}
+
+  private pause(run:Session,resume:boolean){
+    if(!run.ready||run.closing)throw Error('Сесія ще не готова.');
+    run.timer.pause(resume,this.options.pauseMinutes());
+    return run.timer.view(this.options.pauseMinutes());
+  }
+
   private async finish(){
     const run=this.session;
     if(!run||run.closing)return;
+    if(!run.timer.canExit)throw Error('Вийти можна після 15 активних хвилин.');
     run.closing=true;
     try{await this.flush(run);if(this.session===run)this.dispose();}
     finally{run.closing=false;}

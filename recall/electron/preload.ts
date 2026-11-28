@@ -9,6 +9,7 @@ const api:DesktopAPI={
   saveSession:session=>ipcRenderer.invoke('recall:save-session',session),finishSession:session=>ipcRenderer.invoke('recall:finish-session',session),
   sqlDraft:(id,index,answer)=>ipcRenderer.invoke('recall:sql-draft',id,index,answer),
   extendSession:session=>ipcRenderer.invoke('recall:extend-session',session),snooze:()=>ipcRenderer.invoke('recall:snooze'),previewWarning:()=>ipcRenderer.invoke('recall:preview-warning'),resumeDaily:()=>ipcRenderer.invoke('recall:resume-daily'),
+  sqlBreak:resume=>ipcRenderer.invoke('recall:sql-break',resume),
   sessionReady:sessionId=>ipcRenderer.invoke('recall:session-ready',sessionId),
   englishStart:(extend,lessonId)=>ipcRenderer.invoke('recall:english-start',extend,lessonId),englishAction:action=>ipcRenderer.invoke('recall:english-action',action),englishFinish:reason=>ipcRenderer.invoke('recall:english-finish',reason),
   englishPauseExtension:()=>ipcRenderer.invoke('recall:english-pause-extension'),

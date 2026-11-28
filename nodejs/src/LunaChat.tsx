@@ -1,3 +1,4 @@
+import {lunaSendKey} from '../../shared/luna-chat';
 import {LUNA_MAX,LUNA_MIN,lunaPreferences,lunaQuestion,type LunaOptions,type LunaPreferences} from '../../shared/luna-chat';
 import { useEffect, useRef, useState } from 'react';
 import type { Step } from './lib/progress';
@@ -382,7 +383,7 @@ export function LunaChat({
                 value={current.draft}
                 onChange={e => updateCurrent({ draft: e.target.value })}
                 onKeyDown={e => {
-                  if (e.key === 'Enter' && !e.shiftKey) {
+                  if (lunaSendKey(e.nativeEvent,'code')) {
                     e.preventDefault();
                     void submitQuestion();
                   }
@@ -418,6 +419,8 @@ export function LunaChat({
                 <button
                   className="button primary"
                   type="submit"
+                  title="Enter — надіслати · Shift+Enter — новий рядок"
+                  aria-keyshortcuts="Enter"
                   disabled={!!pendingQuestion || (!current.draft.trim() && !isBtwActive)}
                 >
                   {isBtwActive ? 'Запитати /бтв' : 'Запитати'}

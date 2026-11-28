@@ -1,3 +1,4 @@
+import {PracticeTimer} from '../src/core/practice-timer';
 import type {LunaModel} from '../../shared/luna-chat';
 import {isReviewCode} from '../../shared/node-code-review';
 import { app, BrowserWindow, ipcMain, screen, shell, type IpcMainInvokeEvent } from 'electron';
@@ -12,7 +13,7 @@ import { defaultDuration, defaultStart, minuteMs } from '../src/core/tracks';
 import { isClockTime, kyivDayKey, type ClockTime } from '../src/core/calendar';
 import path from 'node:path';
 import {
-  nodeInvitationDay, nightLessonGoal, reviewNightProgress, validNightDocument,
+  nodeInvitationDay, nodeInvitationResolved, nightLessonGoal, reviewNightProgress, validNightDocument,
   type CourseNight, type NightDocument, type NightRun, type NightSection,
 } from '../src/core/node-night';
 import { FocusGuard } from './focus-guard';
@@ -55,8 +56,7 @@ export class NodeNight {
   private promptNight: string | null = null;
   private preview = false;
   private loadTimer: ReturnType<typeof setTimeout> | null = null;
-  private cutoff: ReturnType<typeof setTimeout> | null = null;
-  private monotonicDeadline = 0;
+  private timer:PracticeTimer|null=null;
   private readonly origin: string;
   private readonly ai: NodeNightAI;
 
@@ -67,7 +67,7 @@ export class NodeNight {
     canOffer?: () => boolean;
     scheduledTime?: () => ClockTime|null|undefined;
     shutdown?: () => Promise<void>;
-    exerciseGuard?: boolean; testPort?: number; separateApiKey?: string; lunaModel?:()=>LunaModel|undefined; durationMinutes?: () => number;
+    pauseMinutes:()=>number; exerciseGuard?: boolean; testPort?: number; separateApiKey?: string; lunaModel?:()=>LunaModel|undefined; durationMinutes?: () => number;
   }) {
     this.ai = new NodeNightAI(options.store, options.englishAI, options.isolated, options.separateApiKey, options.lunaModel);
     const port = options.testPort;
@@ -194,7 +194,11 @@ export class NodeNight {
   }
 
   async tick(now: Date, active: boolean) {
-    if (this.running) this.applyDeadline(now.getTime());
+    if(this.running&&this.timer){
+      this.timer.tick(now.getTime(),active&&(this.phase==='editor'||!!this.browser?.isFocused()));
+      this.applyDeadline();
+      this.publish();
+    }
     if (this.checking) return;
     const start=this.startTime,night=nodeInvitationDay(now,start);
     if (this.invitation && !this.preview && night !== this.promptNight && !this.picking) this.closeInvitation();
@@ -205,23 +209,15 @@ export class NodeNight {
         await this.refresh();
       }
       if (this.options.isolated || this.busy || this.browser || !night ||
-          !active || !this.options.isAvailable() || this.options.canOffer?.()===false || night===this.document.offeredNight || this.document.runs.some(run=>run.night===night) || now.getTime() < this.setupProbeAt) return;
+          !active || !this.options.isAvailable() || this.options.canOffer?.()===false || nodeInvitationResolved(this.document,night) || now.getTime() < this.setupProbeAt) return;
       this.setupProbeAt = now.getTime() + 30_000;
       const canOffer=()=>this.startTime===start&&nodeInvitationDay(new Date(),start)===night&&this.options.isAvailable()&&this.options.canOffer?.()!==false;
       const status = await this.ensureCourse();
       if (!status.ready || !canOffer()) return;
       const course = await this.readCourse();
       if (!course.candidate || !canOffer()) return;
-      this.document.offeredNight = night;
-      this.document.choice = undefined;
-      await this.save();
-      if (!canOffer()) {
-        this.document.offeredNight = undefined;
-        await this.save();
-        return;
-      }
       this.options.beforeOffer();
-      this.openInvitation(night);
+      this.openInvitation(night,canOffer);
     } catch {
       // A temporarily unavailable course won't lock the screen or stop other schedules.
     } finally { this.checking = false; }
@@ -229,12 +225,14 @@ export class NodeNight {
 
   openSettings() {
     if (this.settingsWindow && !this.settingsWindow.isDestroyed()) { this.settingsWindow.focus(); return; }
-    const win = this.trustedWindow('node-night-settings.html', { width: 570, height: 510 });
+    const win = this.trustedWindow({ width: 570, height: 510 });
     this.settingsWindow = win;
     win.on('closed', () => { if (this.settingsWindow === win) this.settingsWindow = null; });
+    win.once('ready-to-show',()=>{if(!win.isDestroyed())win.show();});
+    void win.loadURL('recall://app/node-night-settings.html').catch(()=>{if(!win.isDestroyed())win.destroy();});
   }
 
-  private trustedWindow(file: string, options: Electron.BrowserWindowConstructorOptions) {
+  private trustedWindow(options: Electron.BrowserWindowConstructorOptions) {
     const win = new BrowserWindow({
       backgroundColor: '#1c241f', ...options, show: false, autoHideMenuBar: true,
       webPreferences: {
@@ -245,20 +243,18 @@ export class NodeNight {
     win.setMenu(null);
     win.webContents.setWindowOpenHandler(() => ({action:'deny'}));
     win.webContents.on('will-navigate', event => event.preventDefault());
-    win.once('ready-to-show', () => { if (!win.isDestroyed()) file === 'node-night.html' ? win.showInactive() : win.show(); });
-    void win.loadURL('recall://app/' + file).catch(() => { if (!win.isDestroyed()) win.destroy(); });
     return win;
   }
 
-  private openInvitation(night: string | null) {
+  private openInvitation(night: string | null,canShow=()=>true) {
     if (this.invitation || this.browser) return;
-    const area = screen.getPrimaryDisplay().workArea;
+    const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
     const width = Math.min(area.width - 24, 340);
     const height = 168;
-    const win = this.trustedWindow('node-night.html', {
+    const win = this.trustedWindow({
       width, height, x: area.x + area.width - width - 16, y: area.y + area.height - height - 16,
       frame: false, transparent: true, backgroundColor: '#00000000', hasShadow: false,
-      resizable: false, minimizable: false, maximizable: false, alwaysOnTop: true, skipTaskbar: true,
+      resizable: false, minimizable: false, maximizable: false, skipTaskbar: true,
     });
     this.promptNight = night;
     this.invitation = win;
@@ -266,10 +262,31 @@ export class NodeNight {
     win.on('closed', () => {
       if (this.invitation !== win) return;
       this.invitation = null;
-      if (!this.preview) { this.document.choice = 'dismiss'; void this.save().catch(() => {}); }
+      if (night&&this.document.offeredNight===night) { this.document.choice = 'dismiss'; void this.save().catch(() => {}); }
       this.preview = false;
       this.options.onStatus();
     });
+    const closeIfCurrent=()=>{
+      if(this.invitation!==win)return;
+      if(night===null&&!this.browser)this.preview=false;
+      this.closeInvitation();
+    };
+    const loadTimeout=setTimeout(closeIfCurrent,8000);
+    win.once('closed',()=>clearTimeout(loadTimeout));
+    win.webContents.once('render-process-gone',closeIfCurrent);
+    void win.loadURL('recall://app/node-night.html').then(async()=>{
+      clearTimeout(loadTimeout);
+      if(this.invitation!==win||win.isDestroyed())return;
+      if(!canShow()){this.closeInvitation();return;}
+      win.showInactive();
+      win.setAlwaysOnTop(true,'screen-saver');
+      if(!win.isVisible()||!win.isAlwaysOnTop()){closeIfCurrent();return;}
+      if(night){
+        this.document.offeredNight=night;
+        this.document.choice=undefined;
+        await this.save();
+      }
+    }).catch(closeIfCurrent);
     this.options.onStatus();
   }
 
@@ -330,7 +347,7 @@ export class NodeNight {
     win.webContents.on('will-navigate', (event, url) => { if (!allowedPage(url, this.origin)) event.preventDefault(); });
     win.webContents.on('before-input-event', (event, input) => this.guard.preventExitKey(event, input));
     win.on('close', event => {
-      if (this.guard.active) event.preventDefault();
+      if (this.guard.active||this.phase==='editor'&&!this.timer?.canExit) event.preventDefault();
     });
     win.on('leave-full-screen', () => { if (this.guard.active && !win.isDestroyed()) win.setFullScreen(true); });
     const restore = () => {
@@ -368,7 +385,7 @@ export class NodeNight {
     };
     this.running = run;
     this.stateProbeAt = 0;
-    this.monotonicDeadline = performance.now() + budget;
+    this.timer=new PracticeTimer(this.durationMinutes);
     if (!this.preview && !this.options.isolated) {
       this.document.runs = [...this.document.runs.slice(-365), run];
       try { await this.save(); } catch {
@@ -377,7 +394,6 @@ export class NodeNight {
     }
     if (!this.browser || this.running !== run) throw Error('Сесію вже закрито.');
     this.phase = 'learning';
-    this.cutoff = setTimeout(() => this.applyDeadline(Date.now()), budget);
     this.resume();
     this.publish();
     return this.view();
@@ -390,7 +406,7 @@ export class NodeNight {
     const goal = nightLessonGoal(run, course);
     const section: NightSection = goal.lectureRead ? 'practice' : 'lecture';
     const step = {...start, section, title:goal.lectureRead?'Виконай критерії практики й заверши урок':'Прочитай лекцію'};
-    return {deadline:run.deadline,phase:this.phase,step,...goal};
+    return {deadline:run.deadline,phase:this.phase,step,...goal,practice:this.timer?.view(this.options.pauseMinutes())};
   }
 
   private publish() {
@@ -398,8 +414,10 @@ export class NodeNight {
       this.browser.webContents.send('recall:node-state', this.view());
   }
 
-  private applyDeadline(now: number) {
-    if (!this.running || (now < this.running.deadline && performance.now() < this.monotonicDeadline) ||
+  async creditTest(ms:number){this.timer?.credit(ms);this.applyDeadline();await this.refresh();this.publish();}
+
+  private applyDeadline() {
+    if (!this.running || !this.timer?.expired ||
         this.phase === 'wrap-up' || this.phase === 'finished') return;
     this.phase = 'wrap-up';
     this.releaseScreens();
@@ -449,7 +467,7 @@ export class NodeNight {
   resume() {
     const win = this.browser;
     if (!win || win.isDestroyed() || !this.running) return;
-    this.applyDeadline(Date.now());
+    this.applyDeadline();
     if (this.phase === 'editor') this.phase = 'learning';
     if (this.phase === 'learning' && (this.options.exerciseGuard || !this.preview && !this.options.isolated)) {
       win.setBounds(screen.getPrimaryDisplay().bounds);
@@ -476,8 +494,8 @@ export class NodeNight {
 
   stop(outcome: NightRun['outcome'] = 'interrupted') {
     if (this.loadTimer) clearTimeout(this.loadTimer);
-    if (this.cutoff) clearTimeout(this.cutoff);
-    this.loadTimer = this.cutoff = null;
+    this.loadTimer = null;
+    this.timer=null;
     this.releaseScreens();
     const run = this.running;
     const win = this.browser;
@@ -500,9 +518,13 @@ export class NodeNight {
   private async act(action: unknown) {
     const run = this.running;
     if (!run || !this.browser || !this.course) throw Error('Нічна сесія закрита.');
-    this.applyDeadline(Date.now());
+    this.applyDeadline();
+    if(action==='pause'||action==='resume'){
+      if(this.phase==='learning'&&this.timer){this.timer.pause(action==='resume',this.options.pauseMinutes());this.publish();}
+      return;
+    }
     if (action === 'editor') {
-      if (this.phase !== 'learning' || !nightLessonGoal(run,this.course).lectureRead) return;
+      if (this.phase !== 'learning' || this.timer?.view(this.options.pauseMinutes()).pausedUntil || !nightLessonGoal(run,this.course).lectureRead) return;
       this.phase = 'editor';
       this.releaseScreens();
       this.browser.minimize();
@@ -512,9 +534,9 @@ export class NodeNight {
     if (action !== 'exit') throw Error('Невідома дія Node.js.');
     await this.refresh().catch(() => {});
     if (this.running !== run) return;
-    this.applyDeadline(Date.now());
-    if (this.phase !== 'wrap-up' && this.phase !== 'finished')
-      throw Error('Заверши урок або збережи частковий результат після закінчення часу.');
+    this.applyDeadline();
+    if(this.phase!=='finished'&&!this.timer?.canExit)
+      throw Error('Вийти можна після 15 активних хвилин або після завершення уроку.');
     this.stop(nightLessonGoal(run,this.course!).lessonDone ? 'finished' : 'partial');
   }
 

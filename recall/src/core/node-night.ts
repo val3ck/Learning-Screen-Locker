@@ -53,6 +53,10 @@ export function nodeInvitationDay(now:Date,start:ClockTime|null):string|null {
   return clockDue(now,start)?kyivDayKey(now):null;
 }
 
+export function nodeInvitationResolved(document:NightDocument,night:string){
+  return (document.offeredNight===night&&document.choice!==undefined)||document.runs.some(run=>run.night===night);
+}
+
 export function nightLessonGoal(run: NightRun, course: CourseNight) {
   const step = run.steps[0];
   const counts = course.lessonCounts?.[step.lessonId];

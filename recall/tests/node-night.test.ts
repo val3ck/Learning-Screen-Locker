@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  invitationNight, NIGHT_LIMIT, nightLessonGoal, reviewNightProgress, type NightRun, type NightStep,
+  invitationNight, nodeInvitationResolved, NIGHT_LIMIT, nightLessonGoal, reviewNightProgress, type NightRun, type NightStep,
 } from '../src/core/node-night';
 
 test('22:59 in Kyiv starts one night key through midnight and ends at 00:40', () => {
@@ -29,4 +29,14 @@ test('a 60-minute session follows one lesson, with one lecture and two checked c
   reviewNightProgress(run,finished);
   assert.equal(nightLessonGoal(run,finished).lessonDone,true);
   assert.equal(run.passed.at(-1),'lesson/check');
+});
+
+test('An unanswered invitation can be restored after restart without repeating an accepted or dismissed invitation',()=>{
+  const night='2026-11-25';
+  const doc={version:1 as const,enabled:true,offeredNight:night,runs:[]};
+  assert.equal(nodeInvitationResolved(doc,night),false);
+  for(const choice of ['learn','sleep','dismiss'] as const){
+    assert.equal(nodeInvitationResolved({...doc,choice},night),true);
+    assert.equal(nodeInvitationResolved({...doc,choice},'2026-11-26'),false);
+  }
 });

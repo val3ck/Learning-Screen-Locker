@@ -17,7 +17,7 @@ export interface SessionRecord {
   version:1; id:string; moduleId:string; contentVersion:string; dayKey:string; mode:'daily'|'practice'|'demo';
   startedAt:string; endedAt?:string; outcome?:'completed'|'surrendered'|'interrupted'|'technical';
   activeMs:number; currentIndex:number; tasks:Task[]; answers:string[]; hintLevels:number[];
-  solved:boolean[]; taskElapsedMs:number[]; attempts:Attempt[]; paused?:boolean; baseTaskCount?:number; durationMinutes?:number;
+  solved:boolean[]; taskElapsedMs:number[]; attempts:Attempt[]; pauseUntil?:number; paused?:boolean; baseTaskCount?:number; durationMinutes?:number;
 }
 export interface GenerationContext {confirmedTopicIds:string[]; history:Record<string,TopicHistory>; sessions:SessionRecord[]; now:string; seed:number;allowNewTopic?:boolean}
 export interface SolutionExample {id:string; title:string; code:string; explanation:string; whenToUse:string; requiredTopicIds:string[]}
@@ -64,6 +64,7 @@ export interface DesktopAPI {
   previewWarning():Promise<void>;
   resumeDaily():Promise<Bootstrap>;
   sessionReady(sessionId:string):Promise<void>;
+  sqlBreak(resume:boolean):Promise<SessionRecord>;
   englishStart(extend?:boolean,lessonId?:string):Promise<import('../modules/english/types').EnglishView>;
   englishPauseExtension():Promise<import('../modules/english/types').EnglishView>;
   englishInPlaceBreak(resume:boolean):Promise<import('../modules/english/types').EnglishView>;
@@ -80,5 +81,5 @@ export interface DesktopAPI {
   sqlChat(request:SQLChatRequest):Promise<SQLChatReply>;
   englishCheckLanguage(request:{key:string;attemptId?:string}):Promise<{view:import('../modules/english/types').EnglishView;report:import('../modules/english/types').EnglishLanguageReport}>;
   activity(kind:'interaction'|'playback'|'recording'|'waiting'|'idle'):Promise<void>;
-  onEvent(callback:(event:{type:'daily'|'progress'|'practice'|'tick'|'pause'|'schedule'|'english'; active?:boolean;clock?:{id:string;activeMs:number;taskElapsedMs:number[];breakRemainingMs?:number}})=>void):()=>void;
+  onEvent(callback:(event:{type:'daily'|'progress'|'practice'|'tick'|'pause'|'schedule'|'english'|'sql-state'; active?:boolean;clock?:{id:string;activeMs:number;taskElapsedMs:number[];breakRemainingMs?:number}})=>void):()=>void;
 }

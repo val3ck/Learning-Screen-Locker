@@ -4,7 +4,7 @@ export const LEARNING_TRACKS = [
   {
     id: 'postgresql', title: 'PostgreSQL', activity: 'Повторення SQL', defaultStart: 'activity',
     progressLabel: 'тем для практики', defaultMinutes: 15, minMinutes: 5, maxMinutes: 60,
-    durationHelp: 'Після цього можна зберегти й вийти. Якщо всі вправи готові, можна завершити раніше.',
+    durationHelp: 'Цільовий час повторення. Зберегти й вийти можна після 15 активних хвилин або після виконання вправ.',
   },
   {
     id: 'english', title: 'English', activity: 'Вивчення англійської', defaultStart: '19:00',

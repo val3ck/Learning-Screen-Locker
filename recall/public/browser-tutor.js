@@ -21,9 +21,16 @@ void api.state().then(state=>{
   $('title').textContent=state.title;
   $('bar').hidden=false;
   $('finish').onclick=()=>void send('finish',$('finish'));
-  const renderClock=()=>{
-    const left=Math.max(0,Math.ceil((state.deadline-Date.now())/1000));
-    $('clock').textContent=left?Math.floor(left/60)+':'+String(left%60).padStart(2,'0'):'Час вийшов';
+  const renderClock=async()=>{
+    const state=await api.state();
+    const paused=state.pausedUntil!==undefined;
+    const left=Math.max(0,Math.ceil((paused?state.pausedUntil-Date.now():state.remainingMs)/1000));
+    const clock=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');
+    $('clock').textContent=paused?'Пауза · '+clock:left?clock:'Час вийшов';
+    $('finish').hidden=!state.canExit;
+    $('pause').hidden=state.remainingMs===0;
+    $('pause').textContent=paused?'Продовжити зараз':'Пауза · '+state.pauseMinutes+' хв';
+    $('pause').onclick=()=>void send(paused?'resume':'pause',$('pause')).then(renderClock).catch(()=>{});
   };
-  renderClock();setInterval(renderClock,1000);
+  void renderClock().catch(()=>{});setInterval(()=>void renderClock().catch(()=>{}),1000);
 }).catch(error=>{$('result').textContent=error.message;$('result').hidden=false;});

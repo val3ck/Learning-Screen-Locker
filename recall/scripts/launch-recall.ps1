@@ -1,6 +1,15 @@
-param([switch]$PrintTarget, [switch]$PrepareOnly, [switch]$Background)
+param([switch]$PrintTarget, [switch]$PrepareOnly, [switch]$Background, [switch]$ReturnProcess)
 $ErrorActionPreference = 'Stop'
 $recallRoot = Split-Path -Parent $PSScriptRoot
+
+function Write-RecallLaunchLog([string]$message) {
+    if (-not $Background) { return }
+    try {
+        $logDir = Join-Path $env:LOCALAPPDATA 'SQL Recall'
+        New-Item -ItemType Directory -Path $logDir -Force | Out-Null
+        Add-Content -LiteralPath (Join-Path $logDir 'launcher.log') -Value ((Get-Date -Format o) + ' ' + $message)
+    } catch { }
+}
 $primaryRelease = Join-Path $recallRoot 'release/win-unpacked'
 $primaryExe = [IO.Path]::GetFullPath((Join-Path $primaryRelease 'SQL Recall.exe'))
 $primaryArchive = Join-Path $primaryRelease 'resources/app.asar'
@@ -72,11 +81,37 @@ try {
     if (-not $selected) { $selected = $candidates | Sort-Object -Property BuiltAt -Descending | Select-Object -First 1 }
     if (-not $selected) { throw 'SQL Recall.exe was not found. Build or restore the application first.' }
     if ($PrintTarget -or $PrepareOnly) { Write-Output $selected.Exe; return }
+    Remove-Item Env:ELECTRON_RUN_AS_NODE -ErrorAction SilentlyContinue
     if ($Background) {
-        Start-Process -FilePath $selected.Exe -ArgumentList '--background' -WindowStyle Hidden -WorkingDirectory $recallRoot
+        for ($attempt = 1; $attempt -le 2; $attempt++) {
+            $child = Start-Process -FilePath $selected.Exe -ArgumentList '--background' -WindowStyle Hidden -WorkingDirectory $recallRoot -PassThru
+            Write-RecallLaunchLog ('started ' + $child.Id + ' ' + $selected.Exe)
+            if (!$child.WaitForExit(3500)) {
+                if ($ReturnProcess) { Write-Output $child }
+                else {
+                    $monitor = Join-Path $PSScriptRoot 'watch-recall.ps1'
+                    $powershell = Join-Path $env:SystemRoot 'System32/WindowsPowerShell/v1.0/powershell.exe'
+                    $startTicks = $child.StartTime.ToUniversalTime().Ticks
+                    Start-Process -FilePath $powershell -ArgumentList @(
+                        '-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
+                        '-File', ('"' + $monitor + '"'), '-WatchPid', $child.Id, '-StartUtcTicks', $startTicks
+                    ) -WindowStyle Hidden -WorkingDirectory $recallRoot
+                }
+                break
+            }
+            if ($child.ExitCode -eq 0) {
+                Write-RecallLaunchLog 'background launch exited normally before monitoring'
+                break
+            }
+            Write-RecallLaunchLog ('early exit ' + $child.ExitCode)
+            if ($attempt -eq 2) { throw 'SQL Recall failed to start.' }
+        }
     } else {
         Start-Process -FilePath $selected.Exe -WorkingDirectory $recallRoot
     }
+} catch {
+    Write-RecallLaunchLog ('launcher error: ' + $_.Exception.Message)
+    throw
 } finally {
     if ($held) { $launchMutex.ReleaseMutex() }
     $launchMutex.Dispose()

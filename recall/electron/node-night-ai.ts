@@ -100,7 +100,7 @@ export class NodeNightAI {
   constructor(private store: Store, private englishAI: any, demo = false, private envKey?: string,private modelChoice:()=>LunaModel|undefined=()=>undefined) {
     this.demo = demo;
     const request = (url: string, options: RequestInit) => fetch(url, {
-      ...options, signal: AbortSignal.timeout(15_000),
+      ...options, signal: options.signal??AbortSignal.timeout(15_000),
     });
     this.sharedClient = new AI.EnglishAI({ statisticsPath: store.root, env: {}, fetchImpl: request });
     this.sharedClient.budgetFile = () => this.englishAI.budgetFile();
@@ -154,11 +154,12 @@ export class NodeNightAI {
     const provider = choice?.provider || 'openai';
     const routing = forLunaModel({ ...config, models: { ...config.models, openai: model } }, choice);
     const prompt = makeCodeReviewPrompt(code, lesson, keys);
-    const cacheKey = this.reviewCache.key(prompt, [[provider, routing.models[provider]]]);
+    const cacheKey = this.reviewCache.key(prompt, [[provider, routing.models[provider],
+      ...(choice?.effort||choice?.maxOutputTokens?[choice.effort,choice.maxOutputTokens]:[])]]);
     const cached = await this.reviewCache.read(cacheKey);
     if (cached) return cached;
     this.assertAvailable();
-    const raw = await this.generate(prompt, config, choice, separateKey);
+    const raw = await this.generate({...prompt,sessionScope:'node-review'}, config, choice, separateKey);
     const assessment = readCodeAssessment(raw, code, keys);
     await this.reviewCache.save(cacheKey, assessment);
     return assessment;
@@ -195,7 +196,7 @@ export class NodeNightAI {
       return cached;
     }
     if (this.demo) return 'Демо Luna. Сформулюй, що має робити твоя функція, і перевір один приклад.';
-    const result = await this.generate(prompt, config, choice, separateKey);
+    const result = await this.generate({...prompt,sessionScope:'node-chat:'+lessonScope}, config, choice, separateKey);
     const answer = cleanLunaText(trim(result?.answer,3500),3500,[...Object.values(config.keys) as string[],separateKey]);
     if (!answer) throw Error('Luna повернула порожню відповідь.');
     if (!parsed.btw&&!options) {
@@ -209,7 +210,7 @@ export class NodeNightAI {
   }
 
   private async generate(
-    prompt: { system: string; user: string; maxOutputTokens: number },
+    prompt: { system: string; user: string; maxOutputTokens: number; sessionScope?:string },
     config: ReturnType<NodeNightAI['englishAI']['config']>,
     choice: LunaModel | undefined,
     separateKey: string,
@@ -217,7 +218,9 @@ export class NodeNightAI {
     const provider=choice?.provider||'openai';
     if (provider==='openai'&&this.keyUnreadable && !this.envKey) throw Error('Окремий ключ не вдалося прочитати. Онови його в налаштуваннях Node.js.');
     const key=provider==='openai'?separateKey||config.keys.openai:config.keys[provider];
-    if (!key) throw Error('Спочатку підключи ключ у «Нічний Node.js · налаштування».');
+    if (!key) throw Error(provider==='opencode-go'
+      ? 'Додай ключ у Recall → Налаштування → OpenCode Go.'
+      : 'Спочатку підключи ключ для вибраного провайдера.');
     if (provider==='openai'&&!separateKey && !config.complimentaryEnrolled)
       throw Error('Спільний ключ потребує підтвердженої акційної квоти в English. Можна додати окремий ключ.');
     const client = provider==='openai'&&separateKey ? this.ownClient : this.sharedClient;

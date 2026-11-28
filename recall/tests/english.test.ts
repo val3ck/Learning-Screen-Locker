@@ -74,7 +74,9 @@ test('English: resuming an older attempt parks the course bookmark and preserves
   const next=c.view().attempt!;assert.notEqual(next.lessonId,original.lessonId);
   answer(c,'review-0','This stays in lesson two.');c.pause();c.startSavedLesson(original.lessonId,'practice');
   assert.equal(c.view().attempt!.id,original.id);assert.equal(c.view().attempt!.answers['review-0'],'This stays in lesson one.');
-  answer(c,'review-0','New draft for lesson one.');c.dispatch({type:'save-and-exit'});
+  answer(c,'review-0','New draft for lesson one.');
+  assert.throws(()=>c.dispatch({type:'save-and-exit'}),/15 active minutes/);
+  credit(c,15*60000);c.dispatch({type:'save-and-exit'});
   assert.equal(c.view().attempt!.id,next.id);assert.equal(c.view().attempt!.answers['review-0'],'This stays in lesson two.');
   const restored=new EnglishController(validateEnglishDocument(c.document),()=>at());
   assert.equal(restored.view().savedWork?.find(a=>a.id===original.id)?.answers['review-0'],'New draft for lesson one.');

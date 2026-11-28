@@ -17,7 +17,7 @@ export function tutorChat(context) {
         <label>Контекст <select aria-label="Кількість повідомлень у контексті"></select></label>
         <button type="button" data-chat="clear">Очистити чат</button>
         <button type="button" data-chat="minimal" title="Стислі відповіді Luna" aria-pressed="true">Стисло</button>
-        <button type="submit">Запитати</button>
+        <button type="submit" title="Enter — надіслати · Shift+Enter — новий рядок" aria-keyshortcuts="Enter">Запитати</button>
       </div>
       <p class="tutor-luna-status" role="status"></p>
     </form>`;
@@ -84,6 +84,11 @@ export function tutorChat(context) {
     if (scope !== current.id) {scope = current.id;reset();}
     return current;
   }
+  input.addEventListener('keydown',event=>{
+    if(event.key==='Enter'&&!event.shiftKey&&!event.ctrlKey&&!event.altKey&&!event.metaKey&&!event.isComposing&&!event.repeat){
+      event.preventDefault();form.requestSubmit();
+    }
+  });
   form.addEventListener('submit', async event => {
     event.preventDefault();
     const current = refresh();

@@ -24,6 +24,7 @@ export interface NightView {
   criteriaDone: number;
   criteriaRequired: number;
   lessonDone: boolean;
+  practice?:{remainingMs:number;pausedUntil?:number;canExit:boolean;pauseMinutes:number};
 }
 type Ask = { lesson: string; section: Step; question: string; code: string; btw?: boolean; luna?:LunaOptions };
 declare global {
@@ -31,7 +32,7 @@ declare global {
     recallNode?: {
       ready(): Promise<NightView>;
       subscribe(render: (state: NightView) => void): () => void;
-      act(action: 'editor' | 'exit'): Promise<void>;
+      act(action: 'editor' | 'exit' | 'pause' | 'resume'): Promise<void>;
       ask(request: Ask): Promise<string | { answer: string; provider?: string; model?: string }>;
       review(request: { lesson: string; code: string }): Promise<CodeAssessment>;
     };
@@ -65,23 +66,26 @@ export function NightPanel({ view, save, lunaOpen, onToggleLuna }: {
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, []);
-  const seconds = Math.max(0, Math.ceil((view.deadline - now) / 1000));
-  const elapsed = view.phase === 'wrap-up' || seconds === 0 && view.deadline !== 0;
-  const canExit = elapsed || view.lessonDone;
+  const paused = view.practice?.pausedUntil!==undefined;
+  const remaining = paused?view.practice!.pausedUntil!-now:view.practice?.remainingMs??view.deadline-now;
+  const seconds = Math.max(0,Math.ceil(remaining/1000));
+  const elapsed = view.phase === 'wrap-up';
+  const canExit = view.lessonDone || (view.practice?.canExit??elapsed);
   const time = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
-  async function act(action: 'editor' | 'exit') {
+  async function act(action: 'editor' | 'exit' | 'pause' | 'resume') {
     try { setError(''); await save(); await window.recallNode!.act(action); }
     catch (e) { setError((e as Error).message); }
   }
   return <aside className="night-bar" aria-label="Нічна сесія Node.js">
     <div className="night-bar-content">
       <div>
-        <strong>{view.lessonDone ? 'Урок завершено' : elapsed ? 'Час минув — можна закруглятись' : 'Node.js · ' + time}</strong>
+        <strong>{view.lessonDone ? 'Урок завершено' : elapsed ? 'Час минув — можна закруглятись' : (paused?'Пауза · ':'Node.js · ') + time}</strong>
         <p>{view.lessonDone ? view.step.lesson : elapsed ? 'Можна зберегти частковий результат.' : view.step.title}</p>
         <p className="night-counts">Лекція {view.lectureRead ? 1 : 0}/1 · Практика {Math.min(view.criteriaDone, view.criteriaRequired)}/{view.criteriaRequired}</p>
       </div>
       <div className="night-actions">
-        {!canExit && view.lectureRead && <button className="button secondary" onClick={() => void act('editor')}>Практика в редакторі</button>}
+        {view.phase==='learning'&&view.practice&&<button className="button secondary" onClick={()=>void act(paused?'resume':'pause')}>{paused?'Продовжити зараз':'Пауза · '+view.practice.pauseMinutes+' хв'}</button>}
+        {!paused && view.phase==='learning' && view.lectureRead && <button className="button secondary" onClick={() => void act('editor')}>Практика в редакторі</button>}
         {canExit && <button className="button secondary" onClick={() => void act('exit')}>Зберегти й вийти</button>}
         {onToggleLuna && <button className="button secondary" aria-expanded={!!lunaOpen} aria-controls="node-chat-panel" onClick={onToggleLuna}>Luna</button>}
       </div>

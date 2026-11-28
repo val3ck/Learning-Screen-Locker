@@ -1,3 +1,4 @@
+import {lunaSendKey} from '../../../../shared/luna-chat';
 import {LUNA_MAX,lunaQuestion,type LunaOptions} from '../../../../shared/luna-chat';
 import {localLunaPreferences,lunaControls,showLunaBtw} from '../../luna-controls';
 import {chatMarkup} from '../../chat-markup';
@@ -33,7 +34,7 @@ export class EnglishLunaChat {
           <div class="sql-chat-messages" role="log" aria-label="Luna task help" hidden></div>
           <div class="luna-btw" role="status" hidden></div>
           <form><label for="en-luna-question">Your question</label><textarea id="en-luna-question" rows="2" maxlength="${LUNA_INPUT_LIMIT}" placeholder="What should I clarify in my answer?"></textarea>
-            <div class="sql-chat-actions"><p class="sql-chat-status" role="status"></p><button type="submit" class="button primary">Ask Luna</button></div></form>
+            <div class="sql-chat-actions"><p class="sql-chat-status" role="status"></p><button type="submit" class="button primary" title="Ctrl + Enter — send · Enter — new line" aria-keyshortcuts="Control+Enter">Ask Luna</button></div></form>
         </div>
       </section>`;
     this.select=this.widget.querySelector('select')!;
@@ -52,6 +53,7 @@ export class EnglishLunaChat {
     });
     this.select.addEventListener('change',()=>{this.input.value='';this.status('');this.update();});
     const form=this.widget.querySelector('form')!;
+    this.input.addEventListener('keydown',event=>{if(lunaSendKey(event,'text')){event.preventDefault();form.requestSubmit();}});
     form.before(lunaControls(this.prefs,value=>{this.prefs=localLunaPreferences('english',value);this.update();},()=>{
       if(this.pending)return;
       this.conversations.delete(this.thread());this.side.delete(this.thread());this.input.value='';this.status('');this.update();

@@ -123,6 +123,14 @@ try{
   const checked=await gitApi({type:'check'});
   assert.equal(checked.done,true);
   assert.equal((await dashboard.evaluate(()=>window.recall.trackProgress())).git.done,1);
+  assert.equal(await gitControls.locator('#finish').isVisible(),false);
+  await gitControls.locator('#pause').click();
+  await gitControls.getByRole('button',{name:'Продовжити зараз'}).waitFor();
+  await app.evaluate(()=>globalThis.__recallTutorCredit(16*60_000));
+  assert.equal(await gitControls.locator('#finish').isVisible(),false);
+  await gitControls.locator('#pause').click();
+  await gitControls.getByRole('button',{name:/Пауза/}).waitFor();
+  await app.evaluate(()=>globalThis.__recallTutorCredit(15*60_000));
   await gitControls.getByRole('button',{name:'Зберегти й вийти'}).click();
   await until(()=>gitControls.isClosed(),'Git saved and closed');
 
@@ -134,6 +142,13 @@ try{
   assert.equal(await vimControls.locator('#bar').isVisible(),false);
   assert.equal(await site(vim.origin,'typeof window.require'),'undefined');
   await verifyLuna(vim.origin,'#menu-toggle','[data-tab="luna"]');
+  const vimState=JSON.parse(await site(vim.origin,'window.recallVimSession.state().then(JSON.stringify)'));
+  assert.equal(vimState.canExit,false);
+  await site(vim.origin,'window.recallVimSession.pause(false)');
+  await app.evaluate(()=>globalThis.__recallTutorCredit(16*60_000));
+  assert.equal(JSON.parse(await site(vim.origin,'window.recallVimSession.state().then(JSON.stringify)')).canExit,false);
+  await site(vim.origin,'window.recallVimSession.pause(true)');
+  await app.evaluate(()=>globalThis.__recallTutorCredit(15*60_000));
   await finishVim(vim.origin);
   await until(()=>vimControls.isClosed(),'Vim saved and closed');
 

@@ -1,3 +1,4 @@
+import {lunaSendKey} from '../../shared/luna-chat';
 import {LUNA_MAX,lunaQuestion} from '../../shared/luna-chat';
 import {localLunaPreferences,lunaControls,showLunaBtw} from './luna-controls';
 import {SQL_CHAT_QUESTION_LIMIT, type SQLChatReply, type SQLChatRequest} from './core/contracts';
@@ -48,7 +49,7 @@ export class SQLChatView {
           <form>
             <label for="sql-chat-question">Твоє запитання</label>
             <textarea id="sql-chat-question" rows="2" maxlength="${SQL_CHAT_QUESTION_LIMIT}" placeholder="Наприклад, чому в результаті дублікати?"></textarea>
-            <div class="sql-chat-actions"><p class="sql-chat-status" role="status"></p><button class="button primary" type="submit">Запитати</button></div>
+            <div class="sql-chat-actions"><p class="sql-chat-status" role="status"></p><button class="button primary" type="submit" title="Enter — надіслати · Shift+Enter — новий рядок" aria-keyshortcuts="Enter">Запитати</button></div>
           </form>
         </div>
       </section>`;
@@ -59,6 +60,7 @@ export class SQLChatView {
     const log=panel.querySelector<HTMLElement>('.sql-chat-messages')!;
     const form=panel.querySelector<HTMLFormElement>('form')!;
     const question=form.querySelector('textarea')!;
+    question.addEventListener('keydown',event=>{if(lunaSendKey(event,'code')){event.preventDefault();form.requestSubmit();}});
     const button=form.querySelector('button')!;
     const status=form.querySelector<HTMLElement>('[role="status"]')!;
     const side=panel.querySelector<HTMLElement>('.luna-btw')!;

@@ -1,3 +1,4 @@
+import {canExitPractice} from './practice-timer';
 import type {Attempt,ExecutionResult,LearningModule,ModuleState,SessionRecord,Task} from './contracts';
 import {daysAfter} from './calendar';
 import {defaultDuration,minuteMs} from './tracks';
@@ -36,7 +37,7 @@ export function addSpeedBonus(module:LearningModule,state:ModuleState,sessions:S
 export function sqlDuration(session:Pick<SessionRecord,'durationMinutes'>):number {
   return session.durationMinutes??defaultDuration('postgresql');
 }
-export function canSurrender(session:SessionRecord):boolean{return session.activeMs>=sqlDuration(session)*minuteMs;}
+export function canSurrender(session:SessionRecord):boolean{return canExitPractice(session.activeMs);}
 export function surrenderMessage(session:SessionRecord):string|null{return canSurrender(session)&&session.currentIndex<session.tasks.length-1?'Можна завершити на сьогодні. Виконані вправи збережуться, до решти повернемося іншим разом.':null;}
 export function recordAttempt(session:SessionRecord,result:ExecutionResult,check:boolean,now=new Date()):void {
   const i=session.currentIndex;const task=session.tasks[i];

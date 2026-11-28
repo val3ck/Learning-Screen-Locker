@@ -75,18 +75,23 @@ $('#app').innerHTML = `
   </aside>`;
 
 const recallSession=window.recallVimSession;
-let recallDeadline, recallTimer;
+let recallState, recallTimer;
 function drawRecallClock(){
   const display=$('#recall-vim-clock');
-  if(!display||!recallDeadline)return;
-  const left=Math.max(0,Math.ceil((recallDeadline-Date.now())/1000));
+  if(!display||!recallState)return;
+  const paused=recallState.pausedUntil!==undefined;
+  const left=Math.max(0,Math.ceil((paused?recallState.pausedUntil-Date.now():recallState.remainingMs)/1000));
+  const exit=$('[data-action="finish-recall"]'); if(exit)exit.hidden=!recallState.canExit;
+  const pause=$('[data-action="pause-recall"]');
+  if(pause){pause.hidden=!recallState.remainingMs;pause.textContent=paused?(language==='uk'?'Продовжити зараз':'Resume now'):(language==='uk'?'Пауза · ':'Pause · ')+recallState.pauseMinutes+(language==='uk'?' хв':' min');}
   display.textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');
 }
 function recallMenu(){
   if(!recallSession)return '';
   return `<div class="recall-vim-session">
     <span>${language==='uk'?'Залишилось':'Time left'} <time id="recall-vim-clock">—</time></span>
-    <button type="button" data-action="finish-recall">${language==='uk'?'Зберегти й вийти':'Save and exit'}</button>
+    <button type="button" data-action="pause-recall" hidden></button>
+    <button type="button" data-action="finish-recall" hidden>${language==='uk'?'Зберегти й вийти':'Save and exit'}</button>
     <span id="recall-vim-status" role="status"></span>
   </div>`;
 }
@@ -325,8 +330,8 @@ function renderMenu(){
 }
 function openMenu(){if(phase==='silent')return;menuOpen=true;
   if(recallSession&&!recallTimer){
-    void recallSession.state().then(state=>{recallDeadline=state.deadline;drawRecallClock();}).catch(()=>{});
-    recallTimer=setInterval(drawRecallClock,1000);
+    const refreshRecall=()=>void recallSession.state().then(state=>{recallState=state;drawRecallClock();}).catch(()=>{});
+    refreshRecall();recallTimer=setInterval(refreshRecall,1000);
   }
   sound.setMenu(true);resetConfirm=false;renderMenu();$('#drawer').hidden=false;$('#menu-shade').hidden=false;$('#menu-toggle').setAttribute('aria-expanded','true');$('.console').inert=true;requestPointerUpdate();requestAnimationFrame(()=>{$('#drawer').classList.add('open');$('#menu-shade').classList.add('open');});$(`[data-tab="${menuTab}"]`).focus();}
 function closeMenu(){menuOpen=false;clearInterval(recallTimer);recallTimer=undefined;sound.setMenu(false);$('#drawer').classList.remove('open');$('#menu-shade').classList.remove('open');$('#drawer').hidden=true;$('#menu-shade').hidden=true;$('.console').inert=false;$('#menu-toggle').setAttribute('aria-expanded','false');requestPointerUpdate();focusEditor();}
@@ -334,6 +339,12 @@ function setLanguage(lang){language=lang;localizeChrome();renderSpeechText();ren
 async function fullscreen(){closeMenu();try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{if(phase==='playing')speak({kind:'fullscreen'});}}
 function dispatch(action,data){
   if(action==='close-menu')return closeMenu();
+  if(action==='pause-recall'&&recallSession){
+    void recallSession.pause(recallState?.pausedUntil!==undefined).then(state=>{recallState=state;drawRecallClock();}).catch(error=>{
+      const status=$('#recall-vim-status');if(status)status.textContent=error.message;
+    });
+    return;
+  }
   if(action==='finish-recall'&&recallSession){
     const button=$('[data-action="finish-recall"]');
     button.disabled=true;

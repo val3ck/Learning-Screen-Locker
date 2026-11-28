@@ -87,11 +87,21 @@ try {
   await app.evaluate(({BrowserWindow,screen})=>{
     BrowserWindow.prototype.setKiosk=function(){};
     BrowserWindow.prototype.setFullScreen=function(){};
-    BrowserWindow.prototype.setAlwaysOnTop=function(){};
+    const setAlwaysOnTop=BrowserWindow.prototype.setAlwaysOnTop;
+    BrowserWindow.prototype.setAlwaysOnTop=function(...args){if(this.webContents.getURL().endsWith('/node-night.html'))setAlwaysOnTop.apply(this,args);};
     const inactive=BrowserWindow.prototype.showInactive;
     BrowserWindow.prototype.showInactive=function(){if(!this.webContents.getURL().endsWith('/cover.html'))inactive.call(this);};
     const primary=screen.getPrimaryDisplay();
-    screen.getAllDisplays=()=>[primary,{...primary,id:primary.id+1234,bounds:{x:primary.bounds.width,y:0,width:800,height:600}}];
+    const secondary=screen.getAllDisplays().find(d=>d.id!==primary.id)??{...
+      primary,id:primary.id+1234,bounds:{x:primary.bounds.width,y:0,width:800,height:600},
+      workArea:{...primary.workArea,width:primary.workArea.width-90},
+    };
+    screen.getAllDisplays=()=>[primary,secondary];
+    const cursor={x:secondary.workArea.x+40,y:secondary.workArea.y+40};
+    screen.getCursorScreenPoint=()=>cursor;
+    const nearest=screen.getDisplayNearestPoint.bind(screen);
+    screen.getDisplayNearestPoint=point=>point.x===cursor.x&&point.y===cursor.y?secondary:nearest(point);
+    globalThis.__expectedNodePopupArea=secondary.workArea;
     globalThis.__recallNodeSettings();
   });
   const settings = await findWindow('node-night-settings.html');
@@ -100,6 +110,17 @@ try {
   await settings.locator('#preview').click();
   let prompt = await findWindow('app/node-night.html');
   await prompt.getByText(/до 30 хв/).waitFor();
+  await waitFor(()=>app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().some(w=>w.webContents.getURL().endsWith('/node-night.html')&&w.isVisible()&&w.isAlwaysOnTop())),'visible topmost native invitation');
+  const placement=await app.evaluate(({BrowserWindow})=>{
+    const win=BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().endsWith('/node-night.html'));
+    return {bounds:win.getBounds(),focused:win.isFocused(),area:globalThis.__expectedNodePopupArea};
+  });
+  assert.equal(placement.focused,false);
+  const right=placement.area.x+placement.area.width-placement.bounds.x-placement.bounds.width;
+  const bottom=placement.area.y+placement.area.height-placement.bounds.y-placement.bounds.height;
+  // Win32 can round the outer bounds across monitors with different DPI.
+  assert.ok(Math.abs(right-16)<=6&&Math.abs(bottom-16)<=6,JSON.stringify(placement));
+  console.log('PASS visible native Node.js popup, topmost and inactive on the display under the cursor');
   await prompt.locator('#sleep').click();
   await waitFor(async()=> (await counts()).powerOff===1,'mock shutdown request');
   await settings.locator('#preview').click();
@@ -110,6 +131,12 @@ try {
   study.on('pageerror',e=>console.log('study error',e.message));
   await study.locator('.night-bar').waitFor();
   console.log('opened protected study with mocked presentation');
+  assert.equal(await study.getByRole('button',{name:'Зберегти й вийти',exact:true}).isVisible(),false);
+  await study.getByRole('button',{name:'Пауза · 10 хв',exact:true}).click();
+  await study.getByRole('button',{name:'Продовжити зараз',exact:true}).waitFor();
+  await app.evaluate(()=>globalThis.__recallNodeTick(Date.now()+16*60_000));
+  assert.equal(await study.getByRole('button',{name:'Зберегти й вийти',exact:true}).isVisible(),false);
+  await study.getByRole('button',{name:'Продовжити зараз',exact:true}).click();
   assert.equal(await study.evaluate(()=>typeof window.require),'undefined');
   await waitFor(async()=> (await counts()).covers===1,'additional display cover');
   assert.equal((await counts()).locked,true);
@@ -165,11 +192,23 @@ try {
   await dashboard.getByRole('button',{name:'Зберегти розклад'}).click();
   await dashboard.getByText('Розклад і тривалість збережено.').waitFor();
   await dashboard.locator('#nav-home').click();
+  const saved=await snapshot();
+  const scored=structuredClone(saved.progress);
+  scored.lessons['setup-tools'].codeReview={score:85,checkedAt:new Date().toISOString()};
+  const mark=await fetch(origin+'/api/backend-path/progress',{
+    method:'POST',headers:{Origin:origin,'Content-Type':'application/json','X-Backend-Path':'1'},
+    body:JSON.stringify({base:saved.progress,baseRevision:saved.revision,progress:scored,initialize:false}),
+  });
+  assert.equal(mark.status,200,await mark.text());
   await dashboard.locator('#start-node').click();
   const manual=await findWindow(origin+'/#/lesson/setup-tools');
   await manual.locator('.night-bar').waitFor();
   assert.equal(app.windows().some(win=>win.url().includes('/app/node-night.html')),false);
+  const lecture=manual.getByRole('button',{name:'Переходжу до практики'});
+  if(await lecture.isVisible())await lecture.click();
+  await manual.locator('.night-criterion input').first().check();
   await manual.locator('.night-criterion input').nth(1).check();
+  await waitFor(async()=> (await snapshot()).progress.lessons['setup-tools'].checks.length>=2,'both criteria saved');
   await manual.getByRole('button',{name:'Завершити урок',exact:true}).click();
   await manual.locator('.night-bar strong').filter({hasText:'Урок завершено'}).waitFor();
   await waitFor(async()=>Boolean((await snapshot()).progress.lessons['setup-tools'].completedAt),'lesson completed without the quiz');

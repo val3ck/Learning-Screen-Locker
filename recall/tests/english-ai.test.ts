@@ -1,3 +1,4 @@
+import {forLunaModel,lunaModel} from '../../shared/luna-chat';
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import AI from '../integration/english-ai.cjs';import P from '../integration/english-ai-prompts.cjs';import * as C from '../src/modules/english/vendor/course';import * as L from '../src/modules/english/vendor/learning';import {EnglishController,newEnglishDocument} from '../src/modules/english/controller';
 const fixture=()=>new AI.EnglishAI({statisticsPath:fs.mkdtempSync(path.join(os.tmpdir(),'recall-ai-test-')),env:{}});
 const bundle=()=>P.context((C as any).lessons[0],'writing',[{key:'writing',task:'Explain your own view about project introductions, with a reason.',text:'I prefer to introduce the users first because their needs shape the project.'}]);
@@ -117,3 +118,71 @@ test('Word pronunciation makes one cloud request and returns independent clips i
 });
 
 test('Malformed provider responses fall through to OpenRouter Free; disconnect does not resurrect a legacy key',async()=>{const a=fixture();for(const id of ['groq','gemini','openrouter'])a.save({provider:id,key:'fake-'+id});a.fetch=async(url:string)=>url.includes('openrouter')?Response.json({choices:[{message:{content:JSON.stringify(reply(bundle()))}}]}):Response.json({choices:[{message:{content:'not-json'}}],candidates:[]});const r=await a.grade(bundle());assert.equal(r.assessment.provider,'openrouter');assert.equal(r.assessment.model,'openrouter/free');assert.equal(r.attempts.length,2);const old=path.join(path.dirname(a.file),'legacy.json');fs.writeFileSync(old,JSON.stringify({keys:{gemini:'old-key'},models:{}}));a.legacy=old;a.save({provider:'gemini',remove:true});assert.equal(a.settings().providers.find((p:any)=>p.id==='gemini').configured,false);assert.equal(JSON.parse(fs.readFileSync(old,'utf8')).keys.gemini,undefined);});
+
+test('OpenCode Go is opt-in and sends per-course reasoning and token limits to Responses',async t=>{
+ const ai=fixture();
+ t.after(()=>fs.rmSync(ai.root,{recursive:true,force:true}));
+ const key='oc_sk_mock_transport';
+ const settings=ai.save({provider:'opencode-go',key,model:'opencode-go/gpt-6-luna'});
+ assert.equal(settings.providers.find((p:any)=>p.id==='opencode-go').configured,true);
+ assert.equal(JSON.stringify(settings).includes(key),false);
+ assert.ok(!ai.config().order.includes('opencode-go'));
+ assert.equal(ai.config(false).models['opencode-go'],'gpt-6-luna');
+ ai.env={OPENCODE_API_KEY:'env-override'};
+ assert.equal(ai.config().keys['opencode-go'],'env-override');
+ ai.env={};
+
+ const requests:any[]=[];
+ ai.fetch=async(url:string,options:RequestInit)=>{
+  requests.push({url,options});
+  return Response.json({status:'completed',output:[{type:'reasoning',content:[]},
+   {type:'message',content:[{type:'output_text',text:'{"ok":true}'}]}]});
+ };
+ const choice=lunaModel({provider:'opencode-go',model:'opencode-go/gpt-6-luna',effort:'high',maxOutputTokens:6200});
+ const config=forLunaModel(ai.config(),choice);
+ assert.deepEqual(config.order,['opencode-go']);
+ assert.equal(config.automaticFallback,false);
+ assert.equal(lunaModel({...choice,effort:'huge'}),undefined);
+ const prompt={system:'Return JSON.',user:'Check the transport.',sessionScope:'git'};
+ const run=()=>ai.chain(async(id:string,c:any)=>({result:await ai.generate(id,prompt,c)}),undefined,'text',config);
+ assert.deepEqual((await run()).result,{ok:true});
+ await run();
+ await ai.generate('opencode-go',{...prompt,sessionScope:'vim'},config);
+ const {url,options}=requests[0];
+ assert.equal(url,'https://opencode.ai/inference/go/openai/v1/responses');
+ assert.ok(options.headers.Authorization==='Bearer '+key);
+ assert.match(options.headers['x-opencode-session'],/^ses_[a-f0-9]{32}$/);
+ assert.equal(requests[1].options.headers['x-opencode-session'],options.headers['x-opencode-session']);
+ assert.notEqual(requests[2].options.headers['x-opencode-session'],options.headers['x-opencode-session']);
+ const payload=JSON.parse(options.body);
+ assert.equal(payload.model,'gpt-6-luna');
+ assert.deepEqual(payload.reasoning,{effort:'high'});
+ assert.deepEqual(payload.text.format,{type:'json_object'});
+ assert.equal(payload.max_output_tokens,6200);
+ assert.equal(payload.store,false);
+ await ai.generate('opencode-go',prompt,forLunaModel(ai.config(),lunaModel({provider:'opencode-go',model:'kimi-k3'})));
+ const other=JSON.parse(requests.at(-1).options.body);
+ assert.equal(other.model,'kimi-k3');
+ assert.equal(other.reasoning,undefined);
+ assert.equal(other.text,undefined);
+});
+
+test('OpenCode Go lists chat models and reads subscription meters',async t=>{
+ const ai=fixture();
+ t.after(()=>fs.rmSync(ai.root,{recursive:true,force:true}));
+ ai.save({provider:'opencode-go',key:'oc_sk_mock_catalog'});
+ ai.fetch=async(url:string)=>{
+  if(url.endsWith('/models'))return Response.json({data:[
+   {id:'gpt-6-luna',type:'chat',capabilities:{reasoning:{supported:true,effort:['low','high','bogus']}},limit:{output:8192}},
+   {id:'text-embedding-3-small',type:'embedding'},
+   {id:'plain-chat',type:'chat',capabilities:{reasoning:{supported:false}}},
+  ]});
+  assert.equal(url,'https://opencode.ai/inference/go/v1/usage');
+  return Response.json({usage:{weekly:{percent:32,resetsAt:'2026-11-29T21:00:00.000Z'},monthly:{percent:-4}}});
+ };
+ assert.deepEqual(await ai.goCatalog(),[
+  {id:'gpt-6-luna',name:'gpt-6-luna',efforts:['low','high'],maxOutputTokens:8192},
+  {id:'plain-chat',name:'plain-chat',efforts:[]},
+ ]);
+ assert.deepEqual(await ai.goUsage(),{weekly:{percent:32,resetsAt:'2026-11-29T21:00:00.000Z'}});
+});

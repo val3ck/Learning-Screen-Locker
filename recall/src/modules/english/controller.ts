@@ -1,3 +1,4 @@
+import {EARLY_EXIT_MS,canExitPractice} from '../../core/practice-timer';
 import {defaultDuration,minuteMs,validDuration} from '../../core/tracks';
 import * as CoachingLearning from './vendor/learning';
 import * as EngineModule from './vendor/engine';
@@ -9,7 +10,7 @@ import {kyivDayKey} from '../../core/calendar';
 import {envelopeValid,type LearningAction,type LearningController,type LearningEnvelope,type LearningOutcome,type ActivityState} from '../../core/learning';
 import type {EnglishDocument,EnglishCourseState,EnglishDay,EnglishRunPayload,EnglishView,EnglishAttempt,EnglishPractice,EnglishChoice,EnglishLanguageReport,EnglishLesson} from './types';
 const {Engine,validateImport,normal,defaultState}=EngineModule as any;
-export const ENGLISH_TARGET_MS=defaultDuration('english')*minuteMs,ENGLISH_SURRENDER_MS=15*60000,ENGLISH_EXTENSION_MS=30*60000;
+export const ENGLISH_TARGET_MS=defaultDuration('english')*minuteMs,ENGLISH_SURRENDER_MS=EARLY_EXIT_MS,ENGLISH_EXTENSION_MS=30*60000;
 export const ENGLISH_REVIEW_LIMIT=3;
 const clone=<T>(value:T):T=>structuredClone(value);
 export function newEnglishDocument(now=new Date()):EnglishDocument{return {version:2,revision:0,course:defaultState({},now),days:{},runs:[],activeRunId:null};}
@@ -67,6 +68,7 @@ export class EnglishController implements LearningController {
   }
   private dayFor(key:string){return this.document.days[key]??={activeMs:0,dismissed:false,fulfilled:false,learningComplete:false};}
   day(){return this.dayFor(kyivDayKey(this.now()));}
+  canExitEarly(run=this.snapshot()){return !!run&&canExitPractice(run.payload.extraPractice||run.payload.revisit?run.activeMs:this.dayFor(run.dayKey).activeMs);}
   private targetMs(day=this.day()){return (day.targetMinutes??this.configuredMinutes())*minuteMs;}
   private changed(){this.document.course=this.engine.state;this.document.revision++;const run=this.snapshot();if(run)run.revision++;}
   private archives():EnglishAttempt[]{return ((this.document.course.migration as any)?.manualAdvances||[]).map((entry:any)=>entry.attempt);}
@@ -317,7 +319,8 @@ export class EnglishController implements LearningController {
   }
   finish(outcome:LearningOutcome){
     const run=this.snapshot();if(!run||run.endedAt)return;const day=this.dayFor(run.dayKey);
-    if(outcome==='surrendered'&&day.activeMs<ENGLISH_SURRENDER_MS)throw new Error('“Finish early” is available after 15 active minutes.');
+    if(outcome==='surrendered'&&!this.canExitEarly(run))throw new Error('“Finish early” is available after 15 active minutes.');
+    if(outcome==='partial'&&(run.payload.revisit||run.payload.extraPractice)&&!this.canExitEarly(run))throw Error('Save and exit is available after 15 active minutes.');
     if((outcome==='completed'||outcome==='partial')&&!(run.payload.phase==='reinforcement'||run.payload.overtimeBlock!==undefined||run.payload.revisit||run.payload.extraPractice))throw new Error('Finish the lesson or use “Finish early”.');
     if(outcome==='completed'&&run.payload.phase!=='reinforcement')throw new Error('Save this lesson as unfinished.');
     this.closeRun(run,outcome);this.changed();
@@ -384,6 +387,6 @@ export class EnglishController implements LearningController {
     const run=this.snapshot(),attempt=this.current(),lesson=attempt?.lesson||Course.getLesson(run?.payload.lessonId)||this.document.course.sessions.at(-1)?.lesson||Course.lessons[0];
     const canAdvance=!!attempt&&this.engine.requirements(),canCompleteLesson=this.lessonReady(),blockStatus=lesson.blocks.map((b:any)=>({id:b.id,title:b.title,done:!!attempt&&(b.id==='summary'?canCompleteLesson:!!this.engine.requirements(b.id))})),currentBlock=attempt?lesson.blocks[attempt.blockIndex]?.id:'',advanceBlocker=!attempt?undefined:currentBlock==='summary'?(!canCompleteLesson?'To finish the lesson, complete these sections: '+blockStatus.filter((b:any)=>b.id!=='summary'&&!b.done).map((b:any)=>b.title).join(', ')+'.':undefined):!canAdvance?(currentBlock==='speaking'&&lesson.productionMode==='ai-opinion-v1'?'Continue the conversation until you reach its goal.':currentBlock==='listening'&&!(attempt.listens>=1||attempt.listeningUnavailable)?'Listen to the dialogue once or use the text alternative. Fill in each answer and select “Check new or edited answers”.':'Fill in the answers in this section, then select “Check new or edited answers”.'):undefined;
     const progress=this.courseProgress();
-    return {revision:this.document.revision,targetMs:this.targetMs(),courseVersion:Course.VERSION,lesson,attempt,run,canExtend:this.canExtend(),blockStatus,advanceBlocker,day:clone(this.day()),completedLessons:progress.done,totalLessons:progress.total,familiarWords:this.document.course.familiarWords.length,reviewsDue:Object.values(this.document.course.reviews).filter(r=>!!r.dueDay&&r.dueDay<=kyivDayKey(this.now())).length,readonly,canAdvance,canCompleteLesson,canSurrender:this.day().activeMs>=ENGLISH_SURRENDER_MS,canFinish:!!run&&!run.endedAt&&(run.payload.overtimeBlock!==undefined||run.payload.phase==='reinforcement'||!!run.payload.revisit),exitQuestions:this.exitQuestions(),topics:run?.status==='active'&&!run.endedAt?undefined:this.topics(),savedWork:run?.status==='active'&&!run.endedAt?undefined:this.savedAttempts().map(s=>({id:s.id,liveSpeaking:s.liveSpeaking,title:s.lesson.title+(s.advancedByRequestAt&&s.status!=='completed'&&!s.resumedFromArchive?' · skipped at your request, unfinished':''),at:s.endedAt||s.startedAt,tasks:this.savedTasks(s),answers:clone(s.answers),checks:clone(s.languageChecks||{}),assessments:clone((s as any).aiAssessments||{}),coachingPrompt:s.status==='completed'?CoachingLearning.handoffPrompt(s,undefined):undefined})),history:this.document.course.sessions.slice(-20).reverse().map(s=>({id:s.id,title:s.lesson.title,at:s.endedAt||s.startedAt,activeMs:s.activeMs,selfReported:s.attempts.filter(a=>a.selfReported).length,assisted:s.attempts.filter(a=>a.assisted&&!a.selfReported&&!a.ungraded&&a.scope!=='ai').length,independent:s.attempts.filter(a=>a.correct&&!a.assisted&&!a.selfReported&&!a.ungraded).length,listeningUnavailable:!!s.listeningUnavailable}))};
+    return {revision:this.document.revision,targetMs:this.targetMs(),courseVersion:Course.VERSION,lesson,attempt,run,canExtend:this.canExtend(),blockStatus,advanceBlocker,day:clone(this.day()),completedLessons:progress.done,totalLessons:progress.total,familiarWords:this.document.course.familiarWords.length,reviewsDue:Object.values(this.document.course.reviews).filter(r=>!!r.dueDay&&r.dueDay<=kyivDayKey(this.now())).length,readonly,canAdvance,canCompleteLesson,canSurrender:this.canExitEarly(run),canFinish:!!run&&!run.endedAt&&(run.payload.overtimeBlock!==undefined||run.payload.phase==='reinforcement'||!!run.payload.revisit),exitQuestions:this.exitQuestions(),topics:run?.status==='active'&&!run.endedAt?undefined:this.topics(),savedWork:run?.status==='active'&&!run.endedAt?undefined:this.savedAttempts().map(s=>({id:s.id,liveSpeaking:s.liveSpeaking,title:s.lesson.title+(s.advancedByRequestAt&&s.status!=='completed'&&!s.resumedFromArchive?' · skipped at your request, unfinished':''),at:s.endedAt||s.startedAt,tasks:this.savedTasks(s),answers:clone(s.answers),checks:clone(s.languageChecks||{}),assessments:clone((s as any).aiAssessments||{}),coachingPrompt:s.status==='completed'?CoachingLearning.handoffPrompt(s,undefined):undefined})),history:this.document.course.sessions.slice(-20).reverse().map(s=>({id:s.id,title:s.lesson.title,at:s.endedAt||s.startedAt,activeMs:s.activeMs,selfReported:s.attempts.filter(a=>a.selfReported).length,assisted:s.attempts.filter(a=>a.assisted&&!a.selfReported&&!a.ungraded&&a.scope!=='ai').length,independent:s.attempts.filter(a=>a.correct&&!a.assisted&&!a.selfReported&&!a.ungraded).length,listeningUnavailable:!!s.listeningUnavailable}))};
   }
 }

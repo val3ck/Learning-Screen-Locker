@@ -1,4 +1,5 @@
 import path from 'node:path';
+import {forLunaModel,lunaModel} from '../../shared/luna-chat';
 import {Worker} from 'node:worker_threads';
 import type {ModuleState,SessionRecord,Settings,SQLAIStatus,Task} from '../src/core/contracts';
 import {dayKey} from '../src/core/calendar';
@@ -24,9 +25,27 @@ export class SQLAI {
   private pending:Promise<void>|null=null;private lastRequest=0;private message='Задачі готуються у фоні. Перевірка SQL — локальна.';
   constructor(private store:Store,private ai:any,private settings:()=>Settings,private validate=workerValidator){}
   async load(){this.bank=await this.store.read(file,this.bank,(b:any)=>b?.version===1&&typeof b.day==='string'&&Number.isInteger(b.requests)&&b.requests>=0&&Array.isArray(b.records)&&b.records.length<=24&&Array.isArray(b.used)&&b.used.length<=100);}
-  status():SQLAIStatus{const c=this.ai.config(),s=this.settings();return {enabled:s.sqlAIEnabled!==false,lunaConfigured:!!c.keys.openai,fallbackEnabled:s.sqlAIFallback!==false,fallbackConfigured:['groq','gemini','openrouter'].some(p=>c.keys[p]),cached:this.bank.records.length,busy:!!this.pending,message:this.message};}
-  async save(input:any){if(!input||typeof input!=='object')throw Error('Невірні налаштування.');const s=this.settings();for(const key of ['enabled','fallbackEnabled','learningBonus'])if(input[key]!==undefined&&typeof input[key]!=='boolean')throw Error('Невірне значення перемикача.');if(input.key!==undefined){if(typeof input.key!=='string'||input.key.length>500)throw Error('Невірний ключ.');if(input.key.trim())this.ai.save({provider:'openai',key:input.key});}if(input.remove)this.ai.save({provider:'openai',remove:true});if(typeof input.enabled==='boolean')s.sqlAIEnabled=input.enabled;if(typeof input.fallbackEnabled==='boolean')s.sqlAIFallback=input.fallbackEnabled;if(typeof input.learningBonus==='boolean')s.sqlLearningBonus=input.learningBonus;await this.store.write('settings.json',s);this.lastRequest=0;this.message='Налаштування збережені. Luna — основна модель; резерв використовується лише за потреби.';return this.status();}
-  async test(){const c=this.ai.config();if(!c.keys.openai){this.message='OpenAI-ключ ще не додано. Резервні ключі можна налаштувати в English → AI settings.';return this.status();}try{const raw=await this.ai.generate('openai',{system:'Return JSON only: {"ok":true}.',user:'Check the gpt-6-luna connection.'},{...c,models:{...c.models,openai:'gpt-6-luna'}});this.message=raw.ok===true?'Luna 6 відповіла. Підключення працює.':'Luna повернула неочікувану відповідь.';}catch(e){this.message='Luna: '+String((e as Error).message);}return this.status();}
+  private goModel(){
+    const choice=lunaModel(this.settings().lunaModels?.postgresql);
+    return choice?.provider==='opencode-go'?choice:undefined;
+  }
+  status():SQLAIStatus{
+    const c=this.ai.config(),s=this.settings(),go=this.goModel();
+    return {enabled:s.sqlAIEnabled!==false,lunaConfigured:!!c.keys[go?.provider??'openai'],
+      fallbackEnabled:!go&&s.sqlAIFallback!==false,fallbackConfigured:!go&&['groq','gemini','openrouter'].some(p=>c.keys[p]),
+      cached:this.bank.records.length,busy:!!this.pending,message:this.message};
+  }
+  async save(input:any){if(!input||typeof input!=='object')throw Error('Невірні налаштування.');const s=this.settings();for(const key of ['enabled','fallbackEnabled','learningBonus'])if(input[key]!==undefined&&typeof input[key]!=='boolean')throw Error('Невірне значення перемикача.');if(input.key!==undefined){if(typeof input.key!=='string'||input.key.length>500)throw Error('Невірний ключ.');if(input.key.trim())this.ai.save({provider:'openai',key:input.key});}if(input.remove)this.ai.save({provider:'openai',remove:true});if(typeof input.enabled==='boolean')s.sqlAIEnabled=input.enabled;if(typeof input.fallbackEnabled==='boolean')s.sqlAIFallback=input.fallbackEnabled;if(typeof input.learningBonus==='boolean')s.sqlLearningBonus=input.learningBonus;await this.store.write('settings.json',s);this.lastRequest=0;this.message='Налаштування SQL збережено.';return this.status();}
+  async test(){
+    const c=this.ai.config(),go=this.goModel(),provider=go?.provider??'openai',model=go?.model??'gpt-6-luna';
+    if(!c.keys[provider]){this.message='Додай ключ '+(go?'OpenCode Go':'OpenAI')+' в налаштуваннях Recall.';return this.status();}
+    const config=forLunaModel({...c,models:{...c.models,openai:model}},go);
+    try{
+      const raw=await this.ai.generate(provider,{system:'Return JSON only: {"ok":true}.',user:'Confirm this API connection.'},config);
+      this.message=raw.ok===true?model+' відповіла. Підключення працює.':'Модель повернула неочікувану відповідь.';
+    }catch(e){this.message=model+': '+String((e as Error).message);}
+    return this.status();
+  }
   take(base:Task,known:string[],sessions:SessionRecord[],otherTasks:Task[]=[]):Task{
     if(!this.status().enabled)return base;
     const recent=new Set(sessions.filter(s=>Date.now()-Date.parse(s.startedAt)<7*86400000).flatMap(s=>s.tasks.map(t=>t.templateId)));
@@ -66,13 +85,14 @@ export class SQLAI {
     if(!intents.length){this.message='Запас задач готовий. Новий пакет буде підготовлено після використання.';return;}
     this.bank.requests++;await this.store.write(file,this.bank);
     try{
-      const prompt={...generationPrompt(intents,known,this.bank.records.map(r=>JSON.stringify((r.draft as any).plan))),maxOutputTokens:8000},c=this.ai.config(),config={...c,automaticFallback:this.settings().sqlAIFallback!==false,models:{...c.models,openai:'gpt-6-luna'}};
+      const prompt={...generationPrompt(intents,known,this.bank.records.map(r=>JSON.stringify((r.draft as any).plan))),maxOutputTokens:8000},c=this.ai.config(),go=this.goModel();
+      const config=forLunaModel({...c,sessionScope:'sql-generation',automaticFallback:this.settings().sqlAIFallback!==false,models:{...c.models,openai:'gpt-6-luna'}},go);
       const result=await this.ai.chain(async(id:string,configuration:any)=>{
         const raw=await this.ai.generate(id,prompt,configuration);if(!Array.isArray(raw?.tasks)||raw.tasks.length>intents.length)throw Error('Невірний пакет SQL-задач.');
         const records:AIRecord[]=[];const tasks:Task[]=[];const seen=new Set();
         for(const draft of raw.tasks){try{const intent=intents.find(i=>i.key===draft.key);if(!intent||seen.has(intent.key))continue;seen.add(intent.key);const record={intent,draft,provider:id,model:configuration.models[id],generatedAt:new Date().toISOString()};tasks.push(compileAIRecord(record,known));records.push(record);}catch{}}
         const valid=new Set(await this.validate(tasks));const accepted=records.filter((r,i)=>valid.has(tasks[i].id));if(!accepted.length)throw Error('Жодна AI-задача не пройшла перевірку.');return {records:accepted};
-      },this.settings().sqlAIFallback===false?['openai']:['openai','groq','gemini','openrouter'],'sql',config);
+      },go?[go.provider]:this.settings().sqlAIFallback===false?['openai']:['openai','groq','gemini','openrouter'],'sql',config);
       for(const r of result.records){
         const task=compileAIRecord(r,known),profile=practiceProfile(task);
         if(cached.some(old=>old.record.intent.topicId===r.intent.topicId&&!!old.record.intent.learning===!!r.intent.learning&&old.profile.shape===profile.shape)||this.bank.used.includes(task.templateId))continue;

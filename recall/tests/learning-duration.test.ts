@@ -1,3 +1,5 @@
+import {PracticeTimer} from '../src/core/practice-timer';
+import {lunaSendKey} from '../../shared/luna-chat';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {LEARNING_TRACKS,minuteMs,trackDuration,validDurations} from '../src/core/tracks';
@@ -16,11 +18,11 @@ test('Learning tracks have independent defaults and validate whole-minute settin
   }
 });
 
-test('SQL saving and exit use the duration recorded for that session',()=>{
+test('SQL early exit always requires 15 active minutes, independent of the practice target',()=>{
   const session={activeMs:12*minuteMs-1,durationMinutes:12} as SessionRecord;
   assert.equal(canSurrender(session),false);
   session.activeMs++;
-  assert.equal(canSurrender(session),true);
+  assert.equal(canSurrender(session),false);
   delete session.durationMinutes;
   assert.equal(canSurrender(session),false);
   session.activeMs=15*minuteMs;
@@ -48,4 +50,30 @@ test('English applies the setting to new sessions and preserves the ongoing budg
   resumed.start();
   assert.equal(resumed.view().targetMs,35*minuteMs);
   assert.equal(resumed.view().attempt?.answers['review-0'],'My saved answer.');
+});
+
+test('A shared practice timer hides exit until 15 active minutes and skips time spent paused',()=>{
+  const timer=new PracticeTimer(5);
+  timer.credit(14*minuteMs);
+  assert.equal(timer.view(10).canExit,false);
+  timer.pause(false,10,1000);
+  assert.equal(timer.view(10).pausedUntil,601000);
+  timer.credit(30*minuteMs);
+  assert.equal(timer.view(10).activeMs,14*minuteMs);
+  timer.tick(601000,true);
+  assert.equal(timer.view(10).pausedUntil,undefined);
+  assert.equal(timer.view(10).activeMs,14*minuteMs);
+  timer.credit(minuteMs);
+  assert.equal(timer.view(10).canExit,true);
+  assert.equal(timer.expired,true);
+});
+
+test('Luna uses Ctrl+Enter for text and Enter for code, with IME and newline shortcuts preserved',()=>{
+  const event={key:'Enter',shiftKey:false,ctrlKey:false,altKey:false,metaKey:false,isComposing:false,repeat:false};
+  assert.equal(lunaSendKey(event,'code'),true);
+  assert.equal(lunaSendKey(event,'text'),false);
+  assert.equal(lunaSendKey({...event,ctrlKey:true},'text'),true);
+  assert.equal(lunaSendKey({...event,ctrlKey:true},'code'),false);
+  assert.equal(lunaSendKey({...event,shiftKey:true},'code'),false);
+  assert.equal(lunaSendKey({...event,isComposing:true},'code'),false);
 });

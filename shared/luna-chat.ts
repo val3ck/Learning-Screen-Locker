@@ -1,8 +1,10 @@
 export const LUNA_MIN = 5;
 export const LUNA_MAX = 20;
-export const LUNA_PROVIDERS = ['openai', 'groq', 'gemini', 'openrouter'] as const;
+export const LUNA_PROVIDERS = ['openai', 'groq', 'gemini', 'openrouter', 'opencode-go'] as const;
 export type LunaProvider = typeof LUNA_PROVIDERS[number];
-export type LunaModel = {provider: LunaProvider; model: string};
+export const LUNA_EFFORTS = ['none','minimal','low','medium','high','xhigh','max'] as const;
+export type LunaEffort = typeof LUNA_EFFORTS[number];
+export type LunaModel = {provider: LunaProvider; model: string; effort?:LunaEffort; maxOutputTokens?:number};
 export type LunaTurn = {role: 'user' | 'assistant'; text: string};
 export type LunaPreferences = {limit: number; minimal: boolean};
 export type LunaOptions = LunaPreferences & {history: LunaTurn[]};
@@ -31,8 +33,12 @@ export function lunaQuestion(raw: string, fallback: string) {
 export function lunaModel(input: unknown): LunaModel | undefined {
   const value = input as Partial<LunaModel> | undefined;
   if (!value?.provider || !LUNA_PROVIDERS.includes(value.provider) || typeof value.model !== 'string') return;
-  if (!/^[a-z0-9][a-z0-9_.:@/-]{0,119}$/i.test(value.model)) return;
-  return {provider: value.provider, model: value.model};
+  const model=value.provider==='opencode-go'?value.model.replace(/^opencode-go\//,''):value.model;
+  if (!/^[a-z0-9][a-z0-9_.:@/-]{0,119}$/i.test(model)) return;
+  if(value.effort!==undefined&&(value.provider!=='opencode-go'||!LUNA_EFFORTS.includes(value.effort)))return;
+  const max=value.maxOutputTokens;
+  if(max!==undefined&&(value.provider!=='opencode-go'||!Number.isInteger(max)||max<100||max>16000))return;
+  return {provider:value.provider,model,...(value.effort!==undefined?{effort:value.effort}:{}),...(max!==undefined?{maxOutputTokens:max}:{})};
 }
 
 export function forLunaModel<T extends {models: Record<string, string>}>(config: T, choice?: LunaModel): T {
@@ -41,10 +47,17 @@ export function forLunaModel<T extends {models: Record<string, string>}>(config:
     models: {...config.models, [choice.provider]: choice.model},
     order: [choice.provider],
     automaticFallback: false,
+    ...(choice.effort?{reasoningEffort:choice.effort}:{}),
+    ...(choice.maxOutputTokens?{maxOutputTokens:choice.maxOutputTokens}:{}),
   } : config;
 }
 
 export function cleanLunaText(text: string, limit: number, keys: string[] = []) {
   for (const key of keys) if (key) text = text.split(key).join('[secret removed]');
-  return text.replace(/\b(?:sk-[\w-]{12,}|gsk_[\w-]{12,}|AIza[\w-]{20,})\b|\bBearer\s+[^\s,;]+/gi, '[secret removed]').trim().slice(0, limit);
+  return text.replace(/\b(?:sk-[\w-]{12,}|gsk_[\w-]{12,}|oc_sk_[\w-]{12,}|AIza[\w-]{20,})\b|\bBearer\s+[^\s,;]+/gi, '[secret removed]').trim().slice(0, limit);
+}
+
+export function lunaSendKey(event:Pick<KeyboardEvent,'key'|'shiftKey'|'ctrlKey'|'altKey'|'metaKey'|'isComposing'|'repeat'>,mode:'text'|'code'){
+  return event.key==='Enter'&&!event.isComposing&&!event.repeat&&!event.shiftKey&&!event.altKey&&!event.metaKey
+    &&event.ctrlKey===(mode==='text');
 }

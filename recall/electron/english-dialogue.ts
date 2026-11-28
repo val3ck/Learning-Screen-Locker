@@ -1,3 +1,4 @@
+import {forLunaModel,type LunaModel} from '../../shared/luna-chat';
 import {
   SPEAKING_INPUT_LIMIT, SPEAKING_MAX_REPLIES, SPEAKING_HISTORY_LIMIT, SPEAKING_RECAP_KEYS, SPEAKING_RECAP_LIMIT,
   speakingBrief, speakingDone, speakingQuestion, type SpeakingDialogue, type SpeakingRecap, type SpeakingReview,
@@ -55,7 +56,7 @@ const instructions=[
   'Return JSON only: {"status":"clarify|continue|ready","reply":"coworker turn","feedback":"progress note","hint":"plain-English guidance","recap":{"action":"optional exact quote","reason":"optional exact quote","verification":"optional exact quote"},"review":{"scores":{"relevance":0,"clarity":0,"language":0},"reason":"why","corrections":[{"original":"exact fragment","replacement":"local fix","explanation":"why"}]}}.',
 ].join(' ');
 
-export async function speakWithLuna(ai:any,lesson:EnglishLesson,text:string,previous?:SpeakingDialogue,demo=false):Promise<SpeakingDialogue> {
+export async function speakWithLuna(ai:any,lesson:EnglishLesson,text:string,previous?:SpeakingDialogue,demo=false,choice?:LunaModel,attemptId=lesson.id):Promise<SpeakingDialogue> {
   if(!text.trim()||text.length>SPEAKING_INPUT_LIMIT||text.startsWith('[Local audio recording'))throw Error('Type your reply or review the transcript first.');
   if(speakingDone(previous))throw Error('This conversation is complete.');
   if((previous?.turn??0)>=SPEAKING_MAX_REPLIES)throw Error('Use Finish Speaking to keep your feedback and continue.');
@@ -67,6 +68,7 @@ export async function speakWithLuna(ai:any,lesson:EnglishLesson,text:string,prev
     user:JSON.stringify({level:lesson.level,case:{facts,goal},readyAllowed:readyAvailable,finalReply,
       recap:previous?.recap??{},question:speakingQuestion(lesson,previous),reply:text}),
     maxOutputTokens:1100,
+    sessionScope:'english:speaking:'+attemptId,
   };
   const validate=(raw:any)=>{
     if(!raw||!['clarify','continue','ready'].includes(raw.status)||raw.status==='ready'&&!readyAvailable||
@@ -84,7 +86,7 @@ export async function speakWithLuna(ai:any,lesson:EnglishLesson,text:string,prev
     hint:'Use one observable result to explain how you would verify the change.',
     review:{scores:{relevance:3,clarity:3,language:3},reason:'Sample feedback in the Speaking preview.',corrections:[]},
   }):await ai.chain(async(id:string,config:any)=>validate(await ai.generate(id,prompt,config)),undefined,'text',
-    ai.requestConfig({area:'speaking'},ai.config()));
+    forLunaModel(ai.requestConfig({area:'speaking'},ai.config()),choice));
   const clearReplies=(previous?.clearReplies??0)+Number(result.status!=='clarify');
   const enough=lesson.id==='daily-004'&&clearReplies>=2&&result.status==='continue'&&!!result.recap.action&&!!result.recap.verification;
   const status=enough?'ready':finalReply&&result.status!=='ready'?'wrapped':result.status;

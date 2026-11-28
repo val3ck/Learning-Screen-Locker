@@ -23,6 +23,28 @@ try{
     await question.getByText('✓ Зараховано',{exact:true}).waitFor();
     assert.equal((await page.evaluate(()=>window.recall.folderCourses())).courses.find(course=>course.id==='docker-compose').lessons[0].activities[0].passed,true);
   }
+
+  await page.locator('#nav-settings').click();
+  await page.getByRole('heading',{name:'OpenCode Go',exact:true}).waitFor();
+  const keyForm=page.locator('#go-key-form'),modelForm=page.locator('#luna-model-form');
+  const status=page.locator('#go-status');
+  await keyForm.locator('#go-api-key').fill('oc_sk_smoke_fixture');
+  await keyForm.getByRole('button',{name:'Зберегти ключ',exact:true}).click();
+  await status.getByText('Ключ підключено.',{exact:true}).waitFor();
+  assert.equal(await keyForm.locator('#go-api-key').inputValue(),'');
+  assert.equal(await modelForm.locator('fieldset').count(),5);
+  await modelForm.locator('#luna-provider-vim').selectOption('opencode-go');
+  assert.equal(await modelForm.locator('#luna-model-vim').inputValue(),'gpt-6-luna');
+  await modelForm.locator('#luna-effort-vim').selectOption('medium');
+  await modelForm.locator('#luna-max-vim').fill('3600');
+  await modelForm.getByRole('button',{name:'Зберегти моделі',exact:true}).click();
+  await page.getByText('Моделі Luna збережено.',{exact:true}).waitFor();
+  assert.deepEqual((await page.evaluate(()=>window.recall.bootstrap())).settings.lunaModels,{
+    vim:{provider:'opencode-go',model:'gpt-6-luna',effort:'medium',maxOutputTokens:3600},
+  });
+  assert.equal(await modelForm.locator('#luna-effort-vim').inputValue(),'medium');
+  await keyForm.getByRole('button',{name:'Видалити ключ',exact:true}).click();
+  await status.getByText('Ключ видалено.',{exact:true}).waitFor();
   const preferences=await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().map(w=>w.webContents.getLastWebPreferences()));
   assert.equal(preferences.length,1);assert.equal(preferences[0].nodeIntegration,false);assert.equal(preferences[0].contextIsolation,true);assert.equal(preferences[0].sandbox,true);
   assert.equal(await page.evaluate(()=>typeof window.require),'undefined');
