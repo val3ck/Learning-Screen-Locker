@@ -31,6 +31,7 @@ export class FolderCoursesView {
   private message='';
   private error=false;
   private pending=false;
+  private focusedCourse:string|null=null;
 
   constructor(private api:DesktopAPI){}
 
@@ -38,6 +39,17 @@ export class FolderCoursesView {
     this.root=root;
     if(this.pending)this.render();
     else void this.refresh();
+  }
+
+  unmount(){
+    this.root=null;
+    this.trackCourse(null);
+  }
+
+  private trackCourse(id:string|null){
+    if(this.focusedCourse===id)return;
+    this.focusedCourse=id;
+    void this.api.focusFolderCourse(id).catch(()=>{});
   }
 
   private async refresh(){
@@ -54,6 +66,7 @@ export class FolderCoursesView {
     if(!this.root?.isConnected)return;
     const courses=this.library?.courses??[];
     const course=courses.find(value=>value.id===this.courseId);
+    this.trackCourse(course&&(!this.review||dueQuestions(course).length)?course.id:null);
     const message=this.message?`<p class="notice" role="${this.error?'alert':'status'}">${escape(this.message)}</p>`:'';
     this.root.innerHTML=course?this.coursePage(course,message):`<section class="page-heading"><h1>Курси</h1><p>Мінікурси з папки <code>courses/</code>. Відкриваються вручну.</p></section>
       <div class="folder-course-toolbar"><button type="button" class="button secondary" data-course-refresh ${this.pending?'disabled':''}>Оновити список</button></div>

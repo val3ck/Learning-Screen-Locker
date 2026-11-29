@@ -1,3 +1,4 @@
+import type {StudyTimeLog} from './study-time';
 import {PracticeTimer} from '../src/core/practice-timer';
 import type {LunaModel} from '../../shared/luna-chat';
 import {isReviewCode} from '../../shared/node-code-review';
@@ -61,7 +62,7 @@ export class NodeNight {
   private readonly ai: NodeNightAI;
 
   constructor(private options: {
-    store: Store; coursePath: string; preloadRoot: string; englishAI: any;
+    store: Store; studyTime:StudyTimeLog; coursePath: string; preloadRoot: string; englishAI: any;
     isolated: boolean; isAvailable: () => boolean; onStatus: () => void; report: (message: string) => void;
     beforeOffer: () => void;
     canOffer?: () => boolean;
@@ -119,9 +120,13 @@ export class NodeNight {
 
   private get durationMinutes(){return this.options.durationMinutes?.()??defaultDuration('nodejs');}
 
-  async progress():Promise<{done:number;total:number}|null> {
+  async progress(){
     if(this.options.isolated&&!this.options.testPort)return null;
-    const summarize=(course:CourseNight)=>({done:course.completedModules,total:course.totalModules});
+    const summarize=(course:CourseNight)=>{
+      const lessons=course.completed.filter(id=>id.endsWith('/check'));
+      return {done:course.completedModules,total:course.totalModules,lessons:lessons.length,
+        highlights:lessons.slice(-3).map(id=>lessonById.get(id.split('/')[0])?.title).filter((title):title is string=>!!title)};
+    };
     if(this.running&&this.course)return summarize(this.course);
     if(!this.options.isolated){
       const localData=process.env.LOCALAPPDATA||path.join(homedir(),'AppData','Local');
@@ -198,7 +203,8 @@ export class NodeNight {
 
   async tick(now: Date, active: boolean) {
     if(this.running&&this.timer){
-      this.timer.tick(now.getTime(),active&&(this.phase==='editor'||!!this.browser?.isFocused()));
+      const ms=this.timer.tick(now.getTime(),active&&this.phase!=='finished'&&(this.phase==='editor'||!!this.browser?.isFocused()));
+      if(!this.preview)this.options.studyTime.add('nodejs',ms);
       this.applyDeadline();
       this.publish();
     }
@@ -420,7 +426,11 @@ export class NodeNight {
       this.browser.webContents.send('recall:node-state', this.view());
   }
 
-  async creditTest(ms:number){this.timer?.credit(ms);this.applyDeadline();await this.refresh();this.publish();}
+  async creditTest(ms:number){
+    const credited=this.timer?.credit(ms)??0;
+    if(!this.preview)this.options.studyTime.add('nodejs',credited);
+    this.applyDeadline();await this.refresh();this.publish();
+  }
 
   private applyDeadline() {
     if (!this.running || !this.timer?.expired ||
@@ -508,6 +518,7 @@ export class NodeNight {
     this.browser = null;
     this.running = null;
     this.phase = 'finished';
+    if(run&&!this.preview)void this.options.studyTime.checkpoint(Date.now(),true).catch(()=>this.options.report('Не вдалося зберегти час Node.js.'));
     if (run && !this.preview && !this.options.isolated && !run.endedAt) {
       run.endedAt = Date.now();
       run.outcome = outcome;

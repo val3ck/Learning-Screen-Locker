@@ -1,3 +1,6 @@
+import {StudyTimeLog} from '../electron/study-time';
+import {PracticeTimer} from '../src/core/practice-timer';
+import {sqlStudyTime} from '../src/core/study-statistics';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtemp,mkdir,readFile,writeFile,rm} from 'node:fs/promises';
@@ -52,4 +55,37 @@ test('Постійна папка даних не залежить від дис
     assert.equal(JSON.parse(await readFile(path.join(course,'recall-config.json'),'utf8')).statisticsPath,sharedStatisticsPath(temp));
     assert.ok((await readFile(path.join(course,'recall-bridge.mjs'),'utf8')).includes('trainer-state.json'));
   }finally{await rm(temp,{recursive:true,force:true});}
+});
+
+test('Study time counts active practice beyond the target, skips pauses and survives reopening',async()=>{
+  const temp=await mkdtemp(path.join(tmpdir(),'recall-study-time-'));
+  try{
+    const store=new Store(temp),log=new StudyTimeLog(store),timer=new PracticeTimer(15);
+    await log.load();
+    log.add('git',timer.credit(900_000));
+    assert.equal(timer.expired,true);
+    timer.pause(false,5);
+    log.add('git',timer.credit(10_000));
+    timer.pause(true,5);
+    log.add('git',timer.credit(1_000));
+    log.add('nodejs',30_000);
+    log.add('vim',3_000);
+    log.add('folder:docker-compose',60_000);
+    await log.checkpoint(1_000,true);
+    const reopened=new StudyTimeLog(store);
+    await reopened.load();
+    assert.equal(reopened.time('git'),901_000);
+    assert.equal(reopened.time('nodejs'),30_000);
+    assert.equal(reopened.time('vim'),3_000);
+    assert.equal(reopened.time('folder:docker-compose'),60_000);
+    assert.deepEqual(reopened.trackedFolders(),['docker-compose']);
+  }finally{await rm(temp,{recursive:true,force:true});}
+});
+
+test('SQL statistics count each session once, including unfinished work',()=>{
+  const state={version:1 as const,moduleId:'postgresql',progress:null,history:{},learnedTopicIds:['select','columns','where']};
+  const practice=createSession(postgresql,state,[],'2026-11-12','practice',new Date('2026-11-12T12:00:00Z'),123);
+  const demo={...practice,id:'sample',mode:'demo' as const,activeMs:500_000};
+  assert.equal(sqlStudyTime([{...practice,activeMs:1_000},{...practice,activeMs:2_000},demo]),2_000);
+  assert.equal(sqlStudyTime([{...practice,activeMs:2_000},demo],true),502_000);
 });

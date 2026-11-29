@@ -25,6 +25,14 @@ try{
     assert.equal((await page.evaluate(()=>window.recall.folderCourses())).courses.find(course=>course.id==='docker-compose').lessons[0].activities[0].passed,true);
   }
 
+  await page.locator('#nav-stats').click();
+  await page.getByRole('heading',{name:'Навчальна статистика',exact:true}).waitFor();
+  const stats=await page.evaluate(()=>window.recall.studyStatistics());
+  assert.deepEqual(stats.subjects.slice(0,5).map(subject=>subject.id),['postgresql','english','nodejs','git','vim']);
+  assert.equal(stats.activeMs,stats.subjects.reduce((sum,subject)=>sum+subject.activeMs,0));
+  await page.locator('[data-study-subject="vim"]').waitFor();
+  if(pilot)await page.locator('[data-study-subject="folder:docker-compose"]').waitFor();
+  console.log('PASS aggregate study statistics show built-in courses, folder courses and a consistent total.');
   await page.locator('#nav-settings').click();
   await page.getByRole('heading',{name:'Налаштування ШІ',exact:true}).waitFor();
 

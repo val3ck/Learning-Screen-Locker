@@ -14,11 +14,13 @@ export class PracticeTimer {
 
   tick(now:number,active:boolean){
     if(this.pauseUntil!==undefined&&now>=this.pauseUntil)this.pause(true,0,now);
-    this.credit(this.clock.sample(performance.now(),active));
+    return this.credit(this.clock.sample(performance.now(),active));
   }
 
   credit(ms:number){
-    if(this.pauseUntil===undefined)this.activeMs=Math.min(this.budget,this.activeMs+ms);
+    if(this.pauseUntil!==undefined||!Number.isFinite(ms)||ms<=0)return 0;
+    this.activeMs=Math.min(this.budget,this.activeMs+ms);
+    return ms;
   }
 
   pause(resume:boolean,minutes:number,now=Date.now()){

@@ -1,3 +1,5 @@
+import {StudyTimeLog} from './study-time';
+import {englishStudyTime,sqlStudyTime,type StudyStatistics,type StudySubject} from '../src/core/study-statistics';
 import {chatIdentity,chatRouteModel,cleanLunaText,forLunaModel,lunaModel,lunaOptions,lunaPreferences,lunaQuestion} from '../../shared/luna-chat';
 import {defaultStart,englishPauseMinutes,isTrackId,LEARNING_TRACKS,minuteMs,trackDuration,validDurations,validEnglishPauseMinutes,validStarts,type TrackId,type TrackProgress,type TrackStart} from '../src/core/tracks';
 import {app,BrowserWindow,Menu,Tray,nativeImage,ipcMain,powerMonitor,Notification,screen,shell,dialog,protocol,net,globalShortcut} from 'electron';
@@ -78,6 +80,9 @@ let sqlPrepareTimer:ReturnType<typeof setTimeout>|undefined;
 let focusSurface=false;
 let nodeNight:NodeNight;
 let browserTutors:BrowserTutors;
+let studyTime:StudyTimeLog;
+const folderClock=new FocusClock();
+let openFolderCourse:string|null=null;
 let englishHost:EnglishHost,englishNative=false,englishSchedule:EveningSchedule;
 let englishSpeech:EnglishSpeech;
 let englishDialoguePending=false;
@@ -303,10 +308,63 @@ async function openCourse(){
     await shell.openExternal(url);return {ok:true,message:'Відкрито тренажер. Прогрес із цього браузера синхронізується автоматично. Якщо сервер щойно запустився, онови сторінку.'};
   }catch(error){return {ok:false,message:`Не вдалося відкрити тренажер: ${String(error)}`};}
 }
+async function studyStatistics(courses:FolderCourseLibrary):Promise<StudyStatistics>{
+  await pollProgress();
+  englishHost.refresh();
+  const [node,git,vim,library]=await Promise.all([
+    nodeNight.progress(),browserTutors.progress('git'),browserTutors.progress('vim'),courses.list(),
+  ]);
+  const english=englishHost.controller.document;
+  const completed=englishHost.controller.courseProgress();
+  const sqlTopics=new Map(getModule('postgresql').catalog.map(topic=>[topic.id,topic.title]));
+  const reviewed=Object.values(moduleState.history).filter(topic=>!!topic.lastReviewedAt)
+    .sort((a,b)=>b.lastReviewedAt.localeCompare(a.lastReviewedAt));
+  const lessons=[...new Map(english.course.sessions.filter(attempt=>attempt.status==='completed')
+    .map(attempt=>[attempt.lessonId,attempt.lesson.title])).values()];
+  const subjects:StudySubject[]=[
+    {id:'postgresql',title:'PostgreSQL',
+      activeMs:sqlStudyTime(activeSession?[...sessions,activeSession]:sessions,demo||smoke),
+      progress:availableTopicIds(moduleState).length+' тем доступно · '+reviewed.length+' повторено',
+      highlights:reviewed.slice(0,3).map(topic=>sqlTopics.get(topic.topicId)).filter((title):title is string=>!!title)},
+    {id:'english',title:'English',activeMs:englishStudyTime(english,new Date(),demo||smoke),
+      progress:completed.done+' / '+completed.total+' уроків завершено',highlights:lessons.slice(-3)},
+    {id:'nodejs',title:'Node.js',activeMs:studyTime.time('nodejs'),
+      progress:node?node.lessons+' уроків · '+node.done+' / '+node.total+' модулів завершено':'Прогрес очікує синхронізації',
+      highlights:node?.highlights},
+    {id:'git',title:'Git Tutor',activeMs:studyTime.time('git'),
+      progress:git?git.done+' / '+git.total+' вправ завершено':'Прогрес очікує синхронізації'},
+    {id:'vim',title:'Neovim Quest',activeMs:studyTime.time('vim'),
+      progress:vim?vim.done+' / '+vim.total+' місій та іспитів завершено':'Прогрес очікує синхронізації'},
+  ];
+  for(const course of library.courses){
+    const done=course.lessons.filter(lesson=>lesson.activities.every(activity=>activity.passed));
+    const id=`folder:${course.id}` as const;
+    subjects.push({id,title:course.title,activeMs:studyTime.time(id),
+      progress:done.length+' / '+course.lessons.length+' уроків · '+course.lessons.flatMap(lesson=>lesson.activities).filter(activity=>activity.passed).length+' вправ зараховано',
+      highlights:done.slice(-3).map(lesson=>lesson.title)});
+  }
+  for(const courseId of studyTime.trackedFolders()){
+    const id=`folder:${courseId}` as const;
+    if(!subjects.some(subject=>subject.id===id)){
+      subjects.push({id,title:courseId,activeMs:studyTime.time(id),progress:'Папка курсу зараз недоступна'});
+    }
+  }
+  return {activeMs:subjects.reduce((ms,subject)=>ms+subject.activeMs,0),subjects};
+}
 async function installHandlers(){
   const handle=(name:string,handler:(...args:any[])=>unknown)=>ipcMain.handle(name,(event,...args)=>{const allowedWarning=['recall:warning-status','recall:snooze','recall:start-now'].includes(name)&&event.sender===warningPanel?.window?.webContents;if(event.sender!==window?.webContents&&!allowedWarning)throw new Error('Невідоме вікно.');return handler(...args);});
   const courses=new FolderCourseLibrary(folderCoursesPath(projectRoot,app.isPackaged),store);
-  handle('recall:folder-courses',()=>courses.list());
+  let knownCourses=new Set<string>();
+  handle('recall:folder-courses',async()=>{
+    const library=await courses.list();
+    knownCourses=new Set(library.courses.map(course=>course.id));
+    return library;
+  });
+  handle('recall:folder-study',id=>{
+    if(id!==null&&(typeof id!=='string'||!knownCourses.has(id)))throw Error('Курс недоступний.');
+    if(openFolderCourse!==id){openFolderCourse=id;folderClock.reset();}
+  });
+  handle('recall:study-statistics',()=>studyStatistics(courses));
   handle('recall:folder-course-check',input=>courses.submit(input));
   handle('recall:bootstrap',bootstrap);
   handle('recall:track-progress',trackProgress);
@@ -579,6 +637,9 @@ async function tick(){
     }
     void nodeNight?.tick(now,!pausePending&&!locked&&!suspended&&idle<300).catch(reportBackgroundError);
     void browserTutors?.tick(now,!pausePending&&!locked&&!suspended&&idle<300).catch(error=>store.messages.push(String(error)));
+    const folderMs=folderClock.sample(performance.now(),active&&!pausePending&&!!openFolderCourse&&!!window?.isFocused()&&!taskBusy());
+    if(openFolderCourse)studyTime.add(`folder:${openFolderCourse}`,folderMs);
+    void studyTime.checkpoint(now.getTime()).catch(reportBackgroundError);
     if(activeSession?.pauseUntil!==undefined&&now.getTime()>=activeSession.pauseUntil){
       delete activeSession.pauseUntil;clock.reset();await store.saveSession(activeSession);emit('sql-state');
     }
@@ -642,6 +703,7 @@ async function shutdown(){
     },
     ()=>schedule&&store.write('schedule.json',schedule),
     ()=>englishSchedule&&store.write('schedules/english.json',englishSchedule),
+    ()=>studyTime?.checkpoint(Date.now(),true),
     ()=>store?.flush(),
     ()=>{if(tray&&!tray.isDestroyed())tray.destroy();},
   ];
@@ -666,6 +728,8 @@ if(launchLock)void app.whenReady().then(async()=>{
   const demoData=demo&&process.env.RECALL_DEMO_DATA_DIR?path.resolve(process.env.RECALL_DEMO_DATA_DIR):undefined;
   store=new Store(demoData||(demo||smoke?path.join(app.getPath('temp'),`sql-recall-${demo?'demo':'smoke'}-${process.pid}`):sharedStatisticsPath()));
   if(!demo&&!smoke)await migrateLegacyStatistics(store,legacyStatisticsRoots(projectRoot,app.isPackaged,runtime.statisticsPath));
+  studyTime=new StudyTimeLog(store);
+  await studyTime.load();
   const coursePath=await resolveCoursePath(projectRoot,app.isPackaged,runtime.coursePath);
   const aiEnv=demo||smoke?{}:readRecallAiEnv(projectRoot,app.isPackaged);
   sessions=(await store.sessions()).map(session=>({...session,tasks:session.tasks.map(withoutAIRecipe)}));
@@ -689,7 +753,7 @@ if(launchLock)void app.whenReady().then(async()=>{
   sqlChat=new SQLChat(sqlChatClient,()=>englishAI.config(),()=>settings.sqlAIFallback!==false,demo||smoke,()=>lunaModel(settings.lunaModels?.postgresql));
   warningPanel=new WarningPanel(__dirname,()=>{void snoozeDaily().catch(()=>failOpen());});
   nodeNight=new NodeNight({
-    store, coursePath:await resolveNodePath(projectRoot,app.isPackaged,settings.coursePath), preloadRoot:__dirname, englishAI,
+    store, studyTime, coursePath:await resolveNodePath(projectRoot,app.isPackaged,settings.coursePath), preloadRoot:__dirname, englishAI,
     separateApiKey:aiEnv.NODE_OPENAI_API_KEY,
     lunaModel:()=>lunaModel(settings.lunaModels?.nodejs),
     durationMinutes:()=>trackDuration('nodejs',settings.durationMinutes),
@@ -716,7 +780,7 @@ if(launchLock)void app.whenReady().then(async()=>{
     return [id,{id,root,data,title:id==='git'?'Git Tutor':'Neovim Quest',initialTotal:id==='git'?22:58}] as const;
   }));
   browserTutors=new BrowserTutors(Object.fromEntries(endpoints.filter(x=>x!==null)),{
-    store,preloadRoot:__dirname,isolated:demo||smoke,testGuard:demo&&process.env.RECALL_TEST_BROWSER_GUARD==='1',
+    store,studyTime,preloadRoot:__dirname,isolated:demo||smoke,testGuard:demo&&process.env.RECALL_TEST_BROWSER_GUARD==='1',
     chatPreferences:async(id,value)=>{
       if(value!==undefined){
         settings={...settings,tutorLunaPreferences:{...settings.tutorLunaPreferences,[id]:lunaPreferences(value)}};

@@ -43,6 +43,8 @@ export interface SQLChatRequest {sessionId:string;taskId:string;question:string;
 export interface SQLChatReply {answer:string;model:string;provider:string}
 export interface Bootstrap {settings:Settings;chatModels?:{postgresql?:string;english?:string;englishComplex?:string;speaking?:string}; tracks:TrackProgress; startTimes:Record<TrackId,TrackStart>; module:ModuleState; sessions:SessionRecord[]; schedule:ScheduleState; demo:boolean; recoveryMessages:string[]; activeSession:SessionRecord|null; shortcutAvailable:boolean;english?:import('../modules/english/types').EnglishView;activeLearningSession?:import('./learning').LearningEnvelope|null;sqlAI?:SQLAIStatus}
 export interface DesktopAPI {
+  studyStatistics():Promise<import('./study-statistics').StudyStatistics>;
+  focusFolderCourse(id:string|null):Promise<void>;
   folderCourses():Promise<import('./folder-courses').FolderCourseLibrary>;
   checkFolderCourse(input:import('./folder-courses').CourseSubmission):Promise<import('./folder-courses').CourseResult>;
   bootstrap():Promise<Bootstrap>;

@@ -77,3 +77,13 @@
 .ai-provider-order .button{min-width:36px;padding:6px 9px}
 .ai-routing-check{display:flex;align-items:center;gap:9px;margin:14px 0}
 .ai-settings .button-row{flex-wrap:wrap}
+
+.study-overview{grid-template-columns:minmax(0,1fr)}
+.study-overview>article{align-items:flex-start}
+.study-subjects{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px}
+.study-subject{margin:0;padding:18px;min-width:0;overflow-wrap:anywhere}
+.study-subject h2{margin:0 0 8px;font-size:1.05rem}
+.study-subject-time{font-size:1.55rem;font-variant-numeric:tabular-nums}
+.study-subject p,.study-subject ul{margin:8px 0 0}
+.study-subject ul{padding-inline-start:18px;color:var(--muted);font-size:.9rem}
+.study-coverage{margin:12px 0 24px}

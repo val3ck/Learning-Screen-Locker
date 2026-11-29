@@ -1,3 +1,4 @@
+import {englishStudyTime} from '../src/core/study-statistics';
 import * as Learning from '../src/modules/english/vendor/learning';
 import P from '../integration/english-ai-prompts.cjs';
 import test from 'node:test';
@@ -236,4 +237,18 @@ test('English extra practice inherits daily history, preserves a legacy draft an
  assert.equal(contexts.length,10);
  assert.equal(new Set(contexts).size,contexts.length);
  validateEnglishDocument(reopened.document);
+});
+
+test('English statistics count native run time once and keep standalone or older saved work',()=>{
+  const {c}=fixture(),doc=c.document,run=c.snapshot()!,attempt=doc.course.activeSession!;
+  const now=new Date(Date.parse(run.startedAt)+5_000);
+  const later=new Date(now.getTime()+10_000).toISOString();
+  c.tick(1_000,{active:true});
+  assert.equal(englishStudyTime(doc,now),1_000);
+  doc.runs.push({...run});
+  assert.equal(englishStudyTime(doc,now),1_000);
+  attempt.activeMs=1_200;
+  doc.course.sessions.push({...attempt,id:'earlier-import',startedAt:new Date(+now-10_000).toISOString(),endedAt:new Date(+now-8_000).toISOString(),activeMs:800});
+  doc.parkedAttempts=[{...attempt,id:'standalone',startedAt:later,endedAt:new Date(Date.parse(later)+5_000).toISOString(),activeMs:2_000}];
+  assert.equal(englishStudyTime(doc,now),4_000);
 });

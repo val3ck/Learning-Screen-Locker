@@ -1,3 +1,4 @@
+import type {StudyTimeLog} from './study-time';
 import {PracticeTimer} from '../src/core/practice-timer';
 import {BrowserWindow,WebContentsView,ipcMain,screen} from 'electron';
 import {spawn,type ChildProcess} from 'node:child_process';
@@ -35,7 +36,7 @@ export class BrowserTutors {
   private asking=new WeakSet<Session>();
 
   constructor(private tutors:Partial<Record<BrowserTutorId,Tutor>>,private options:{
-    store:Store;preloadRoot:string;isolated:boolean;testGuard:boolean;
+    store:Store;studyTime:StudyTimeLog;preloadRoot:string;isolated:boolean;testGuard:boolean;
     chat:(id:BrowserTutorId,value:unknown)=>Promise<unknown>;
     chatPreferences:(id:BrowserTutorId,value?:unknown)=>Promise<unknown>;
     pauseMinutes:()=>number;duration:(id:BrowserTutorId)=>number;startTime:(id:BrowserTutorId)=>ClockTime|null;
@@ -158,8 +159,8 @@ export class BrowserTutors {
 
   async tick(now:Date,active:boolean){
     const run=this.session;
-    if(run?.ready){
-      run.timer.tick(now.getTime(),active&&run.window.isFocused());
+    if(run?.ready&&!run.closing){
+      this.options.studyTime.add(run.tutor.id,run.timer.tick(now.getTime(),active&&run.window.isFocused()));
       if(this.guard.active&&run.timer.expired)this.release();
     }
     const day=kyivDayKey(now);
@@ -297,7 +298,12 @@ export class BrowserTutors {
     if(result!==true)throw Error('Збереження не підтверджено. Спробуй ще раз після завершення дії в тренажері.');
   }
 
-  creditTest(ms:number){this.session?.timer.credit(ms);if(this.session?.timer.expired)this.release();}
+  creditTest(ms:number){
+    const run=this.session;
+    if(!run)return;
+    this.options.studyTime.add(run.tutor.id,run.timer.credit(ms));
+    if(run.timer.expired)this.release();
+  }
 
   private pause(run:Session,resume:boolean){
     if(!run.ready||run.closing)throw Error('Сесія ще не готова.');
@@ -310,7 +316,8 @@ export class BrowserTutors {
     if(!run||run.closing)return;
     if(!run.timer.canExit)throw Error('Вийти можна після 15 активних хвилин.');
     run.closing=true;
-    try{await this.flush(run);if(this.session===run)this.dispose();}
+    try{await this.flush(run);if(this.session===run)this.dispose();
+      await this.options.studyTime.checkpoint(Date.now(),true);}
     finally{run.closing=false;}
   }
 

@@ -6,6 +6,7 @@ import {sqlAISettings} from './sql-ai-view';
 import {SQLChatView} from './sql-chat-view';
 import {EnglishScreen} from './modules/english/view';
 import {FolderCoursesView} from './folder-courses-view';
+import type {StudyStatistics} from './core/study-statistics';
 let englishScreen:EnglishScreen|null=null;
 import type {Bootstrap,SessionRecord,ExecutionResult,DataTable,Runner} from './core/contracts';
 import {getModule} from './modules/registry';
@@ -268,10 +269,35 @@ function summary(){
   $('summary-home')?.addEventListener('click',()=>{page='home';render();});
   $('lesson-course')?.addEventListener('click',()=>void action(async()=>{notice=(await window.recall.openCourse()).message;render();}));
 }
+function studyDuration(ms:number){
+  const total=minutes(ms);
+  const hours=Math.floor(total/60);
+  if(hours)return hours+' год '+(total%60)+' хв';
+  return total?total+' хв':ms>0?'< 1 хв':'0 хв';
+}
+
+function studyOverview(stats:StudyStatistics){
+  return `<div class="stats-overview study-overview">
+    <article><strong>${escape(studyDuration(stats.activeMs))}</strong><span>Активне навчання за весь час</span></article>
+  </div>
+  <div class="study-subjects">${stats.subjects.map(subject=>`<article class="panel study-subject" data-study-subject="${escape(subject.id)}">
+    <h2>${escape(subject.title)}</h2>
+    <strong class="study-subject-time">${subject.activeMs?escape(studyDuration(subject.activeMs)):'<span title="Час ще не зафіксовано">—</span>'}</strong>
+    <p>${escape(subject.progress)}</p>
+    ${subject.highlights?.length?`<ul>${subject.highlights.map(title=>`<li>${escape(title)}</li>`).join('')}</ul>`:''}
+  </article>`).join('')}</div>
+  <p class="muted study-coverage">Для Node.js, Git Tutor, Neovim Quest і курсів із папки час записується з цього оновлення. Попередній прогрес відображається за наявними записами.</p>`;
+}
 function statistics(){
   const history=boot.module.history;const confirmed=availableTopicIds(boot.module);
   const sessions=boot.sessions.filter(s=>(s.mode!=='demo'||boot.demo)&&s.endedAt);
-  shell(`<section class="compact-heading"><div class="eyebrow">БЕЗ ОЦІНОК І ПЕРЕГОНІВ</div><h1>Повернення до знань.</h1><p>Видно, що вже освіжив і до чого можна повернутися.</p></section><div class="stats-overview"><article><strong>${sessions.length}</strong><span>завершених сесій</span></article><article><strong>${Object.values(history).filter(h=>h.lastReviewedAt).length}</strong><span>тем у повторенні</span></article><article><strong>${minutes(sessions.reduce((s,x)=>s+x.activeMs,0))}</strong><span>хвилин практики</span></article></div><section class="panel"><div class="panel-heading"><h2>Теми ${escape(module().manifest.title)}</h2>${button('open-statistics','Відкрити папку ↗','secondary')}</div><div class="table-scroll"><table class="history-table"><thead><tr><th>Тема</th><th>Стан</th><th>Самостійно</th><th>Із допомогою</th><th>Наступне повторення</th></tr></thead><tbody>${module().catalog.map(t=>{const h=history[t.id];return `<tr><td><small>РОЗДІЛ ${t.chapter}</small>${escape(t.title)}</td><td><span class="topic-state ${confirmed.includes(t.id)?'known':''}">${confirmed.includes(t.id)?h?'У повторенні':'Ще не повторював':'Попереду'}</span></td><td>${h?.independent||'—'}</td><td>${h?.assisted||'—'}</td><td>${h?new Date(h.dueAt).toLocaleDateString('uk-UA'):'—'}</td></tr>`;}).join('')}</tbody></table></div></section><section class="panel"><h2>Останні сесії</h2>${sessions.length?sessions.slice(-15).reverse().map(s=>`<div class="session-row"><span>${new Date(s.startedAt).toLocaleString('uk-UA')}</span><span>${s.solved.filter(Boolean).length}/${s.tasks.length} вправ · ${time(s.activeMs)}</span><span>${s.outcome==='completed'?'Виконано':s.outcome==='surrendered'?'Завершено раніше':s.outcome==='technical'?'Технічна пауза':'Перервано'}</span>${['completed','surrendered'].includes(s.outcome||'')?`<button class="text-button" data-review-session="${escape(s.id)}">Розбір ↗</button>`:''}</div>`).join(''):'<p class="muted">Перші записи з’являться після практики.</p>'}</section>`);
+  shell(`<section class="compact-heading"><h1>Навчальна статистика</h1><p>Активний час і збережений прогрес у Recall.</p></section><div id="study-overview"><p role="status">Завантажую статистику…</p></div><section class="panel"><div class="panel-heading"><h2>Теми ${escape(module().manifest.title)}</h2>${button('open-statistics','Відкрити папку ↗','secondary')}</div><div class="table-scroll"><table class="history-table"><thead><tr><th>Тема</th><th>Стан</th><th>Самостійно</th><th>Із допомогою</th><th>Наступне повторення</th></tr></thead><tbody>${module().catalog.map(t=>{const h=history[t.id];return `<tr><td><small>РОЗДІЛ ${t.chapter}</small>${escape(t.title)}</td><td><span class="topic-state ${confirmed.includes(t.id)?'known':''}">${confirmed.includes(t.id)?h?'У повторенні':'Ще не повторював':'Попереду'}</span></td><td>${h?.independent||'—'}</td><td>${h?.assisted||'—'}</td><td>${h?new Date(h.dueAt).toLocaleDateString('uk-UA'):'—'}</td></tr>`;}).join('')}</tbody></table></div></section><section class="panel"><h2>Останні сесії</h2>${sessions.length?sessions.slice(-15).reverse().map(s=>`<div class="session-row"><span>${new Date(s.startedAt).toLocaleString('uk-UA')}</span><span>${s.solved.filter(Boolean).length}/${s.tasks.length} вправ · ${time(s.activeMs)}</span><span>${s.outcome==='completed'?'Виконано':s.outcome==='surrendered'?'Завершено раніше':s.outcome==='technical'?'Технічна пауза':'Перервано'}</span>${['completed','surrendered'].includes(s.outcome||'')?`<button class="text-button" data-review-session="${escape(s.id)}">Розбір ↗</button>`:''}</div>`).join(''):'<p class="muted">Перші записи з’являться після практики.</p>'}</section>`);
+  const overview=$('study-overview')!;
+  void window.recall.studyStatistics().then(stats=>{
+    if(overview.isConnected)overview.innerHTML=studyOverview(stats);
+  }).catch(()=>{
+    if(overview.isConnected)overview.textContent='Не вдалося завантажити зведення навчання.';
+  });
   $('open-statistics')?.addEventListener('click',()=>void window.recall.openStatistics());
   document.querySelectorAll<HTMLButtonElement>('[data-review-session]').forEach(button=>button.addEventListener('click',()=>{const record=boot.sessions.find(s=>s.id===button.dataset.reviewSession);if(record){session=structuredClone(record);page='summary';showSolution=false;render();window.scrollTo(0,0);}}));
 }
@@ -314,7 +340,7 @@ function settings(){
   $('save-settings')?.addEventListener('click',()=>void action(async()=>{await window.recall.configure({autoStart:$<HTMLInputElement>('auto-start')!.checked,sqlWarnAfter16:$<HTMLInputElement>('sql-warn-after-16')!.checked,minPracticeMinutes:Number($<HTMLSelectElement>('min-practice')!.value)});await refresh();notice='Налаштування збережено.';render();}));
 
 }
-function render(){if(englishScreen){englishScreen.dispose();englishScreen=null;}if(page==='english')englishPage();else if(page==='courses'){
+function render(){if(page!=='courses')folderCourses?.unmount();if(englishScreen){englishScreen.dispose();englishScreen=null;}if(page==='english')englishPage();else if(page==='courses'){
   shell('<div id="folder-courses"></div>');
   (folderCourses??=new FolderCoursesView(window.recall)).mount($('folder-courses')!);
 }else if(page==='paused')paused();else if(page==='session')exercise();else if(page==='statistics')statistics();else if(page==='settings')settings();else if(page==='summary')summary();else home();}
