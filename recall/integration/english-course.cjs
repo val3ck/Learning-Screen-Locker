@@ -6,12 +6,15 @@
   const learning=typeof module==='object'&&module.exports?require('./learning.js'):root.EnglishLearning;
   const readingStories=typeof module==='object'&&module.exports
     ?[...require('./english-reading-01-42.json'),...require('./english-reading-43-84.json')]:root.EnglishReadingStories;
-  const api = factory(examples,learning,readingStories);
+  const listeningStories=typeof module==='object'&&module.exports
+    ?[...require('./english-listening-01-28.json'),...require('./english-listening-29-56.json'),...require('./english-listening-57-84.json')]:root.EnglishListeningStories;
+  const api = factory(examples,learning,readingStories,listeningStories);
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.EnglishCourse = api;
-})(typeof globalThis !== 'undefined' ? globalThis : this, function (examples,learning,readingStories) {
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (examples,learning,readingStories,listeningStories) {
   'use strict';
-  const VERSION = '2.1.0';
+  const VERSION = '2.2.0';
+  const listeningById=new Map(listeningStories.map(story=>[story.lessonId,story]));
   const readingById=new Map(readingStories.map(story=>[story.lessonId,story.steps]));
   // Wrong choices describe plausible misunderstandings of this particular case.
   // Preserved for legacy choice-validation tests while the UI renders 100% open tasks.
@@ -286,59 +289,8 @@ Circuit breakers|A circuit breaker temporarily stops calls to a failing dependen
     ]
   ];
 
-  // 12 sets of 6 high-value spoken B1-B2 words/phrases that appear 100% verbatim in Listening dialogues.
-  const CATCH_SETS = [
-    [
-      {word:'enormous',pos:'adjective',uk:'величезний, колосальний',meaning:'Extremely large in size, amount, or impact.'},
-      {word:'overwhelming',pos:'adjective',uk:'перевантажувальний, надмірний',meaning:'Too much to deal with comfortably at one time.'},
-      {word:'track down',pos:'phrasal verb',uk:'відстежити, знайти першопричину',meaning:'To find the exact source of a problem after searching.'},
-      {word:'mismatch',pos:'noun',uk:'невідповідність, розбіжність',meaning:'A failure of two things to correspond or match properly.'},
-      {word:'bottleneck',pos:'noun',uk:'вузьке місце (що гальмує процес)',meaning:'A stage or component that slows down the entire workflow.'},
-      {word:'crucial',pos:'adjective',uk:'критично важливий, вирішальний',meaning:'Extremely important because everything else depends on it.'}
-    ],
-    [
-      {word:'pinpoint',pos:'verb',uk:'точно визначити, локалізувати',meaning:'To locate or identify something with high precision.'},
-      {word:'tangled',pos:'adjective',uk:'заплутаний, змішаний докупи',meaning:'Mixed together in a complicated or messy way.'},
-      {word:'straightforward',pos:'adjective',uk:'простий, зрозумілий, прямолінійний',meaning:'Easy to understand or follow; not complicated.'},
-      {word:'safeguard',pos:'noun',uk:'запобіжник, захисний механізм',meaning:'A check or rule that protects against an unwanted error.'},
-      {word:'side effect',pos:'noun',uk:'побічний ефект',meaning:'An unexpected secondary consequence of a code change.'},
-      {word:'narrow down',pos:'phrasal verb',uk:'звузити коло пошуку',meaning:'To reduce the number of possibilities step by step.'}
-    ],
-    [
-      {word:'fragile',pos:'adjective',uk:'крихкий, ненадійний',meaning:'Easily broken by small changes or environment differences.'},
-      {word:'caught off guard',pos:'idiom',uk:'заскочений зненацька',meaning:'Surprised by an unexpected problem without preparation.'},
-      {word:'under the hood',pos:'idiom',uk:'під капотом, усередині механізму',meaning:'At the internal technical implementation level.'},
-      {word:'roll out',pos:'phrasal verb',uk:'викочувати, розгортати реліз',meaning:'To release or deploy software into an environment.'},
-      {word:'identical',pos:'adjective',uk:'ідентичний, точнісінько такий самий',meaning:'Exactly the same in every detail.'},
-      {word:'spot on',pos:'idiom',uk:'в яблучко, абсолютно точний',meaning:'Completely accurate or exact.'}
-    ],
-    [
-      {word:'misleading',pos:'adjective',uk:'оманливий, такий що вводить в оману',meaning:'Giving the wrong impression or hiding the true state.'},
-      {word:'seamless',pos:'adjective',uk:'безшовний, плавний (без збоїв)',meaning:'Smooth and continuous, without awkward breaks or errors.'},
-      {word:'opaque',pos:'adjective',uk:'непрозорий, незрозумілий ззовні',meaning:'Hard to understand because internal details are unclear.'},
-      {word:'hang up',pos:'phrasal verb',uk:'зависати, блокувати очікуванням',meaning:'To stall or keep a process waiting indefinitely.'},
-      {word:'fall back',pos:'phrasal verb',uk:'переходити на запасний варіант',meaning:'To use an alternative safe behaviour when the main call fails.'},
-      {word:'breakage',pos:'noun',uk:'поломка, порушення сумісності',meaning:'An incident where a change causes existing clients to fail.'}
-    ],
-    [
-      {word:'sluggish',pos:'adjective',uk:'повільний, млявий (про систему)',meaning:'Responding much more slowly than expected.'},
-      {word:'pile up',pos:'phrasal verb',uk:'накопичуватися, громадитися',meaning:'To accumulate rapidly until it causes pressure.'},
-      {word:'overhead',pos:'noun',uk:'накладні витрати (ресурсів/часу)',meaning:'Extra computational time or memory required by a mechanism.'},
-      {word:'collide',pos:'verb',uk:'зіштовхуватися, конфліктувати одночасно',meaning:'To attempt conflicting changes on the same data at once.'},
-      {word:'drastic',pos:'adjective',uk:'разючий, радикальний',meaning:'Extreme and sudden in effect.'},
-      {word:'fine-tune',pos:'verb',uk:'тонко налаштувати, оптимізувати',meaning:'To make small precise adjustments for optimal performance.'}
-    ],
-    [
-      {word:'out of sync',pos:'idiom',uk:'розсинхронізований',meaning:'No longer matching the current state of truth.'},
-      {word:'linger',pos:'verb',uk:'затримуватися, залишатися в пам’яті',meaning:'To stay alive longer than needed instead of being cleaned up.'},
-      {word:'flood',pos:'verb',uk:'завалювати, затоплювати запитами',meaning:'To send an excessive number of requests in a short window.'},
-      {word:'overwrite',pos:'verb',uk:'перезаписати поверх нових даних',meaning:'To replace current data with another value.'},
-      {word:'culprit',pos:'noun',uk:'винуватець, джерело багу',meaning:'The specific piece of code or reference causing a bug.'},
-      {word:'cleanly',pos:'adverb',uk:'чисто, без залишкових хвостів',meaning:'In a complete and orderly way without leaving leftover state.'}
-    ]
-  ];
+  const LISTENING_WORDS="database calls|звернення до бази даних|Requests that an application sends to its database.\nprimary|основний екземпляр бази даних|The main database instance that accepts writes.\ncircuit|запобіжник для запитів|A control that can pause requests to a failing service.\npractice payment|тестовий платіж|A payment made in a test rather than a real purchase.\ngrey icon|сіра піктограма|A symbol shown in grey.\nupload|завантажувати на сервер|Send a file from your device to a website or server.\npending|очікує на завершення|Started but still waiting to be completed.\nquery|запит до бази даних|A request to read or change data in a database.\nrecord|запис|One stored item in a database.\ntimer|таймер|A mechanism that waits for a set amount of time before doing something.\nswitch tabs|перемкнути вкладки|Move from one browser tab to another.\nforecast|прогноз|A prediction of conditions in the future.\nreceipt|квитанція|A document showing what someone paid for.\nfetch|отримувати|Retrieve information from a system.\nconnection limit|ліміт підключень|The maximum number of connections a service can accept.\napostrophe|апостроф|The punctuation mark used in words such as don't.\nreplica|репліка бази даних|A copy that receives changes from the main database.\ntimeout|тайм-аут|A failure caused by waiting longer than the allowed time.\nreserved|заброньований|Kept for a particular person.\nscan|сканувати|Use a reader to enter a code from an item.\ncancel|скасувати|Stop an order or plan before it is completed.\ncollection point|пункт видачі|A place where people pick something up.\nopening days|дні роботи|Days when a place is open to visitors.\npick up|забрати|Go somewhere and collect something.\nsprint planning|планування спринту|A meeting to agree what the team aims to do this sprint.\nsprint review|огляд спринту|A meeting to inspect the result and get feedback.\nbacklog|список майбутніх завдань|Work the team may choose later.\nblocked|заблокований|Unable to move forward until something changes.\ntest account|тестовий обліковий запис|An account made for trying features.\nread access|доступ на читання|Permission to see data without changing it.\nworkspace|робочий простір|A shared place for a team's files or tools.\nsample data|тестові дані|Example records used to try a feature.\ngrant|надати|Give someone permission.\nwarehouse|склад|A building that stores goods.\nticket|запис про завдання|A tracking record for a piece of work or a problem.\nrequirements|вимоги|What a product or change needs to do.\ngit history|історія Git|The record of saved changes in Git.\ncommit|коміт або створити коміт|A saved change in a Git repository, or the act of saving it.\nfeature branch|гілка функції|A separate line of work for developing a feature.\nmerge|об’єднати зміни|Bring changes from one branch into another.\npull request|запит на злиття|A proposed change that teammates can review.\nundo|скасувати зміну|Reverse an earlier action.\nzero-byte file|порожній файл|A file with no contents.\nrollback|відкат|Returning to a known earlier version.\nstaging|передрелізне середовище|A test environment used before production.\ndeploy|розгорнути|Make a version run in a target environment.\nlockfile|файл зафіксованих версій|A file that records the exact versions to install.\nruntime|середовище виконання|The software used to run a program.\nmanifest|маніфест|A file that declares package information or settings.\ndependency|залежність|Software that another program needs.\npipeline|ланцюжок автоматичних кроків|A sequence of automated build, test or release steps.\nrelease|реліз|A version made available for use.\nservice account|службовий обліковий запис|An account that a program uses to access resources.\ntest inbox|тестова поштова скринька|A mailbox set aside for checking messages.\nsandbox|тестове середовище|An isolated service for safe trial requests.\nresponse body|тіло відповіді|The data returned with an HTTP response.\ndeparture|відправлення|The time when a train or bus leaves.\ndate parameter|параметр дати|A request value that identifies a date.\ncontract test|тест контракту|A test that checks whether two systems still agree on their interface.\nexpire|закінчити строк дії|Stop being valid after a set time.\ndraft|чернетка|Work that has been started but not submitted.\ncaption|підпис|Text that goes with a picture.\ncarrier|перевізник|A company that transports or delivers goods.\nqueue|черга|A list of requests or jobs that are waiting.\nreject|відхилити|Refuse a request or result.\nconflict|конфлікт|A situation where a requested change clashes with the current state.\nfilter|відфільтрувати|Keep only the items that meet a condition.\nquery plan|план виконання запиту|The steps the database chooses to execute a query.\nindex|індекс|A structure that helps the database find records.\ntransaction|транзакція|A set of database operations saved together as a unit.\nlock|блокування або заблокувати|A mechanism that limits competing changes to a resource.\nbatch|пакет|A group processed together.\ncursor|курсор|A value that identifies where the next page should begin.\ntimestamp|часова мітка|A recorded date and time.\nreset|скинути|Return a value to its starting state.\nlistener|обробник події|Code that runs when a particular event occurs.\ncleanup|очищення|Removing resources when they are no longer needed.\nkeystroke|натискання клавіші|One press of a keyboard key.\nrequest id|ідентифікатор запиту|A value that distinguishes one request from others.\nlate reply|запізніла відповідь|A response that arrives after the relevant time.\nmemory snapshot|знімок пам’яті|A record of what a program holds in memory at one moment.\nreference|посилання|A value that lets code reach another object.\nbackground job|фонове завдання|Work that continues without keeping the visible screen busy.\nthread|потік виконання|A sequence of work the system can schedule.\noverlap|накладатися в часі|Take place during some of the same time.\nchunk|порція даних|One piece of a larger amount of data.\nbuffer|буфер|Temporary storage for data waiting to be processed.\ndrain signal|сигнал про звільнення буфера|An indication that a writer can accept more data.\nconcurrent|одночасний у часі|Progressing during overlapping periods.\nboundary|межа між компонентами|A point where two parts of a system interact.\nstrategy|стратегія|A particular way to carry out a task.\ninterface|інтерфейс|An agreed way for one part of a system to use another.\nformatting|форматування|Changing how data is arranged or displayed.\nmonolith|моноліт|An application deployed as one unit.\nthroughput|пропускна здатність|How much work finishes in a given time.\nlatency|затримка|How long one operation takes.\ncache|кеш|A temporary copy kept for faster access.\ncache key|ключ кешу|A name used to locate one value in a cache.\nburst|короткий сплеск|A large amount of activity in a short time.\nhit rate|частка влучань|The share of lookups already available in the cache.\nsurge|різкий сплеск|A fast increase in requests or activity.\nregion|регіон|A geographic area where cloud resources run.\nmounted cache directory|підключена папка кешу|A storage location attached to the running container.\nconnection pool|пул з’єднань|A group of database connections reused by the app.\ncanary|пробний реліз для малої групи|A release rolled out to a small group first.\nmedian|медіана|The middle value when measurements are sorted.\ntrace|трасування|A record that follows one operation across services.\nqueue depth|довжина черги|How many jobs or messages are waiting.\nconverter|конвертер|A component that changes data from one format to another.\ndigest|відбиток вмісту|An identifier derived from the exact contents of an image.\nread-only|доступний лише для читання|Allowed to view or read, without making changes.\nrevoke|відкликати|Remove an existing permission or credential.\nrestore|відновити|Bring data back from a saved copy.\ntimeline|хронологія|Events written in the order they happened.\nreplica|репліка|A copy of a database that receives updates from the primary.\nreplica lag|відставання репліки|The delay before a replica receives a change.\nretry|повторити спробу|Try an operation again after it fails.\nbackoff|збільшення паузи між спробами|Waiting longer before another attempt.\noutbox|таблиця повідомлень на відправку|A durable place for events a worker will send later.\nacknowledge|підтвердити отримання|Tell the sender a message arrived.\ntime out|перевищити час очікування|Stop waiting after the allowed time.\nrequest|запит|A message asking a system to do something.\nresponse|відповідь|Data a system sends back after a request.\nworker|воркер|A process that handles work independently.\nverification|перевірка|A check that confirms an expected result.".split('\n').map(line=>{const [word,uk,meaning]=line.split('|');return {word,uk,meaning};});
 
-  // Deep technical enrichment for every single topic in SOURCES.
   const TOPIC_INFO = {
     'Database indexes': {
       summary:'A database index gives PostgreSQL another way to find matching rows. The query plan shows whether it actually chose that path.',
@@ -580,123 +532,35 @@ Circuit breakers|A circuit breaker temporarily stops calls to a failing dependen
     return { summary, ukBrief, steps, realWorldWhy, misconception, mechanism, diagContext, workflowSituation };
   }
 
-  function buildListeningLayer(card, week, day, role, stage) {
-    const set = CATCH_SETS[week % CATCH_SETS.length];
-    const topicLower = card.title.toLowerCase();
-    const w0 = card.vocabulary[0]?.en || 'system';
-    const w1 = card.vocabulary[1]?.en || 'change';
-    const w2 = card.vocabulary[2]?.en || 'check';
-
-    let turns;
-    if (card.title === 'Agile feedback') {
-      turns = [
-        {speaker:role, text:`Hey, before our sprint planning call starts, can we look at the clinic booking rollout? Users tried our first increment, and the drop-off rate is enormous.`},
-        {speaker:'Developer', text:`I saw the telemetry this morning. The twelve-field intake screen is completely overwhelming for first-time patients who just want to pick a doctor and time slot.`},
-        {speaker:role, text:`Wait—how does Agile handle this without throwing away our whole architecture? Some stakeholders think Agile means coding without documentation or a structured plan.`},
-        {speaker:'Developer', text:`That is a classic mismatch in how people view Agile. Every two-week sprint still runs through all six stages of the Software Development Life Cycle: Plan, Design, Code, Test, Deploy to the customer, and collect Feedback.`},
-        {speaker:role, text:`Okay, so instead of waiting six months like in Waterfall, we use Stage 6 feedback right now to track down where users get stuck?`},
-        {speaker:'Developer', text:`Exactly. Our Stage 6 data shows that the long insurance section is the main bottleneck. In Sprint 2, we will feed that insight back into Stage 1 Planning and Stage 2 Design so we trim the form down to three fields.`},
-        {speaker:role, text:`And we still update our specification and run Stage 4 QA tests before we deploy the simplified version?`},
-        {speaker:'Developer', text:`Yes! Keeping a written sprint plan and automated checks is crucial; Agile simply repeats the six SDLC stages in short loops so every release delivers real value.`}
-      ];
-    } else if (card.title === 'Database indexes') {
-      turns = [
-        {speaker:role,text:'I added the index on patient_email yesterday, but looking up one patient’s appointments still takes two seconds.'},
-        {speaker:'Developer',text:'That is the same timing as before. Did you save the query plan from staging so we can see which scan it used?'},
-        {speaker:role,text:'I have the old plan. The new test used a much smaller copy of the database, so the data is not representative.'},
-        {speaker:'Developer',text:'Could we rerun the search on the same data? I want to compare what PostgreSQL reads, not just the elapsed time.'},
-        {speaker:role,text:'I can do that today. We should also check whether the index adds too much overhead to writes.'},
-        {speaker:'Developer',text:'Good. Bring both plans and the timings to stand-up. Then we can decide whether to keep the index.'},
-      ];
-    } else if (card.title === 'Containers') {
-      turns = [
-        {speaker:role, text:`Hey, do you have a minute? The clinic API runs fine on my macOS laptop, but in the Linux staging cluster the startup failure rate is enormous.`},
-        {speaker:'Developer', text:`I know—debugging manual server installs is overwhelming when every machine has a different Node.js binary and system library version.`},
-        {speaker:role, text:`How did you track down what broke on the staging host this morning?`},
-        {speaker:'Developer', text:`There was a runtime mismatch between Node 20 on our laptops and an older Node 18 package on the host. That version drift became our biggest deployment bottleneck.`},
-        {speaker:role, text:`So how does packaging the app into a Docker container fix that under the hood?`},
-        {speaker:'Developer', text:`In our Dockerfile, we start from a lightweight Alpine Linux image, install the exact Node.js runtime and locked dependencies, and bundle our source code into one immutable image.`},
-        {speaker:role, text:`Does the container boot a full virtual machine operating system on every server?`},
-        {speaker:'Developer', text:`No, and that distinction is crucial: the container runs an isolated Alpine Linux userland process that shares the host OS kernel, so it starts in milliseconds and runs identically everywhere.`}
-      ];
-    } else {
-      const templates = [
-        [
-          {speaker:role, text:`Hey, can we look at the ${topicLower} metrics before stand-up? The impact on our clinic service today is enormous.`},
-          {speaker:'Developer', text:`Sure. When traffic spiked this morning, the raw alerts looked overwhelming, so I opened the diagnostic logs to inspect how ${w0} and ${w1} interact.`},
-          {speaker:role, text:`Were you able to track down why the earlier implementation struggled under real usage?`},
-          {speaker:'Developer', text:`Yes. There was a clear mismatch between what our local setup assumed about ${w2} and what actually happens during peak clinic hours.`},
-          {speaker:role, text:`Did that create a bottleneck for the rest of the booking workflow?`},
-          {speaker:'Developer', text:`It did. Once we isolated the root cause, we updated our ${topicLower} workflow so the team handles ${w0} cleanly and verifies every step.`},
-          {speaker:role, text:`Is there any trade-off we still need to watch out for after this change goes live?`},
-          {speaker:'Developer', text:`Definitely. Monitoring the real outcome in production is crucial because no single technique solves every edge case automatically.`}
-        ],
-        [
-          {speaker:role, text:`Thanks for jumping on this call. We need to pinpoint why our ${topicLower} check flagged a warning in the clinic repository.`},
-          {speaker:'Developer', text:`I just looked at the trace. Two different responsibilities got tangled together around ${w0}, which made the behaviour hard to predict.`},
-          {speaker:role, text:`What is the most straightforward way to clean that up without breaking existing features?`},
-          {speaker:'Developer', text:`First, we narrow down the exact boundary where ${w1} changes state, and then we isolate it behind a focused check.`},
-          {speaker:role, text:`Should we also add an automated safeguard so the same issue does not slip back in next week?`},
-          {speaker:'Developer', text:`Absolutely. Adding a targeted verification around ${w2} catches any unintended side effect before the change reaches real clinic users.`}
-        ],
-        [
-          {speaker:role, text:`Our previous ${topicLower} setup felt really fragile whenever two engineers deployed changes on the same afternoon.`},
-          {speaker:'Developer', text:`Agreed—we were caught off guard last week because the manual verification steps were not consistent across machines.`},
-          {speaker:role, text:`Walk me through what happens under the hood now that we redesigned the ${w0} flow.`},
-          {speaker:'Developer', text:`Now every time we roll out an update involving ${w1}, the system validates the configuration and runs an automated check on ${w2}.`},
-          {speaker:role, text:`So staging and production follow an identical verification path before traffic switches over?`},
-          {speaker:'Developer', text:`Your summary is spot on—and we still keep a fast rollback and monitoring check because environment conditions can always vary.`}
-        ],
-        [
-          {speaker:role, text:`Quick question about ${topicLower}: the status indicator on the dashboard looked misleading during our morning test.`},
-          {speaker:'Developer', text:`Good catch. The user experience looked seamless on the surface, but the error handling around ${w0} was still incomplete.`},
-          {speaker:role, text:`Why was the failure so opaque when the client called the ${w1} endpoint?`},
-          {speaker:'Developer', text:`Because the caller could hang up waiting when ${w2} failed, instead of receiving a structured response with a clear next action.`},
-          {speaker:role, text:`How do we prevent breakage for mobile and web clients when we tighten that validation?`},
-          {speaker:'Developer', text:`We enforce an explicit contract and let the caller fall back safely whenever an external or boundary check rejects the request.`}
-        ],
-        [
-          {speaker:role, text:`Have you noticed that the admin view becomes sluggish whenever fifty clinic staff query ${topicLower} at 9 a.m.?`},
-          {speaker:'Developer', text:`Yes, I profiled it ten minutes ago. Unoptimized operations around ${w0} pile up in the queue during the morning rush.`},
-          {speaker:role, text:`Is the extra overhead coming from how we handle ${w1} on each request?`},
-          {speaker:'Developer', text:`Exactly—and when two requests collide on the same ${w2} resource, the waiting time multiplies across all active workers.`},
-          {speaker:role, text:`Did restructuring the query and locking path make a drastic difference in the benchmark?`},
-          {speaker:'Developer', text:`It cut latency by eighty percent, though we still need to fine-tune our write path and monitor resource limits under load.`}
-        ],
-        [
-          {speaker:role, text:`I just reproduced a weird bug in ${topicLower}: the state on screen goes out of sync right after rapid user input.`},
-          {speaker:'Developer', text:`I traced that in DevTools. Old references to ${w0} linger in memory when we switch views without a proper cleanup step.`},
-          {speaker:role, text:`And if someone types fast, does it also flood the worker with redundant ${w1} calls?`},
-          {speaker:'Developer', text:`Yes, and a slower earlier callback can return late and overwrite the newest ${w2} result on the screen.`},
-          {speaker:role, text:`So the real culprit is a combination of uncleaned listeners and untracked async order?`},
-          {speaker:'Developer', text:`Precisely. Once we cancel obsolete work and release references cleanly, both the stale UI bug and the memory growth disappear.`}
-        ]
-      ];
-      turns = templates[week % templates.length];
+  function buildListeningLesson(id,card,choice) {
+    const {dialogue,questions,gist}=listeningById.get(id)||{};
+    if(!dialogue||!gist||questions?.length!==3)throw Error('Missing authored Listening for '+id);
+    const words=[...LISTENING_WORDS,...card.vocabulary.flatMap(({en,uk,pos})=>learning.DEFINITIONS[en]?[{word:en,uk,pos,meaning:learning.DEFINITIONS[en]}]:[])];
+    const matches=[];
+    for(const word of words.sort((a,b)=>b.word.length-a.word.length)){
+      const term=word.word.toLowerCase();
+      if(matches.some(item=>item.word.toLowerCase().includes(term)))continue;
+      const index=dialogue.findIndex(turn=>{
+        const text=' '+turn.text.toLowerCase().replace(/[^a-z0-9]+/g,' ')+' ';
+        return text.includes(' '+term.replace(/[^a-z0-9]+/g,' ')+' ');
+      });
+      if(index>=0)matches.push({...word,index});
     }
-
-    const indexWords = [
-      ['index','noun','індекс','A structure that helps the database find matching rows.'],
-      ['query plan','noun phrase','план виконання','The steps the database chooses to run a query.'],
-      ['scan','noun','сканування','Reading rows through a table or index.'],
-      ['representative','adjective','репрезентативний','Similar enough to real usage to make a test useful.'],
-      ['overhead','noun','додаткові витрати','Extra work or cost caused by a change.'],
-      ['timings','noun','вимірювання часу','Recorded execution times used to compare tests.'],
-    ].map(([word,pos,uk,meaning])=>({word,pos,uk,meaning}));
-    const usedSet = card.title==='Database indexes'?indexWords:(card.title === 'Agile feedback' || card.title === 'Containers') ? CATCH_SETS[0] : set;
-    const catchWords = usedSet.map(item => {
-      const turn = turns.find(t => t.text.toLowerCase().includes(item.word.toLowerCase())) || turns[0];
-      return {
-        word: item.word,
-        pos: item.pos,
-        uk: item.uk,
-        meaning: item.meaning,
-        quote: turn.text
-      };
-    });
-
-    const context = `Layer 2 · Live Engineering Stand-up & Debugging Audio: Listen to a ${role} and a Developer troubleshooting a real production case involving ${card.title.toLowerCase()}. Notice how they use the 6 catch-words in context.`;
-    return { context, dialogue: turns, catchWords };
+    const catchWords=matches.slice(0,6).sort((a,b)=>a.index-b.index).map(({word,pos,uk,meaning,index})=>({word,pos:pos||'phrase',uk,meaning,quote:dialogue[index].text}));
+    const prompt='In one or two sentences, say what the speakers are discussing and what they decide or plan.';
+    const items=[{question:prompt,answer:gist},...questions];
+    return {
+      version:2,context:'Listen once and explain the main idea before answering the detail questions.',dialogue,catchWords,
+      questions:items.map(({question,answer,turn},index)=>{
+        const options=card.contrast.filter(other=>other!==answer).slice(index%3,index%3+2);
+        const clue=turn?('Listen to '+dialogue[turn-1].speaker+' in turn '+turn+'.'):'Focus on the situation and what the speakers agree to do.';
+        return choice(question,answer,options,clue,{
+          id:id+'-listening-'+index,openPrompt:question,
+          instruction:index?'A short answer in your own words is enough.':'Write 1–2 sentences in your own English.',
+          hint:clue,requiredFacts:[answer],evidenceTurn:turn,
+        });
+      }),
+    };
   }
 
   function buildSpeakingFrames(week, stage) {
@@ -808,8 +672,7 @@ Circuit breakers|A circuit breaker temporarily stops calls to a failing dependen
     });
 
     const role=['teammate','reviewer','QA engineer','DevOps engineer','product manager','interviewer'][number%6];
-    const listeningLayer = buildListeningLayer(card, week, day, role, stage);
-    const otherTopics=previous.filter(p=>p.title!==card.title).slice((number%2),number%2+2);
+    const listening=buildListeningLesson(id,card,choice);
 
     const speakingScenario = {
       layerTitle: `Layer 4 · Runtime Diagnostics, Validation & Edge Cases (${card.title})`,
@@ -877,34 +740,7 @@ Circuit breakers|A circuit breaker temporarily stops calls to a failing dependen
           requiredFacts:points,glossary:terms.map(({term,meaning})=>({term,definition:meaning})),
         })),
       },
-      listening:{
-        context:listeningLayer.context,
-        catchWords:listeningLayer.catchWords,
-        dialogue:listeningLayer.dialogue,
-        questions:[
-          choice('What is this conversation mainly about?',`Understanding ${card.title.toLowerCase()} in a practical case.`,otherTopics.map(p=>`Understanding ${p.title.toLowerCase()} in a practical case.`),'Identify the live engineering problem the two speakers are debugging.',{
-            openPrompt:`1. Live Issue in the Audio: What specific problem with ${card.title.toLowerCase()} are the ${role} and the Developer troubleshooting in this call? (Try using one of the catch-words above!)`,
-            instruction:'Write 1–2 full English sentences summarizing the live issue discussed in the audio.',
-            targetForm:'In the audio call, the engineers are troubleshooting... because...',
-            hint:`Listen to the first two turns of the dialogue and check words like "${listeningLayer.catchWords[0].word}" or "${listeningLayer.catchWords[1].word}".`,
-            example:`In this stand-up call, the engineers are troubleshooting how ${card.title.toLowerCase()} behaves under real workload and why the current setup created friction.`
-          }),
-          choice('What does the developer suggest?',card.action,card.contrast.slice(2,4),`Listen to how the developer explains the mechanism and fix.`,{
-            openPrompt:`2. Developer's Technical Fix: How does the Developer explain the mechanism of ${card.title.toLowerCase()} and what concrete solution do they propose?`,
-            instruction:'Write 1–2 full English sentences explaining the developer’s technical solution.',
-            targetForm:'The developer explains that under the hood..., and proposes to...',
-            hint:`Listen to the middle turns where the developer uses "${listeningLayer.catchWords[2].word}" and "${listeningLayer.catchWords[3].word}".`,
-            example:`The developer explains the internal workflow step by step and proposes a clean fix to remove the bottleneck.`
-          }),
-          choice('What does the colleague ask about at the end?','A limitation or risk of the approach.',['The person who will approve the next change.','The checks completed before the last release.'],'Listen to the final exchange about verification and trade-offs.',{
-            openPrompt:`3. Catch-Word & Guardrail in Context: What final check or safeguard do the speakers agree on at the end of the conversation? Use at least ONE catch-word from the list above in your answer.`,
-            instruction:`Write 1–2 full English sentences. Include at least one catch-word (e.g., "${listeningLayer.catchWords[4].word}" or "${listeningLayer.catchWords[5].word}").`,
-            targetForm:`At the end of the call, they agree that... is ${listeningLayer.catchWords[5].word} because...`,
-            hint:`Check the last two turns of the dialogue and use "${listeningLayer.catchWords[5].word}" or "${listeningLayer.catchWords[4].word}".`,
-            example:`At the end of the call, the developer emphasizes that verifying the change in production is crucial so no unexpected side effects appear.`
-          })
-        ]
-      },
+      listening,
       grammar:{
         title:grammar[0],
         explanation:grammar[1],

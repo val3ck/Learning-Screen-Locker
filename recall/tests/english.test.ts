@@ -28,10 +28,11 @@ function completeLesson(c:EnglishController){
     answer(c,'retell','I would explain the problem and its proposed change.');
   }
   assess(c,'reading');c.dispatch({type:'advance'});
-  for(const [i,q] of v.lesson.listening.questions.entries()){
-    answer(c,'listening-'+i,String(q.correct));c.dispatch({type:'check',key:'listening-'+i});
-  }
-  c.dispatch({type:'audio-unavailable'});c.dispatch({type:'advance'});
+  c.dispatch({type:'audio-unavailable'});
+  for(const [i,q] of v.lesson.listening.questions.entries())answer(c,'listening-'+i,q.options[q.correct]);
+  assess(c,'listening');
+  assess(c,'listening');
+  c.dispatch({type:'advance'});
   c.dispatch({type:'skip-break'});for(const [i,q]of v.lesson.grammar.exercises.entries()){answer(c,'grammar-'+i,String(q.correct));c.dispatch({type:'check',key:'grammar-'+i});}c.dispatch({type:'advance'});
   for(const key of ['monologue','turn-0','turn-1','turn-2','retry'])answer(c,key,'My view is that understanding the users helps us choose a useful next step.');assess(c,'speaking');c.dispatch({type:'advance'});
   answer(c,'writing','I prefer a clear explanation of the user problem because it gives the work a purpose.');assess(c,'writing');c.dispatch({type:'advance'});
@@ -43,10 +44,94 @@ test('English: усі 84 уроки проходять контролер і з�
    for(const lesson of Course.lessons as unknown as EnglishLesson[]){const {c}=fixture();const s=c.document.course.activeSession!;s.lesson=structuredClone(lesson);s.lessonId=s.lesson.id;s.readingStepId=s.lesson.reading.steps?.[0]?.id;c.snapshot()!.payload.lessonId=s.lessonId;
      const hydrated=new EnglishController(c.document,()=>at());completeLesson(hydrated);assert.equal(hydrated.document.course.sessions.length,1);assert.equal(hydrated.document.course.xp,100);assert.equal(hydrated.snapshot()!.payload.phase,'reinforcement');assert.equal(hydrated.document.course.sessions[0].listeningUnavailable,true);
      const journal=hydrated.document.course.gradeJournal.entries,aiAreas=new Set(journal.filter(entry=>entry.source==='ai').map(entry=>entry.block)),localAreas=new Set(journal.filter(entry=>entry.source==='local').map(entry=>entry.block));
-     for(const area of ['review','vocabulary','reading','speaking','writing'])assert.ok(aiAreas.has(area),`${lesson.id} missing AI ${area} journal records`);
-     for(const area of ['grammar','listening'])assert.ok(localAreas.has(area),`${lesson.id} missing local ${area} journal records`);
+     for(const area of ['review','vocabulary','reading','listening','speaking','writing'])assert.ok(aiAreas.has(area),`${lesson.id} missing AI ${area} journal records`);
+     assert.ok(localAreas.has('grammar'),lesson.id+' missing local grammar journal records');
     hydrated.finish('completed');assert.equal(hydrated.snapshot()!.status,'completed');validateEnglishDocument(hydrated.document);
   }
+});
+test('Listening opens detail cards only after the saved gist earns 3/4 for understanding',()=>{
+  const {c}=fixture();
+  const session=c.document.course.activeSession!;
+  session.blockIndex=3;
+  assert.throws(()=>c.assessmentBundle('listening'),/Listen to the dialogue/);
+  c.dispatch({type:'listen-complete'});
+  answer(c,'listening-0','They find a problem and make plan.');
+  for(const task of session.lesson.listening.questions.slice(1))assert.ok(task.requiredFacts?.[0]);
+  function gradeGist(task:number){
+    const bundle=P.context(session.lesson,'listening',c.assessmentBundle('listening').answers);
+    assert.deepEqual(bundle.answers.map((a:any)=>a.key),['listening-0']);
+    const assessment={...P.validateGrade({answers:[{
+      key:'listening-0',relevance:'on_task',scores:{task,grammar:0,vocabulary:1,clarity:1,coherence:1},
+      summary:'Feedback on the main idea.',nextStep:'Review the decision.',strengths:[],corrections:[]
+    }]},bundle),provider:'mock',model:'test'};
+    assert.ok(assessment.score<50);
+    assert.equal(assessment.passed,task>=3);
+    c.acceptAI(assessment);
+  }
+  gradeGist(2);
+  assert.equal(Learning.listeningGistPassed(session),false);
+  gradeGist(3);
+  assert.equal(Learning.listeningGistPassed(session),true);
+  assert.equal(c.view().canAdvance,false);
+  const restored=new EnglishController(c.document,()=>at());
+  assert.equal(Learning.listeningGistPassed(restored.document.course.activeSession!),true);
+  for(let i=1;i<session.lesson.listening.questions.length;i++)answer(c,'listening-'+i,'A specific detail from the dialogue.');
+  assert.equal(c.assessmentBundle('listening').answers.length,4);
+  answer(c,'listening-0','Edited summary.');
+  assert.equal(Learning.listeningGistPassed(session),false);
+  assert.equal(c.assessmentBundle('listening').answers.length,1);
+  assert.equal(session.answers['listening-1'],'A specific detail from the dialogue.');
+});
+test('New Listening replaces only untouched legacy audio',()=>{
+  for(const listened of [false,true]){
+    const {c}=fixture();
+    const session=c.document.course.activeSession!;
+    delete session.lesson.listening.version;
+    session.lesson.listening.dialogue=[{speaker:'Old',text:'Saved legacy dialogue.'}];
+    session.listens=listened?1:0;
+    session.answers['reading-0']='Saved reading draft.';
+    const restored=new EnglishController(c.document,()=>at()).document.course.activeSession!;
+    assert.equal(restored.answers['reading-0'],'Saved reading draft.');
+    assert.equal(restored.lesson.listening.version,listened?undefined:2);
+    if(listened)assert.equal(restored.lesson.listening.dialogue[0].text,'Saved legacy dialogue.');
+  }
+});
+test('Saved Tasks and blockers questions stay within what its original dialogue says',()=>{
+  const {c}=fixture();
+  const session=c.document.course.activeSession!;
+  session.lesson=structuredClone(Course.lessons[4]) as unknown as EnglishLesson;
+  session.lessonId=session.lesson.id;
+  session.readingStepId=session.lesson.reading.steps?.[0]?.id;
+  c.snapshot()!.payload.lessonId=session.lessonId;
+  session.blockIndex=3;
+  session.listens=1;
+  const listening=session.lesson.listening;
+  delete listening.version;
+  listening.questions=listening.questions.slice(1);
+  listening.dialogue=[
+    {speaker:'Developer',text:'There was a clear mismatch between what our local setup assumed about access and what actually happens during peak clinic hours.'},
+    {speaker:'Developer',text:'We updated our tasks and blockers workflow.'},
+  ];
+  listening.questions[0].targetForm='Explain the precise root cause.';
+  const draft='Access worked differently at peak times, and that slowed down booking.';
+  answer(c,'listening-0',draft);
+  answer(c,'listening-1','They updated the workflow.');
+  answer(c,'listening-2','Monitor production. One fix cannot cover every case.');
+  assess(c,'listening');
+  const priorAssessment=JSON.stringify(session.aiAssessments);
+  const restored=new EnglishController(c.document,()=>at());
+  const saved=restored.document.course.activeSession!;
+  assert.deepEqual(saved.lesson.listening.dialogue,listening.dialogue);
+  assert.equal(JSON.stringify(saved.aiAssessments),priorAssessment);
+  assert.equal(saved.answers['listening-0'],draft);
+  assert.equal(saved.lesson.listening.questions[0].targetForm,undefined);
+  assert.match(saved.lesson.listening.questions[0].hint!,/turns 4–6/);
+  const bundle=P.context(saved.lesson,'listening',restored.assessmentBundle('listening').answers);
+  assert.equal(bundle.listeningFormat,'transcript-only');
+  assert.equal(bundle.conceptBrief,undefined);
+  assert.equal(bundle.answers[0].requiredFacts.length,2);
+  assert.match(P.gradePrompt(bundle).system,/Never require those details, exact keywords/);
+  assert.deepEqual(new EnglishController(restored.document,()=>at()).document.course.activeSession,saved);
 });
 test('English: own answers require AI assessment; self-report cannot bypass it',()=>{const {c}=fixture();c.document.course.activeSession!.blockIndex=6;answer(c,'writing','My own reasoned opinion.');assert.throws(()=>c.dispatch({type:'advance'}));assert.throws(()=>self(c,'writing-check-0'));assess(c,'writing');assert.equal(c.view().canAdvance,true);answer(c,'writing','Edited opinion.');assert.equal(c.view().canAdvance,false);});
 

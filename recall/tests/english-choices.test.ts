@@ -42,7 +42,8 @@ test('Updating an old frozen lesson preserves selected meanings, checks, text an
 });
 test('Browser and desktop use exactly the same authored curriculum',async()=>{
   const assets=await Promise.all(['01-42','43-84'].map(async range=>JSON.parse(await readFile(new URL('../integration/english-reading-'+range+'.json',import.meta.url),'utf8'))));
-  const context={EnglishLearning:Learning,EnglishExamples:examples,EnglishReadingStories:assets.flat(),EnglishCourse:null};
+  const listening=await Promise.all(['01-28','29-56','57-84'].map(async range=>JSON.parse(await readFile(new URL('../integration/english-listening-'+range+'.json',import.meta.url),'utf8'))));
+  const context={EnglishLearning:Learning,EnglishExamples:examples,EnglishReadingStories:assets.flat(),EnglishListeningStories:listening.flat(),EnglishCourse:null};
   vm.runInNewContext(await readFile(new URL('../integration/english-course.cjs',import.meta.url),'utf8'),context);
   assert.equal(JSON.stringify((context.EnglishCourse as any).lessons),JSON.stringify(lessons));
 });

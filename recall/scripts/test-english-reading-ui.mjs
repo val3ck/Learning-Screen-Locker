@@ -61,6 +61,19 @@ try{
   if(layout.scroll>layout.viewport+2)console.log('Reading overflow details',JSON.stringify(layout));
   assert.ok(layout.excerpt&&layout.excerpt<=layout.viewport+2,`reading excerpt overflows at narrow 200% zoom: ${JSON.stringify(layout)}`);
   assert.ok(layout.scroll<=layout.viewport+2,`page overflows horizontally at narrow 200% zoom: ${JSON.stringify(layout)}`);
+  await page.evaluate(()=>{document.documentElement.style.zoom='100%';});
+  await page.locator('[data-en-action="select-block"][data-index="3"]').click();
+  await page.getByRole('heading',{name:/in one or two sentences/i}).waitFor();
+  const checkSummary=page.getByRole('button',{name:'Check my summary'});
+  assert.equal(await checkSummary.isDisabled(),true);
+  assert.equal(await page.locator('[data-en-answer="listening-1"]').count(),0);
+  await page.getByRole('button',{name:'Use text alternative'}).click();
+  await page.getByText('Text alternative active:',{exact:false}).waitFor();
+  assert.equal(await checkSummary.isEnabled(),true);
+  await page.locator('[data-en-answer="listening-0"]').fill('They have a problem and agree on a next step.');
+  await page.waitForFunction(async()=>(await window.recall.bootstrap()).english.attempt.answers['listening-0']==='They have a problem and agree on a next step.');
+  assert.equal(await page.locator('[data-en-answer="listening-1"]').count(),0);
+  console.log('PASS English Listening UI: gist before details, audio prerequisite, text alternative and saved draft.');
   assert.deepEqual(errors,[]);
   console.log('PASS English Reading UI: one excerpt/question per step, keyboard navigation, saved drafts, narrow viewport, 200% zoom.');
 }finally{

@@ -48,7 +48,9 @@ async function handle(route,method,body,{root,statisticsPath}){
       if(action==='voice'){const turns=body.kind==='word'?[{speaker:'Narrator',text:l.vocabulary[body.index]?.en}]:body.kind==='model'?[{speaker:'Narrator',text:l.speaking.model}]:l.listening.dialogue;return {status:200,body:await ai.voice(turns)};}
       if(!s)throw new Conflict('Resume your lesson first.');const area=body.area||s.lesson.blocks[s.blockIndex].id;
       if(action==='transcribe'){const transcripts={};for(const key of ['monologue','turn-0','turn-1','turn-2','retry']){const clip=repo.loadAudio(s.id+':'+key);if(clip){try{transcripts[key]=(await ai.transcribe({audio:clip.base64,mimeType:clip.mime})).transcript;}catch(e){transcripts[key]={text:'',error:e.message,provider:'none',confirmed:false};}}}return {status:200,body:{transcripts}};}
-      const P=require('./english-ai-prompts.cjs'),Coaching=require('./english-coaching.cjs'),items=C.learning.areaItems(s,area),bundle=P.context(l,area,items.map(a=>({...a,text:s.answers[a.key]||''})));
+      const P=require('./english-ai-prompts.cjs'),Coaching=require('./english-coaching.cjs'),items=area==='listening'&&action==='grade'&&l.listening.version===2
+        ? C.learning.assessmentBundle(s,area).answers:C.learning.areaItems(s,area).map(a=>({...a,text:s.answers[a.key]||''})),
+        bundle=P.context(l,area,items);
       if(action==='grade'){C.learning.assessmentBundle(s,area);return {status:200,body:await ai.grade(bundle)};}
       if(action==='hint')return {status:200,body:await ai.hint(Coaching.tutorContext(bundle,s,body.targetKey),body.question)};
       if(action==='conclusion'){bundle.evidenceMode=['grammar','listening'].includes(area)?'closed-choice':'original-responses';bundle.listeningUnavailable=!!s.listeningUnavailable;return {status:200,body:await ai.conclude(bundle,Coaching.summaryRows(bundle,s))};}throw new Conflict('Unknown AI action.',400);

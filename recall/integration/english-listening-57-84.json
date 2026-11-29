@@ -1,0 +1,1094 @@
+[
+  {
+    "lessonId": "daily-057",
+    "dialogue": [
+      {
+        "speaker": "Odie",
+        "text": "The billing API finished three hundred requests last minute. Support still says individual bills take far too long."
+      },
+      {
+        "speaker": "Bev",
+        "text": "The throughput looks fine, but ninety-five percent of requests took up to four seconds. Users care about waiting time."
+      },
+      {
+        "speaker": "Odie",
+        "text": "Two requests took more than ten seconds. Do we know what they had in common?"
+      },
+      {
+        "speaker": "Bev",
+        "text": "Both generated annual statements. Let's measure those separately from normal monthly bills."
+      }
+    ],
+    "questions": [
+      {
+        "question": "Which measure looks fine at three hundred completions a minute?",
+        "answer": "Throughput.",
+        "turn": 2
+      },
+      {
+        "question": "What do the two requests longer than ten seconds have in common?",
+        "answer": "Both generated annual statements.",
+        "turn": 4
+      },
+      {
+        "question": "What will Bev measure separately?",
+        "answer": "The latency of annual statement requests.",
+        "turn": 4
+      }
+    ],
+    "gist": "Good throughput hides high latency for annual statements, so they will measure those requests separately."
+  },
+  {
+    "lessonId": "daily-058",
+    "dialogue": [
+      {
+        "speaker": "Fab",
+        "text": "The train site asks the database for station names on every search. Those names hardly ever change."
+      },
+      {
+        "speaker": "Sal",
+        "text": "Let the application read them from a cache first. When a name is missing, fetch it from the database and put it in the cache."
+      },
+      {
+        "speaker": "Fab",
+        "text": "What if the cache server is unavailable?"
+      },
+      {
+        "speaker": "Sal",
+        "text": "Go straight to the database. The search should still work, but we can expect more database reads."
+      }
+    ],
+    "questions": [
+      {
+        "question": "Which data will they cache?",
+        "answer": "Station names.",
+        "turn": 1
+      },
+      {
+        "question": "What happens when a station name is absent from the cache?",
+        "answer": "The app reads it from the database and stores it in the cache.",
+        "turn": 2
+      },
+      {
+        "question": "Where should searches read when the cache server is unavailable?",
+        "answer": "Directly from the database.",
+        "turn": 4
+      }
+    ],
+    "gist": "The train application will load station names from the database only on a cache miss or cache outage."
+  },
+  {
+    "lessonId": "daily-059",
+    "dialogue": [
+      {
+        "speaker": "Asa",
+        "text": "The price in our shop changed from ten pounds to eight, but the customer page still shows ten."
+      },
+      {
+        "speaker": "Din",
+        "text": "The update reached the database. The product cache still carries the old price."
+      },
+      {
+        "speaker": "Asa",
+        "text": "After saving the new price, I'll remove that product's cache key."
+      },
+      {
+        "speaker": "Din",
+        "text": "Check the first request after the change. It should refill the cache with eight pounds."
+      }
+    ],
+    "questions": [
+      {
+        "question": "Why does the page show the old price?",
+        "answer": "A cached copy still carries it.",
+        "turn": 2
+      },
+      {
+        "question": "When will Asa remove the cache key?",
+        "answer": "After the new price is saved.",
+        "turn": 3
+      },
+      {
+        "question": "What should the first request after the change store in the cache?",
+        "answer": "The updated price of eight pounds.",
+        "turn": 4
+      }
+    ],
+    "gist": "Updating the price must invalidate the old cache entry so readers load the saved price."
+  },
+  {
+    "lessonId": "daily-060",
+    "dialogue": [
+      {
+        "speaker": "Suri",
+        "text": "The cinema site can handle a busy evening, but every hour the database gets a short burst of identical reads."
+      },
+      {
+        "speaker": "Tye",
+        "text": "That's when the showtimes cache expires. Each request tries to load the same list before the first one finishes."
+      },
+      {
+        "speaker": "Suri",
+        "text": "What if one request refreshes the list, and the rest can use the last copy for a few seconds?"
+      },
+      {
+        "speaker": "Tye",
+        "text": "That should smooth the burst. Set a staleness limit, because cancelled shows shouldn't stay visible for long."
+      }
+    ],
+    "questions": [
+      {
+        "question": "When does the burst occur?",
+        "answer": "When the showtimes cache expires.",
+        "turn": 2
+      },
+      {
+        "question": "How many requests should refresh the list at once?",
+        "answer": "One request.",
+        "turn": 3
+      },
+      {
+        "question": "Why does Tye want a limit on the age of the old copy?",
+        "answer": "So cancelled shows stop appearing soon enough.",
+        "turn": 4
+      }
+    ],
+    "gist": "The showtimes cache expiry creates a burst, so one request will refresh it while others can briefly use a recent copy."
+  },
+  {
+    "lessonId": "daily-061",
+    "dialogue": [
+      {
+        "speaker": "Emin",
+        "text": "The ticket sale opens at noon, and most people join in the same minute. Our load test added ten users every minute."
+      },
+      {
+        "speaker": "Jax",
+        "text": "That steady test misses the opening burst. Use the observed pattern from the last sale to set the arrival rate."
+      },
+      {
+        "speaker": "Emin",
+        "text": "I'll run it with a cold cache and record waiting time and error rate."
+      },
+      {
+        "speaker": "Jax",
+        "text": "Set the pass criteria before the run. Fewer than one percent of reservations should fail under that burst."
+      }
+    ],
+    "questions": [
+      {
+        "question": "What traffic pattern did the original test miss?",
+        "answer": "Many users arriving in the same minute when the sale opens.",
+        "turn": 2
+      },
+      {
+        "question": "Which measurements will Emin record?",
+        "answer": "Waiting time and error rate.",
+        "turn": 3
+      },
+      {
+        "question": "What reservation failure rate should the new test stay below?",
+        "answer": "One percent.",
+        "turn": 4
+      }
+    ],
+    "gist": "The load test must simulate the ticket sale's real opening burst and check waiting time and reservation failures."
+  },
+  {
+    "lessonId": "daily-062",
+    "dialogue": [
+      {
+        "speaker": "Zoe",
+        "text": "Two account calls had the same overall request rate, but only the second group showed a latency spike."
+      },
+      {
+        "speaker": "Rin",
+        "text": "The second deployment used a new cache prefix, so the saved results were no longer found."
+      },
+      {
+        "speaker": "Zoe",
+        "text": "We could warm the new prefix with the accounts that get read most often."
+      },
+      {
+        "speaker": "Rin",
+        "text": "Try that with a small group and compare its cache hit rate and latency against the group still on the old prefix."
+      }
+    ],
+    "questions": [
+      {
+        "question": "What changed in the second deployment?",
+        "answer": "It used a new cache prefix.",
+        "turn": 2
+      },
+      {
+        "question": "Which accounts would Zoe use to warm the cache?",
+        "answer": "The most frequently read accounts.",
+        "turn": 3
+      },
+      {
+        "question": "Which two measurements will they compare?",
+        "answer": "Cache hit rate and latency.",
+        "turn": 4
+      }
+    ],
+    "gist": "A new cache prefix causes latency, so the team will test warming it and compare the results."
+  },
+  {
+    "lessonId": "daily-063",
+    "dialogue": [
+      {
+        "speaker": "Romy",
+        "text": "The hourly report finds a cache hit rate of ninety-eight percent. The event page still slows down at six."
+      },
+      {
+        "speaker": "Tash",
+        "text": "Most requests at six ask for seats just released. Those seats aren't in the cache yet."
+      },
+      {
+        "speaker": "Romy",
+        "text": "Could we start with a small number of database queries and group requests for identical seat sections?"
+      },
+      {
+        "speaker": "Tash",
+        "text": "Test the peak using fresh seat data. The average hit rate for the full hour won't show whether the opening surge works."
+      }
+    ],
+    "questions": [
+      {
+        "question": "Why are there more misses during the surge?",
+        "answer": "Requests ask for newly released seats that are not cached.",
+        "turn": 2
+      },
+      {
+        "question": "What does Romy want to group?",
+        "answer": "Requests for the same seat section.",
+        "turn": 3
+      },
+      {
+        "question": "What kind of data should the peak test use?",
+        "answer": "Freshly released seat data.",
+        "turn": 4
+      }
+    ],
+    "gist": "The average hit rate hides misses for newly released seats, so the team will test with fresh seat data at peak load."
+  },
+  {
+    "lessonId": "daily-064",
+    "dialogue": [
+      {
+        "speaker": "Gus",
+        "text": "We can put the image service in either of two cloud regions. The nearer region costs a little more."
+      },
+      {
+        "speaker": "Nami",
+        "text": "Run a latency check for both regions, and find out where the object storage for our images already lives."
+      },
+      {
+        "speaker": "Gus",
+        "text": "It's in the nearer region. Moving every image to the cheaper one would add a migration and transfer costs."
+      },
+      {
+        "speaker": "Nami",
+        "text": "Keep the images in place for the pilot and review both the response times and the bill after a week."
+      }
+    ],
+    "questions": [
+      {
+        "question": "What is one trade-off between the regions?",
+        "answer": "The nearer region costs a little more.",
+        "turn": 1
+      },
+      {
+        "question": "What extra costs would the cheaper option involve?",
+        "answer": "A migration and data transfer costs.",
+        "turn": 3
+      },
+      {
+        "question": "What will they review after the pilot?",
+        "answer": "Response times and the bill for the week.",
+        "turn": 4
+      }
+    ],
+    "gist": "The team keeps images in the existing cloud region for a pilot and compares response times with costs."
+  },
+  {
+    "lessonId": "daily-065",
+    "dialogue": [
+      {
+        "speaker": "Gail",
+        "text": "The image service starts under my account, but inside the container it can't write its thumbnail cache."
+      },
+      {
+        "speaker": "Tom",
+        "text": "The container runs with a different user. Check who owns the mounted cache directory before changing the image."
+      },
+      {
+        "speaker": "Gail",
+        "text": "It's owned by my account. I'll give the container user write access just to that folder."
+      },
+      {
+        "speaker": "Tom",
+        "text": "Then run the same image in staging and ask it to create one thumbnail in a fresh mounted directory."
+      }
+    ],
+    "questions": [
+      {
+        "question": "What fails when the image service runs in its container?",
+        "answer": "It cannot write to the thumbnail cache.",
+        "turn": 1
+      },
+      {
+        "question": "What folder should get a permission change?",
+        "answer": "Only the mounted cache directory.",
+        "turn": 3
+      },
+      {
+        "question": "How will they verify the fix in staging?",
+        "answer": "Try to create one thumbnail in a fresh mounted directory.",
+        "turn": 4
+      }
+    ],
+    "gist": "A container user lacks permission to write its mounted cache folder, so the team will narrow the permission change and verify it."
+  },
+  {
+    "lessonId": "daily-066",
+    "dialogue": [
+      {
+        "speaker": "Zain",
+        "text": "We doubled the number of web instances, but every graph still shows the same wait for a database connection."
+      },
+      {
+        "speaker": "Dee",
+        "text": "Each instance opened its own pool. Together they now reach the database connection limit."
+      },
+      {
+        "speaker": "Zain",
+        "text": "I'll lower the pool limit on each instance and check how many requests still wait for a free connection."
+      },
+      {
+        "speaker": "Dee",
+        "text": "Compare that with the database's active connection count. Extra instances help only if the shared database can keep up."
+      }
+    ],
+    "questions": [
+      {
+        "question": "What is the bottleneck after adding more web instances?",
+        "answer": "Waiting for a database connection.",
+        "turn": 1
+      },
+      {
+        "question": "What caused the database to reach its connection limit?",
+        "answer": "Each instance opened a separate pool.",
+        "turn": 2
+      },
+      {
+        "question": "What change does Zain plan to test?",
+        "answer": "Lower the database pool limit on each instance.",
+        "turn": 3
+      }
+    ],
+    "gist": "Adding web instances exhausted database connections, so the team will test smaller connection pools."
+  },
+  {
+    "lessonId": "daily-067",
+    "dialogue": [
+      {
+        "speaker": "Art",
+        "text": "Our canary version is on ten percent of devices. Login success looks unchanged, but the old phones are slower."
+      },
+      {
+        "speaker": "Jae",
+        "text": "Keep the rollout at ten percent. The overall median hides a problem if most users have recent phones."
+      },
+      {
+        "speaker": "Art",
+        "text": "I'll compare login latency by device age and check whether the old ones use the new image loader."
+      },
+      {
+        "speaker": "Jae",
+        "text": "Good. If their ninety-fifth percentile is still over three seconds, roll back the canary."
+      }
+    ],
+    "questions": [
+      {
+        "question": "Which devices appear slower on the canary?",
+        "answer": "Old phones.",
+        "turn": 1
+      },
+      {
+        "question": "Why can the overall median hide the issue?",
+        "answer": "Most users have more recent phones.",
+        "turn": 2
+      },
+      {
+        "question": "When should they roll back the canary?",
+        "answer": "If the ninety-fifth percentile for older phones stays above three seconds.",
+        "turn": 4
+      }
+    ],
+    "gist": "The canary appears slower on older phones, so the team will hold the rollout and check device-specific latency."
+  },
+  {
+    "lessonId": "daily-068",
+    "dialogue": [
+      {
+        "speaker": "Tavi",
+        "text": "The queue depth graph rose at noon. A few payments reached the confirmation page late."
+      },
+      {
+        "speaker": "Nell",
+        "text": "Take a trace from one late payment and compare it with a successful one from the same minute."
+      },
+      {
+        "speaker": "Tavi",
+        "text": "The late trace spends forty seconds waiting for a message pickup. The payment call itself takes one second."
+      },
+      {
+        "speaker": "Nell",
+        "text": "That points to the queue worker. Check its logs around noon for a pause or restart."
+      }
+    ],
+    "questions": [
+      {
+        "question": "What was the first signal at noon?",
+        "answer": "An increase in queue depth.",
+        "turn": 1
+      },
+      {
+        "question": "Where did the traced payment spend most of its time?",
+        "answer": "Waiting for a worker to pick up its message.",
+        "turn": 3
+      },
+      {
+        "question": "Which logs should they inspect next?",
+        "answer": "The queue worker's logs around noon.",
+        "turn": 4
+      }
+    ],
+    "gist": "A payment trace identifies a delay in the queue, so the team will inspect the worker logs."
+  },
+  {
+    "lessonId": "daily-069",
+    "dialogue": [
+      {
+        "speaker": "Ames",
+        "text": "Only the new container group reports image upload errors. The dashboard by itself doesn't tell me which files fail."
+      },
+      {
+        "speaker": "Riko",
+        "text": "Look up one failed request ID in the logs and follow its trace into the file converter."
+      },
+      {
+        "speaker": "Ames",
+        "text": "The converter rejects a file type that the previous image could open."
+      },
+      {
+        "speaker": "Riko",
+        "text": "Stop the rollout and test that file against both images before replacing the converter."
+      }
+    ],
+    "questions": [
+      {
+        "question": "Which group is reporting errors?",
+        "answer": "Only the group running the new container image.",
+        "turn": 1
+      },
+      {
+        "question": "What did the trace show about the converter?",
+        "answer": "It rejected a file type the older image could open.",
+        "turn": 3
+      },
+      {
+        "question": "What test should the team run before replacing the converter?",
+        "answer": "Try the same file against both container images.",
+        "turn": 4
+      }
+    ],
+    "gist": "A converter in a new image rejects a file type, so they will stop the rollout and compare the same file on both images."
+  },
+  {
+    "lessonId": "daily-070",
+    "dialogue": [
+      {
+        "speaker": "Eva",
+        "text": "The failed deployment used the same image tag as yesterday, but the process reports a different Node version."
+      },
+      {
+        "speaker": "Quin",
+        "text": "A tag can point to a different image later. Check the digest saved in yesterday's release record."
+      },
+      {
+        "speaker": "Eva",
+        "text": "The digest differs. I'll use the old digest for the rollback, then pin the tested version in our next release."
+      },
+      {
+        "speaker": "Quin",
+        "text": "After the rollback, check the running image digest and rerun yesterday's smoke check."
+      }
+    ],
+    "questions": [
+      {
+        "question": "Why can the same tag produce a different runtime?",
+        "answer": "The tag can be updated to point at a different image.",
+        "turn": 2
+      },
+      {
+        "question": "What will Eva use to choose the rollback image?",
+        "answer": "The digest from yesterday's release.",
+        "turn": 3
+      },
+      {
+        "question": "What will they verify after rolling back?",
+        "answer": "The running image digest and the outcome of yesterday's smoke check.",
+        "turn": 4
+      }
+    ],
+    "gist": "A mutable image tag caused deployment drift, so the team will roll back to a known digest and verify it."
+  },
+  {
+    "lessonId": "daily-071",
+    "dialogue": [
+      {
+        "speaker": "Nori",
+        "text": "The shop's support agents need to view delivery details, but they shouldn't be able to change the delivery address."
+      },
+      {
+        "speaker": "Abel",
+        "text": "Give their role read access to the delivery record. Keep address updates behind the dispatch permission."
+      },
+      {
+        "speaker": "Nori",
+        "text": "Is hiding the edit button enough for the support view?"
+      },
+      {
+        "speaker": "Abel",
+        "text": "The API must check the permission too. Test a support account and expect it to reject an address update."
+      }
+    ],
+    "questions": [
+      {
+        "question": "What should support agents be able to do?",
+        "answer": "View delivery details.",
+        "turn": 1
+      },
+      {
+        "question": "Which permission should be required to update an address?",
+        "answer": "The dispatch permission.",
+        "turn": 2
+      },
+      {
+        "question": "Where else should permission be checked besides the interface?",
+        "answer": "At the API.",
+        "turn": 4
+      }
+    ],
+    "gist": "Support agents should see delivery details while the API requires a stronger permission for address changes."
+  },
+  {
+    "lessonId": "daily-072",
+    "dialogue": [
+      {
+        "speaker": "Dani",
+        "text": "The book search fails when a title contains an apostrophe. I found that the form text is bundled into the SQL statement."
+      },
+      {
+        "speaker": "Fleur",
+        "text": "Use a parameter for the title so the database can treat the whole title as a value."
+      },
+      {
+        "speaker": "Dani",
+        "text": "I'll add a test with a normal title that includes an apostrophe. The search should return the matching book."
+      },
+      {
+        "speaker": "Fleur",
+        "text": "Also check a title that doesn't exist. The result should be empty and the database should report no syntax error."
+      }
+    ],
+    "questions": [
+      {
+        "question": "What kind of normal title triggers the bug?",
+        "answer": "A title containing an apostrophe.",
+        "turn": 1
+      },
+      {
+        "question": "How should the search pass a title to the database?",
+        "answer": "As a separate query parameter.",
+        "turn": 2
+      },
+      {
+        "question": "What should happen when there is no matching title?",
+        "answer": "The result should be empty without a syntax error.",
+        "turn": 4
+      }
+    ],
+    "gist": "Search titles must be passed as parameters, and ordinary titles with apostrophes should work without syntax errors."
+  },
+  {
+    "lessonId": "daily-073",
+    "dialogue": [
+      {
+        "speaker": "Rafi",
+        "text": "The deployment log printed a real payment key. I stopped the log entry, but someone could have read it before that."
+      },
+      {
+        "speaker": "Lani",
+        "text": "Revoke the exposed key first. Then create a new key and put it into the deployment's secret store."
+      },
+      {
+        "speaker": "Rafi",
+        "text": "Should we print a few characters of the replacement key to confirm which one is active?"
+      },
+      {
+        "speaker": "Lani",
+        "text": "Report whether the payment service accepts it. Record the key's label, never its value, in the release note."
+      }
+    ],
+    "questions": [
+      {
+        "question": "What needs to happen to the exposed key first?",
+        "answer": "Revoke it.",
+        "turn": 2
+      },
+      {
+        "question": "Where will the replacement key be stored?",
+        "answer": "In the deployment's secret store.",
+        "turn": 2
+      },
+      {
+        "question": "What does Lani recommend recording in the release note?",
+        "answer": "The key's label.",
+        "turn": 4
+      }
+    ],
+    "gist": "The exposed payment key must be revoked and replaced through the secret store, without logging its value."
+  },
+  {
+    "lessonId": "daily-074",
+    "dialogue": [
+      {
+        "speaker": "Stu",
+        "text": "The inventory backup job was green every day last month. How long would it take to get our records back?"
+      },
+      {
+        "speaker": "Dia",
+        "text": "We only know after a restore. Load one backup into an isolated database and time the process."
+      },
+      {
+        "speaker": "Stu",
+        "text": "I can verify the item count and open a few orders we've checked by hand."
+      },
+      {
+        "speaker": "Dia",
+        "text": "Also record the newest order in the restored database so we can estimate how much data we'd lose."
+      }
+    ],
+    "questions": [
+      {
+        "question": "Why does Dia propose a restore test?",
+        "answer": "The backup status alone does not tell them how long recovery takes.",
+        "turn": 2
+      },
+      {
+        "question": "What data will Stu check after restoring?",
+        "answer": "The item count and a few known orders.",
+        "turn": 3
+      },
+      {
+        "question": "Why record the newest restored order?",
+        "answer": "It helps estimate how much recent data would be lost.",
+        "turn": 4
+      }
+    ],
+    "gist": "A restore drill will measure recovery time and check which orders the backup can actually recover."
+  },
+  {
+    "lessonId": "daily-075",
+    "dialogue": [
+      {
+        "speaker": "Luz",
+        "text": "The first support ticket mentioned slow exports at nine thirty. Our first alert came at nine fifty."
+      },
+      {
+        "speaker": "Finn",
+        "text": "The review should record both times. What kept the alert from going out sooner?"
+      },
+      {
+        "speaker": "Luz",
+        "text": "Our rule only counts failed exports. The slow jobs were still running, so that rule stayed quiet."
+      },
+      {
+        "speaker": "Finn",
+        "text": "Add a queue-age alert and name the team responsible for it. Put that action alongside the timeline."
+      }
+    ],
+    "questions": [
+      {
+        "question": "How long after the first support ticket did the alert arrive?",
+        "answer": "Twenty minutes.",
+        "turn": 1
+      },
+      {
+        "question": "Why did the alert rule stay quiet during the slowdown?",
+        "answer": "It counted only failed exports, while the slow jobs were still running.",
+        "turn": 3
+      },
+      {
+        "question": "What change should the incident review assign?",
+        "answer": "A queue-age alert with a team responsible for it.",
+        "turn": 4
+      }
+    ],
+    "gist": "The incident review connects a delayed alert to the wrong signal and assigns a queue-age alert."
+  },
+  {
+    "lessonId": "daily-076",
+    "dialogue": [
+      {
+        "speaker": "Mags",
+        "text": "A contractor needs to see ticket numbers for a support job. The current export also includes customer email addresses."
+      },
+      {
+        "speaker": "Udo",
+        "text": "Issue a temporary read-only role that can request ticket numbers, and keep the private fields out of its response."
+      },
+      {
+        "speaker": "Mags",
+        "text": "Should we test the old export endpoint with that role too?"
+      },
+      {
+        "speaker": "Udo",
+        "text": "Yes. It should refuse the old export, and the temporary role should expire when the contract ends."
+      }
+    ],
+    "questions": [
+      {
+        "question": "Which data does the contractor actually need?",
+        "answer": "Ticket numbers.",
+        "turn": 1
+      },
+      {
+        "question": "Which field should their response omit?",
+        "answer": "Customer email addresses.",
+        "turn": 1
+      },
+      {
+        "question": "What should happen after the contract ends?",
+        "answer": "The contractor's temporary role should expire.",
+        "turn": 4
+      }
+    ],
+    "gist": "The contractor needs a temporary read-only role for ticket numbers and no access to the old private export."
+  },
+  {
+    "lessonId": "daily-077",
+    "dialogue": [
+      {
+        "speaker": "Ria",
+        "text": "The booking message service failed at eight ten. A batch job had picked up the previous key after the key rotation."
+      },
+      {
+        "speaker": "Mick",
+        "text": "Let's write that order of events into the timeline. Why was the previous key still available to that job?"
+      },
+      {
+        "speaker": "Ria",
+        "text": "It reads configuration once at startup. We restarted the web service and missed the batch worker."
+      },
+      {
+        "speaker": "Mick",
+        "text": "Add both processes to the rotation checklist and verify a test message from each before closing the task."
+      }
+    ],
+    "questions": [
+      {
+        "question": "Which component kept using the previous key?",
+        "answer": "The batch worker.",
+        "turn": 3
+      },
+      {
+        "question": "Why didn't it pick up the new key automatically?",
+        "answer": "It reads configuration only at startup and had not been restarted.",
+        "turn": 3
+      },
+      {
+        "question": "How will the team verify the next rotation?",
+        "answer": "Send a test message from both the web service and the batch worker.",
+        "turn": 4
+      }
+    ],
+    "gist": "The batch worker kept using a revoked key, so future rotations must restart and test both processes."
+  },
+  {
+    "lessonId": "daily-078",
+    "dialogue": [
+      {
+        "speaker": "Ina",
+        "text": "I changed a delivery address. On the next screen I saw the old address for about two seconds."
+      },
+      {
+        "speaker": "Oren",
+        "text": "The write went to the primary. That screen read from a replica before the change reached it."
+      },
+      {
+        "speaker": "Ina",
+        "text": "Could we read from the primary just after we save an address?"
+      },
+      {
+        "speaker": "Oren",
+        "text": "Yes. Keep replicas for ordinary browsing and test the screen while deliberately adding replica lag."
+      }
+    ],
+    "questions": [
+      {
+        "question": "Why did the next screen briefly show the old address?",
+        "answer": "It read from a replica that had not received the update yet.",
+        "turn": 2
+      },
+      {
+        "question": "Which database should handle the read immediately after a save?",
+        "answer": "The primary database.",
+        "turn": 3
+      },
+      {
+        "question": "What condition should the test reproduce?",
+        "answer": "Deliberate replica lag.",
+        "turn": 4
+      }
+    ],
+    "gist": "A read from a lagging replica showed an old address, so the team will use the primary immediately after a save."
+  },
+  {
+    "lessonId": "daily-079",
+    "dialogue": [
+      {
+        "speaker": "Lena",
+        "text": "The carrier stopped accepting label requests for five minutes. All our workers retried exactly ten seconds later, so it got another burst."
+      },
+      {
+        "speaker": "Yao",
+        "text": "Increase the delay after each failure and add a small random offset so the workers spread their retries out."
+      },
+      {
+        "speaker": "Lena",
+        "text": "When should we stop retrying a label?"
+      },
+      {
+        "speaker": "Yao",
+        "text": "Give up after three retries and leave it for manual review. An invalid shipping address can go straight to review."
+      }
+    ],
+    "questions": [
+      {
+        "question": "Why did the carrier receive a second burst?",
+        "answer": "Every worker retried at the same fixed delay.",
+        "turn": 1
+      },
+      {
+        "question": "What change helps workers retry at different times?",
+        "answer": "Add a small random offset to the retry delay.",
+        "turn": 2
+      },
+      {
+        "question": "Which error should go to manual review immediately?",
+        "answer": "An invalid shipping address.",
+        "turn": 4
+      }
+    ],
+    "gist": "Retry delays need random spread and a stopping point so workers avoid repeating a carrier traffic burst."
+  },
+  {
+    "lessonId": "daily-080",
+    "dialogue": [
+      {
+        "speaker": "Nia",
+        "text": "The media partner sent a finished-upload event twice. Both messages have the same event ID."
+      },
+      {
+        "speaker": "Lyle",
+        "text": "Record the ID in the same transaction that marks the file ready. Then a second delivery can see that the work has already happened."
+      },
+      {
+        "speaker": "Nia",
+        "text": "The partner needs a reply for the second delivery as well."
+      },
+      {
+        "speaker": "Lyle",
+        "text": "Acknowledge it, but leave the existing ready record in place. Test by sending the same event ID twice."
+      }
+    ],
+    "questions": [
+      {
+        "question": "How can the app tell that the deliveries describe the same event?",
+        "answer": "They carry the same event ID.",
+        "turn": 1
+      },
+      {
+        "question": "When should the app store the event ID?",
+        "answer": "In the same transaction that marks the file ready.",
+        "turn": 2
+      },
+      {
+        "question": "What should the app do when it receives the second delivery?",
+        "answer": "Acknowledge it and leave the original record unchanged.",
+        "turn": 4
+      }
+    ],
+    "gist": "Repeat media events should be acknowledged while the service identifies the ID and keeps one ready record."
+  },
+  {
+    "lessonId": "daily-081",
+    "dialogue": [
+      {
+        "speaker": "Aki",
+        "text": "The shop saved an order but restarted before it could send the packing message to the warehouse."
+      },
+      {
+        "speaker": "Rae",
+        "text": "Store the message as an outbox row in the same transaction as the order. A worker can deliver it later."
+      },
+      {
+        "speaker": "Aki",
+        "text": "What happens if delivery succeeds and the worker crashes before it marks the row sent?"
+      },
+      {
+        "speaker": "Rae",
+        "text": "It may send again, so the warehouse should recognise the same message ID and create only one packing task."
+      }
+    ],
+    "questions": [
+      {
+        "question": "What was saved before the restart?",
+        "answer": "The order.",
+        "turn": 1
+      },
+      {
+        "question": "Where should the packing message be stored before delivery?",
+        "answer": "In an outbox row in the same transaction as the order.",
+        "turn": 2
+      },
+      {
+        "question": "How should the warehouse handle repeated delivery?",
+        "answer": "Use the message ID to avoid creating a second packing task.",
+        "turn": 4
+      }
+    ],
+    "gist": "The shop saves the order and its outbox message atomically, and the warehouse handles duplicate delivery by message ID."
+  },
+  {
+    "lessonId": "daily-082",
+    "dialogue": [
+      {
+        "speaker": "Clio",
+        "text": "The address provider is timing out. Its slow requests hold workers that we also need to accept new orders."
+      },
+      {
+        "speaker": "Ash",
+        "text": "Open the circuit after several timeouts, so the app temporarily stops asking the provider for address checks."
+      },
+      {
+        "speaker": "Clio",
+        "text": "How can we tell when the provider has recovered?"
+      },
+      {
+        "speaker": "Ash",
+        "text": "After a short wait, allow one test request. Close the circuit again if the test succeeds."
+      }
+    ],
+    "questions": [
+      {
+        "question": "Why do the provider timeouts affect order creation?",
+        "answer": "Slow requests occupy workers that are also needed for new orders.",
+        "turn": 1
+      },
+      {
+        "question": "What happens when the circuit opens?",
+        "answer": "The app temporarily stops calling the address provider.",
+        "turn": 2
+      },
+      {
+        "question": "How will the app decide whether to close the circuit again?",
+        "answer": "Send one test request after waiting and close it if that request succeeds.",
+        "turn": 4
+      }
+    ],
+    "gist": "A circuit breaker protects order processing during provider timeouts and probes the provider before resuming calls."
+  },
+  {
+    "lessonId": "daily-083",
+    "dialogue": [
+      {
+        "speaker": "Elle",
+        "text": "Neighbouring depots sent their stock-change messages after the service came back, and the central system received each event twice."
+      },
+      {
+        "speaker": "Kio",
+        "text": "The retry plan helped spread the traffic, but it still allows repeat deliveries."
+      },
+      {
+        "speaker": "Elle",
+        "text": "I'll add a processed-event table and reject duplicate updates before changing the stock number."
+      },
+      {
+        "speaker": "Kio",
+        "text": "Keep a success response for the repeat event. Watch both the number of stored updates and the retry queue when we run the drill again."
+      }
+    ],
+    "questions": [
+      {
+        "question": "Which problem remained even after the retries were spread out?",
+        "answer": "The same event could still be delivered twice.",
+        "turn": 2
+      },
+      {
+        "question": "What will Elle check before changing the stock number?",
+        "answer": "Whether the event ID has already been processed.",
+        "turn": 3
+      },
+      {
+        "question": "Which two things will they monitor in the drill?",
+        "answer": "The number of stored updates and the retry queue.",
+        "turn": 4
+      }
+    ],
+    "gist": "Spreading retries did not prevent duplicate events, so the stock update needs deduplication by event ID."
+  },
+  {
+    "lessonId": "daily-084",
+    "dialogue": [
+      {
+        "speaker": "Lotte",
+        "text": "In the drill, the event broker went offline while the application was saving a confirmed room booking."
+      },
+      {
+        "speaker": "Arun",
+        "text": "The booking and its outbox entry both survived. The guest's confirmation screen should still show the reservation."
+      },
+      {
+        "speaker": "Lotte",
+        "text": "Once the broker comes back, the worker can publish the room event. We should try crashing after that publish too."
+      },
+      {
+        "speaker": "Arun",
+        "text": "Yes. The calendar service must ignore the duplicate event ID. A pass is one confirmed booking and one calendar entry after recovery."
+      }
+    ],
+    "questions": [
+      {
+        "question": "What two records survived the broker outage?",
+        "answer": "The booking and its outbox entry.",
+        "turn": 2
+      },
+      {
+        "question": "When can the worker publish the room event?",
+        "answer": "After the broker is available again.",
+        "turn": 3
+      },
+      {
+        "question": "What outcome proves that recovery succeeded without duplication?",
+        "answer": "Exactly one confirmed booking and one calendar entry.",
+        "turn": 4
+      }
+    ],
+    "gist": "The booking and outbox row survive the broker outage, and recovery must produce exactly one calendar entry for the booking."
+  }
+]

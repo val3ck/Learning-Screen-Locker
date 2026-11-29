@@ -475,7 +475,9 @@ async function installHandlers(){
     if(request.action==='hint'&&(!englishHost.running()||area!==activeArea))throw Error('Open the task you want to discuss.');
     const items=area==='practice'
       ? request.action==='hint'&&practiceTask?[{key:'practice',task:practiceTask.prompt,text:practiceTask.value}]:englishHost.controller.assessmentBundle('practice').answers
-      : (EnglishLearning as any).areaItems(s,area).map((a:any)=>({...a,text:s!.answers[a.key]||''}));
+      : area==='listening'&&request.action==='grade'&&lesson.listening.version===2
+        ? englishHost.controller.assessmentBundle(area).answers
+        : (EnglishLearning as any).areaItems(s,area).map((a:any)=>({...a,text:s!.answers[a.key]||''}));
     const bundle=AIPrompts.context(lesson,area,items);
     const aiConfig=(context:any,scope:string)=>forLunaModel({
       ...englishAI.requestConfig(context,englishAI.config()),sessionScope:`english:${scope}:${s?.id??'practice'}:${area}`,

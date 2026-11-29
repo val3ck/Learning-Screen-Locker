@@ -221,7 +221,7 @@ import * as course from './course';
       }
       for(const row of a.answers||[]){delete row.systemPrompt;delete row.gradingInput;}
       delete a.systemPrompt;delete a.gradingInput;
-      if(a.cache?.checked!==0)for(const item of course.learning.coachingReviews(a,s,after(this.calendar(this.now()),1))){item.lastDay=this.calendar(this.now());this.state.reviews[item.id]=item;}this.save();return result;
+      if(a.cache?.checked!==0&&!(bundle.answers.length===1&&bundle.answers[0].intent==='listening-gist'))for(const item of course.learning.coachingReviews(a,s,after(this.calendar(this.now()),1))){item.lastDay=this.calendar(this.now());this.state.reviews[item.id]=item;}this.save();return result;
     }
     acceptLanguageCheck(key,report){
       const s=this.current(),result=course.learning.acceptLanguageCheck(s,key,report),inferred=taskForJournal(s,key)||{};
@@ -243,7 +243,7 @@ import * as course from './course';
         case 'review':return s.reviews.every((_,i)=>passed(`review-${i}`))||(s.blockMs.review>=8*60000&&s.reviews.some((_,i)=>passed(`review-${i}`)));
         case 'vocabulary':return l.vocabulary.every((_,i)=>passed(`vocab-${i}`))&&has('vocab-example')&&passed('vocab-example');
          case 'reading':return l.reading.questions.every((_,i)=>passed(`reading-${i}`))&&(l.reading.version===2||has('retell')&&passed('retell'));
-        case 'listening':return (s.listens>=1||s.listeningUnavailable)&&(course.learning.aiPassed(s,'listening')||l.listening.questions.every((_,i)=>passed(`listening-${i}`)));
+        case 'listening':return (s.listens>=1||s.listeningUnavailable)&&(course.learning.aiPassed(s,'listening')||l.listening.version!==2&&l.listening.questions.every((_,i)=>passed(`listening-${i}`)));
         case 'grammar':return course.learning.aiPassed(s,'grammar')||l.grammar.exercises.every((_,i)=>passed(`grammar-${i}`));
         case 'speaking':return ['monologue','turn-0','turn-1','turn-2','retry'].every(has)&&!!s.feedback.speaking&&(s.feedback.speaking.source==='local'?['monologue','turn-0','turn-1','turn-2','retry'].every(k=>course.learning.knownReport(s,k)&&passed(k)):passed('speaking-reflection'));
         case 'writing':return has('writing')&&!!s.feedback.writing&&(s.feedback.writing.source==='local'?course.learning.knownReport(s,'writing')&&passed('writing'):l.writing.checklist.every((_,i)=>passed(`writing-check-${i}`)));
@@ -342,6 +342,7 @@ import * as course from './course';
       if(!['role','prompt','optionalQuestion','model','retry'].every(k=>text(l.speaking[k]))||!['questions','outline','phrases'].every(k=>Array.isArray(l.speaking[k])&&l.speaking[k].length<=10&&l.speaking[k].every(v=>text(v)))||l.speaking.questions.length!==3||!text(l.writing.prompt)||!text(l.writing.model)||!text(l.writing.targetWords)||!Array.isArray(l.writing.checklist)||l.writing.checklist.length!==3||!l.writing.checklist.every(v=>text(v)))throw new Error('Invalid practice scenario.');
       if(!Object.values(s.answers).every(v=>text(v,20000))||!Object.values(s.results).every(r=>r&&typeof r.correct==='boolean'&&typeof r.assisted==='boolean')||!s.reviews.every(r=>r&&text(r.id)&&text(r.kind)&&text(r.prompt)&&text(r.answer)&&text(r.explanation)))throw new Error('Invalid saved answers or reviews.');
       if(s.aiAssessments!==undefined&&(!record(s.aiAssessments)||!Object.values(s.aiAssessments).every(course.learning.validAssessment)))throw Error('Invalid saved AI assessment.');
+      if(s.listeningGist!==undefined&&(!course.learning.validAssessment(s.listeningGist)||s.listeningGist.area!=='listening'||s.listeningGist.answers.length!==1||s.listeningGist.answers[0].key!=='listening-0'))throw Error('Invalid saved listening summary.');
       if(s.priorLearning!==undefined&&(!Array.isArray(s.priorLearning)||s.priorLearning.length>8||!s.priorLearning.every(c=>c&&['area','skill','focus','rule'].every(k=>text(c[k],900)))))throw Error('Invalid learning memory.');
       if(s.coachingHistory!==undefined&&(!Array.isArray(s.coachingHistory)||s.coachingHistory.length>20||!s.coachingHistory.every(c=>c&&text(c.area,100)&&text(c.at,100)&&(c.conclusion===undefined||course.learning.validBlockConclusion(c.conclusion))&&Array.isArray(c.answers)&&c.answers.length<=10&&c.answers.every(a=>a&&text(a.key,150)&&text(a.summary,1400)&&(a.conclusion===undefined||course.learning.validConclusion(a.conclusion))))))throw Error('Invalid coaching history.');
       if(s.mistakeLog!==undefined&&(!Array.isArray(s.mistakeLog)||s.mistakeLog.length>200||!s.mistakeLog.every(x=>x&&text(x.key,150)&&['original','replacement','explanation'].every(k=>text(x[k],1200))&&text(x.at,100))))throw Error('Invalid mistake history.');

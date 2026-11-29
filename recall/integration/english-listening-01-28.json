@@ -1,0 +1,1094 @@
+[
+  {
+    "lessonId": "daily-001",
+    "dialogue": [
+      {
+        "speaker": "Mina",
+        "text": "I'm Mina from the library. We're building a tool that tells students when a reserved book is ready."
+      },
+      {
+        "speaker": "Eli",
+        "text": "Who uses it first, the students or the library staff?"
+      },
+      {
+        "speaker": "Mina",
+        "text": "Staff use it first. They scan the book, and then the student gets a message."
+      },
+      {
+        "speaker": "Eli",
+        "text": "Got it. I'll show the scan first in Friday's demo, then show the message on a phone."
+      }
+    ],
+    "questions": [
+      {
+        "question": "What does the new tool tell students?",
+        "answer": "It tells them when a reserved book is ready.",
+        "turn": 1
+      },
+      {
+        "question": "Who uses the tool first?",
+        "answer": "Library staff use it first.",
+        "turn": 3
+      },
+      {
+        "question": "What will Eli show first in the demo?",
+        "answer": "He will show a member of staff scanning the book.",
+        "turn": 4
+      }
+    ],
+    "gist": "Library staff will scan reserved books to notify students, and the demo will start with the staff scan."
+  },
+  {
+    "lessonId": "daily-002",
+    "dialogue": [
+      {
+        "speaker": "Mara",
+        "text": "The school lunch form lets parents order for next term. The calendar is ready, but we still need a way to cancel an order."
+      },
+      {
+        "speaker": "Devon",
+        "text": "I'll design the cancel button. Leon will write the code once he has the drawings."
+      },
+      {
+        "speaker": "Mara",
+        "text": "Can someone check what happens to the payment when a parent cancels?"
+      },
+      {
+        "speaker": "Devon",
+        "text": "Yes. Ruby will test that with a practice payment before we show the form to parents."
+      }
+    ],
+    "questions": [
+      {
+        "question": "What feature is still missing?",
+        "answer": "Parents still need a way to cancel an order.",
+        "turn": 1
+      },
+      {
+        "question": "What will Leon do?",
+        "answer": "He will write the code for the cancellation feature.",
+        "turn": 2
+      },
+      {
+        "question": "What will Ruby check?",
+        "answer": "She will check what happens to a practice payment when a parent cancels.",
+        "turn": 4
+      }
+    ],
+    "gist": "The school team splits the cancellation feature among a designer, a developer and a tester who checks payments."
+  },
+  {
+    "lessonId": "daily-003",
+    "dialogue": [
+      {
+        "speaker": "Vic",
+        "text": "Three volunteers tried our food bank map. They could see the collection points, but they couldn't tell which ones open on Sundays."
+      },
+      {
+        "speaker": "Lea",
+        "text": "That changes our plan for next week. Let's show opening days under each address before we add a map filter."
+      },
+      {
+        "speaker": "Vic",
+        "text": "Should we read out the opening days on a video as well?"
+      },
+      {
+        "speaker": "Lea",
+        "text": "Leave the video for later. We can ask two new volunteers to use the next version and see if they find a Sunday pickup."
+      }
+    ],
+    "questions": [
+      {
+        "question": "What information did the volunteers struggle to find?",
+        "answer": "They couldn't tell which collection points were open on Sundays.",
+        "turn": 1
+      },
+      {
+        "question": "What change does Lea want to make next?",
+        "answer": "Add the opening days below each address.",
+        "turn": 2
+      },
+      {
+        "question": "How will the team check whether the change helps?",
+        "answer": "Ask two new volunteers to find a Sunday collection point.",
+        "turn": 4
+      }
+    ],
+    "gist": "Food bank volunteers missed Sunday opening information, so the team will show opening days and test the change."
+  },
+  {
+    "lessonId": "daily-004",
+    "dialogue": [
+      {
+        "speaker": "Ravi",
+        "text": "At sprint planning, we agreed to let drivers see their next delivery stop by Tuesday."
+      },
+      {
+        "speaker": "Jess",
+        "text": "A manager asked me for a new report this morning. Is that part of the sprint goal?"
+      },
+      {
+        "speaker": "Ravi",
+        "text": "No. Put it in the backlog so we can discuss it next time."
+      },
+      {
+        "speaker": "Jess",
+        "text": "Okay. At the sprint review, I'll ask a driver to pick the next stop in the new app."
+      }
+    ],
+    "questions": [
+      {
+        "question": "What is the sprint goal?",
+        "answer": "Let drivers see their next delivery stop by Tuesday.",
+        "turn": 1
+      },
+      {
+        "question": "Where does Ravi say to put the report request?",
+        "answer": "In the backlog.",
+        "turn": 3
+      },
+      {
+        "question": "What will Jess ask a driver to do at the review?",
+        "answer": "Pick the next delivery stop in the app.",
+        "turn": 4
+      }
+    ],
+    "gist": "The sprint focuses on drivers' next stops, so an unrelated report request goes into the backlog."
+  },
+  {
+    "lessonId": "daily-005",
+    "dialogue": [
+      {
+        "speaker": "Lina",
+        "text": "The stock report is ready, but I can't download the sample data. The test account says I don't have access."
+      },
+      {
+        "speaker": "Max",
+        "text": "Mark the ticket as blocked. Who can give your account permission?"
+      },
+      {
+        "speaker": "Lina",
+        "text": "Maya owns the test workspace. I'll message her with the account name and ask for read access."
+      },
+      {
+        "speaker": "Max",
+        "text": "Once she grants it, download the sample file and check that the report shows all three warehouses."
+      }
+    ],
+    "questions": [
+      {
+        "question": "What is stopping Lina from testing the report?",
+        "answer": "The test account cannot access the sample data.",
+        "turn": 1
+      },
+      {
+        "question": "What access will Lina ask Maya for?",
+        "answer": "Read access for the test account.",
+        "turn": 3
+      },
+      {
+        "question": "What should Lina check once access is granted?",
+        "answer": "That the report includes all three warehouses.",
+        "turn": 4
+      }
+    ],
+    "gist": "Lina is blocked by missing test data access and will ask the workspace owner for read permission."
+  },
+  {
+    "lessonId": "daily-006",
+    "dialogue": [
+      {
+        "speaker": "Ken",
+        "text": "We showed the public bike map to six riders. Four thought the grey icon meant the station was closed."
+      },
+      {
+        "speaker": "Bella",
+        "text": "Let's make the number of free bikes visible next to the icon. Could you include that in this sprint?"
+      },
+      {
+        "speaker": "Ken",
+        "text": "Yes. The extra photo for each station can wait. Do you still want to work on the colours?"
+      },
+      {
+        "speaker": "Bella",
+        "text": "I'll do the text first. Then, at the review, let's watch a rider choose a station without any help."
+      }
+    ],
+    "questions": [
+      {
+        "question": "What did four riders think the grey icon meant?",
+        "answer": "They thought the station was closed.",
+        "turn": 1
+      },
+      {
+        "question": "What will the next version show by each icon?",
+        "answer": "The number of free bikes.",
+        "turn": 2
+      },
+      {
+        "question": "What will the team observe at the review?",
+        "answer": "Whether a rider can choose a station without help.",
+        "turn": 4
+      }
+    ],
+    "gist": "Riders misread the bike map icon, so the team will show availability directly and test it with a rider."
+  },
+  {
+    "lessonId": "daily-007",
+    "dialogue": [
+      {
+        "speaker": "Hana",
+        "text": "The café team asked for an order tracker. Before we build it, can someone confirm what the cashier actually needs to see?"
+      },
+      {
+        "speaker": "Sam",
+        "text": "Ben can confirm that, but he's away until Thursday. I'll add a note to the ticket so the delay is visible."
+      },
+      {
+        "speaker": "Hana",
+        "text": "We can still show the kitchen a small demo on Wednesday. They can tell us if the screen is readable from the counter."
+      },
+      {
+        "speaker": "Sam",
+        "text": "Good. Keep the cashier's feature in the backlog until Ben checks the requirements."
+      }
+    ],
+    "questions": [
+      {
+        "question": "What information does Hana still need?",
+        "answer": "She needs to know what the cashier needs to see.",
+        "turn": 1
+      },
+      {
+        "question": "Why is the cashier's decision delayed?",
+        "answer": "Ben, the person who can confirm it, is away until Thursday.",
+        "turn": 2
+      },
+      {
+        "question": "What feedback does Hana want from the kitchen?",
+        "answer": "Whether the screen is readable from the counter.",
+        "turn": 3
+      }
+    ],
+    "gist": "The team can get kitchen feedback now, while the cashier requirements wait for Ben to return."
+  },
+  {
+    "lessonId": "daily-008",
+    "dialogue": [
+      {
+        "speaker": "Milo",
+        "text": "The museum site stopped showing Sunday hours after yesterday's update."
+      },
+      {
+        "speaker": "Ava",
+        "text": "In the Git history, I can see a commit for the page layout and another one for opening hours."
+      },
+      {
+        "speaker": "Milo",
+        "text": "When I compare the two, the opening-hours commit removes the line for Sunday."
+      },
+      {
+        "speaker": "Ava",
+        "text": "Leave the layout change in place. Open the opening-hours commit and show me the exact line before we change it."
+      }
+    ],
+    "questions": [
+      {
+        "question": "What stopped appearing on the site?",
+        "answer": "The Sunday opening hours.",
+        "turn": 1
+      },
+      {
+        "question": "Which commit removed the line for Sunday?",
+        "answer": "The opening-hours commit.",
+        "turn": 3
+      },
+      {
+        "question": "What does Ava want to see before making a change?",
+        "answer": "The exact line that was removed.",
+        "turn": 4
+      }
+    ],
+    "gist": "The museum lost its Sunday hours, and the team uses commit history to find the exact change."
+  },
+  {
+    "lessonId": "daily-009",
+    "dialogue": [
+      {
+        "speaker": "Dima",
+        "text": "My branch adds a chart to the weather app. Will it change the code people use today?"
+      },
+      {
+        "speaker": "Rae",
+        "text": "Only when we merge it into main. For now, keep testing the chart on your feature branch."
+      },
+      {
+        "speaker": "Dima",
+        "text": "There's already a fix for the rain forecast on main. I need that fix for my chart test."
+      },
+      {
+        "speaker": "Rae",
+        "text": "Bring the latest main changes into your branch, then test the chart with the new forecast."
+      }
+    ],
+    "questions": [
+      {
+        "question": "Why can Dima test the chart without releasing it?",
+        "answer": "The chart is on a separate branch that hasn't merged into main.",
+        "turn": 2
+      },
+      {
+        "question": "Which fix does Dima need?",
+        "answer": "The rain forecast fix from main.",
+        "turn": 3
+      },
+      {
+        "question": "What should Dima do after updating the branch?",
+        "answer": "Test the chart with the new forecast.",
+        "turn": 4
+      }
+    ],
+    "gist": "Dima will update a feature branch with the latest forecast fix from main and test the unreleased chart."
+  },
+  {
+    "lessonId": "daily-010",
+    "dialogue": [
+      {
+        "speaker": "Will",
+        "text": "I fixed the pay button and also renamed the settings file. Can I put both changes in one commit?"
+      },
+      {
+        "speaker": "Nia",
+        "text": "Split them. If the new filename causes trouble, we should be able to undo that part and keep the payment fix."
+      },
+      {
+        "speaker": "Will",
+        "text": "Makes sense. I'll call the first commit “Enable Pay after choosing a card”."
+      },
+      {
+        "speaker": "Nia",
+        "text": "And put the filename change in its own commit, with a message that names the file."
+      }
+    ],
+    "questions": [
+      {
+        "question": "Which changes has Will made?",
+        "answer": "A payment button fix and a settings file rename.",
+        "turn": 1
+      },
+      {
+        "question": "Why does Nia want separate commits?",
+        "answer": "So the team can undo the rename and keep the payment fix.",
+        "turn": 2
+      },
+      {
+        "question": "What should the second commit message describe?",
+        "answer": "It should name the settings file being renamed.",
+        "turn": 4
+      }
+    ],
+    "gist": "The payment fix and file rename should be separate commits so the rename can be undone independently."
+  },
+  {
+    "lessonId": "daily-011",
+    "dialogue": [
+      {
+        "speaker": "Oli",
+        "text": "I opened a pull request for student search. Can you tell what to try from the description?"
+      },
+      {
+        "speaker": "Zara",
+        "text": "I can see the new box in the screenshot. How do I check a name with two spellings?"
+      },
+      {
+        "speaker": "Oli",
+        "text": "Search for Sarah and Sara in the demo list. I’ll add both example names to the description."
+      },
+      {
+        "speaker": "Zara",
+        "text": "Thanks. I'll run those two checks before I approve the pull request."
+      }
+    ],
+    "questions": [
+      {
+        "question": "What feature is in the pull request?",
+        "answer": "Student search.",
+        "turn": 1
+      },
+      {
+        "question": "Which two names does Oli suggest testing?",
+        "answer": "Sarah and Sara.",
+        "turn": 3
+      },
+      {
+        "question": "When will Zara approve the change?",
+        "answer": "After running the two checks.",
+        "turn": 4
+      }
+    ],
+    "gist": "The reviewer needs concrete search examples in the pull request before checking the new feature."
+  },
+  {
+    "lessonId": "daily-012",
+    "dialogue": [
+      {
+        "speaker": "Tess",
+        "text": "I'd like to comment on the upload change. I tried adding an empty file, and the page showed “Upload complete”."
+      },
+      {
+        "speaker": "Ari",
+        "text": "That's specific enough for a review comment. Could you say which result you expected?"
+      },
+      {
+        "speaker": "Tess",
+        "text": "I expected a warning that asks people to choose a file with content."
+      },
+      {
+        "speaker": "Ari",
+        "text": "I'll add that warning and a test with a zero-byte file. Can you check the new version tomorrow?"
+      }
+    ],
+    "questions": [
+      {
+        "question": "What happened when Tess uploaded an empty file?",
+        "answer": "The page said the upload was complete.",
+        "turn": 1
+      },
+      {
+        "question": "What message did Tess expect?",
+        "answer": "A warning to choose a file with content.",
+        "turn": 3
+      },
+      {
+        "question": "What test will Ari add?",
+        "answer": "An upload test with a zero-byte file.",
+        "turn": 4
+      }
+    ],
+    "gist": "A review finds a misleading success message for empty uploads, and the team plans a warning and a regression test."
+  },
+  {
+    "lessonId": "daily-013",
+    "dialogue": [
+      {
+        "speaker": "Pia",
+        "text": "My export branch used a field called fullName. The new version on main stores first and last names separately."
+      },
+      {
+        "speaker": "Jon",
+        "text": "That explains the conflict. Update your branch and keep the two new fields in the account record."
+      },
+      {
+        "speaker": "Pia",
+        "text": "I can join the names for the export. Should the empty last name leave a space at the end?"
+      },
+      {
+        "speaker": "Jon",
+        "text": "No. Include a test with one name, then ask me to review the updated pull request."
+      }
+    ],
+    "questions": [
+      {
+        "question": "How does main store names now?",
+        "answer": "It uses separate first-name and last-name fields.",
+        "turn": 1
+      },
+      {
+        "question": "Where will Pia join the names?",
+        "answer": "In the export, rather than in the account record.",
+        "turn": 3
+      },
+      {
+        "question": "What additional case should Pia test?",
+        "answer": "The export of someone who has only one name.",
+        "turn": 4
+      }
+    ],
+    "gist": "Pia updates an export branch after a name-field change and adds a test for a person with one name."
+  },
+  {
+    "lessonId": "daily-014",
+    "dialogue": [
+      {
+        "speaker": "Bea",
+        "text": "I read your review. The keyboard fix is part of the same commit as the change to help text."
+      },
+      {
+        "speaker": "Theo",
+        "text": "Yes. Can you separate them? The keyboard fix should go out today, while the help text still needs approval."
+      },
+      {
+        "speaker": "Bea",
+        "text": "I'll create two commits and leave the help text out of this pull request."
+      },
+      {
+        "speaker": "Theo",
+        "text": "Great. In the updated description, tell me which key I should press to check the fix."
+      }
+    ],
+    "questions": [
+      {
+        "question": "Why is the keyboard fix more urgent?",
+        "answer": "It should go out today, while the help text still needs approval.",
+        "turn": 2
+      },
+      {
+        "question": "What will Bea leave out of the pull request?",
+        "answer": "The change to the help text.",
+        "turn": 3
+      },
+      {
+        "question": "What should the new description tell the reviewer?",
+        "answer": "Which key to press to test the fix.",
+        "turn": 4
+      }
+    ],
+    "gist": "The keyboard fix will ship separately from unapproved help text, with clear review instructions."
+  },
+  {
+    "lessonId": "daily-015",
+    "dialogue": [
+      {
+        "speaker": "Levi",
+        "text": "Our new ticket printer is ready in staging. The store manager wants to know who checks it after we deploy."
+      },
+      {
+        "speaker": "Inez",
+        "text": "I'll watch the error log. Could somebody at the store print one practice ticket?"
+      },
+      {
+        "speaker": "Levi",
+        "text": "Uma opens the store at eight. I'll add her as the contact in the release checklist."
+      },
+      {
+        "speaker": "Inez",
+        "text": "Put the rollback step beside her name as well, so everyone knows what to do if printing fails."
+      }
+    ],
+    "questions": [
+      {
+        "question": "Who asks about the check after deployment?",
+        "answer": "The store manager.",
+        "turn": 1
+      },
+      {
+        "question": "What practical check does Inez want at the store?",
+        "answer": "Print one practice ticket.",
+        "turn": 2
+      },
+      {
+        "question": "What else should go into the release checklist?",
+        "answer": "The rollback step for a printing failure.",
+        "turn": 4
+      }
+    ],
+    "gist": "The deployment team shares a release checklist and plans a practical printing check at the store."
+  },
+  {
+    "lessonId": "daily-016",
+    "dialogue": [
+      {
+        "speaker": "Adam",
+        "text": "The build server says the new chart library needs a newer runtime. On my laptop, the old version of the library still works."
+      },
+      {
+        "speaker": "Lin",
+        "text": "Check the lockfile in Git. Did your update include the new dependency version?"
+      },
+      {
+        "speaker": "Adam",
+        "text": "I added the import and edited the manifest, but I forgot to commit the generated lockfile."
+      },
+      {
+        "speaker": "Lin",
+        "text": "Commit the matching lockfile and run a clean install on the server. Then we'll know both machines use the same versions."
+      }
+    ],
+    "questions": [
+      {
+        "question": "What does the server say about the new chart library?",
+        "answer": "It needs a newer runtime.",
+        "turn": 1
+      },
+      {
+        "question": "Which file did Adam forget to commit?",
+        "answer": "The generated lockfile.",
+        "turn": 3
+      },
+      {
+        "question": "What will the clean install help the team verify?",
+        "answer": "That the server and laptop install the same versions.",
+        "turn": 4
+      }
+    ],
+    "gist": "The build uses different dependency versions, so the team will commit the matching lockfile and run a clean install."
+  },
+  {
+    "lessonId": "daily-017",
+    "dialogue": [
+      {
+        "speaker": "Kit",
+        "text": "I changed the address form on Monday. We only found the broken postcode check this morning."
+      },
+      {
+        "speaker": "Mo",
+        "text": "Add the postcode test to CI so it runs when a change is pushed."
+      },
+      {
+        "speaker": "Kit",
+        "text": "The test is quick. I'll make that check a requirement before we merge any address change."
+      },
+      {
+        "speaker": "Mo",
+        "text": "Good. Start with a practice branch that fails the test and make sure CI blocks the merge."
+      }
+    ],
+    "questions": [
+      {
+        "question": "Which check did the team notice was broken?",
+        "answer": "The postcode check on the address form.",
+        "turn": 1
+      },
+      {
+        "question": "When should CI run that test?",
+        "answer": "When a change is pushed.",
+        "turn": 2
+      },
+      {
+        "question": "How will Mo check that the rule works?",
+        "answer": "Try a practice branch that fails the test and confirm it can't be merged.",
+        "turn": 4
+      }
+    ],
+    "gist": "The postcode test will run in CI, and a failing test should block merges."
+  },
+  {
+    "lessonId": "daily-018",
+    "dialogue": [
+      {
+        "speaker": "Faye",
+        "text": "We rolled back the last release. It started successfully, but it stopped serving requests after the first invoice arrived."
+      },
+      {
+        "speaker": "Luis",
+        "text": "The error log says the invoice folder was read-only. Was the folder writable in staging?"
+      },
+      {
+        "speaker": "Faye",
+        "text": "It was. The deployment uses a different service account in production."
+      },
+      {
+        "speaker": "Luis",
+        "text": "Before we redeploy, run a test invoice with the production service account and check it can save the file."
+      }
+    ],
+    "questions": [
+      {
+        "question": "What happened after the first invoice arrived?",
+        "answer": "The new release stopped serving requests.",
+        "turn": 1
+      },
+      {
+        "question": "What was different between staging and production?",
+        "answer": "Production used a different service account.",
+        "turn": 3
+      },
+      {
+        "question": "What will they verify before redeploying?",
+        "answer": "That the production service account can save a test invoice.",
+        "turn": 4
+      }
+    ],
+    "gist": "A release couldn't write an invoice in production, so the team rolls back and checks access under the actual service account."
+  },
+  {
+    "lessonId": "daily-019",
+    "dialogue": [
+      {
+        "speaker": "Cleo",
+        "text": "I want to show our new school signup page to two teachers. Can I share the staging address?"
+      },
+      {
+        "speaker": "Rio",
+        "text": "Yes. I switched staging to a practice roster so the teachers won't see real student records."
+      },
+      {
+        "speaker": "Cleo",
+        "text": "Does the signup email still go to a student's school inbox?"
+      },
+      {
+        "speaker": "Rio",
+        "text": "It goes to our test inbox now. After the demo, we can delete the practice accounts from staging."
+      }
+    ],
+    "questions": [
+      {
+        "question": "Why did Rio switch to a practice roster?",
+        "answer": "To prevent the teachers from seeing real student records during the demo.",
+        "turn": 2
+      },
+      {
+        "question": "Where do signup messages go during the demo?",
+        "answer": "To the test inbox.",
+        "turn": 4
+      },
+      {
+        "question": "What will the team delete after the demo?",
+        "answer": "The practice accounts from staging.",
+        "turn": 4
+      }
+    ],
+    "gist": "The signup demo uses a practice roster and a test inbox to keep real student data out of staging."
+  },
+  {
+    "lessonId": "daily-020",
+    "dialogue": [
+      {
+        "speaker": "Drew",
+        "text": "The service passed CI, but the staging deploy failed as soon as it looked up the shipping region."
+      },
+      {
+        "speaker": "Ren",
+        "text": "The pipeline tests the code with an example config. It never checks the staging deployment settings."
+      },
+      {
+        "speaker": "Drew",
+        "text": "I'll make it check that the shipping region is set before it starts the deploy."
+      },
+      {
+        "speaker": "Ren",
+        "text": "Try a config without that setting first. We should see a clear message while the old version is still running."
+      }
+    ],
+    "questions": [
+      {
+        "question": "Which setting was involved in the failed deploy?",
+        "answer": "The shipping region.",
+        "turn": 1
+      },
+      {
+        "question": "What did the pipeline fail to check earlier?",
+        "answer": "The staging deployment settings.",
+        "turn": 2
+      },
+      {
+        "question": "What should happen in the new failure test?",
+        "answer": "The pipeline should show a clear message before replacing the old version.",
+        "turn": 4
+      }
+    ],
+    "gist": "The staging deployment failed despite passing CI, so the pipeline needs to validate its actual settings before replacing the app."
+  },
+  {
+    "lessonId": "daily-021",
+    "dialogue": [
+      {
+        "speaker": "Jules",
+        "text": "I need to test the new refund button, but our practice account has no orders to refund."
+      },
+      {
+        "speaker": "Kira",
+        "text": "Seed a few paid orders in staging and point its payment settings at the sandbox."
+      },
+      {
+        "speaker": "Jules",
+        "text": "Let's include an order that's already refunded, so QA can check that the button is hidden."
+      },
+      {
+        "speaker": "Kira",
+        "text": "Before we run it, I'll verify the staging account in the sandbox dashboard."
+      }
+    ],
+    "questions": [
+      {
+        "question": "What was missing from the practice account?",
+        "answer": "Orders eligible for a refund.",
+        "turn": 1
+      },
+      {
+        "question": "What other order should the test include?",
+        "answer": "An order that has already been refunded.",
+        "turn": 3
+      },
+      {
+        "question": "What will Kira verify before running the test?",
+        "answer": "That staging is connected to the sandbox account.",
+        "turn": 4
+      }
+    ],
+    "gist": "The team prepares realistic refund scenarios in staging and checks that payment calls go to the sandbox."
+  },
+  {
+    "lessonId": "daily-022",
+    "dialogue": [
+      {
+        "speaker": "Cal",
+        "text": "The bus timetable request returns status 200, but the page says there are no departures."
+      },
+      {
+        "speaker": "Lia",
+        "text": "Look at the response body. The server sent Monday's times, and it's a Friday."
+      },
+      {
+        "speaker": "Cal",
+        "text": "You're right. The browser is still sending Monday in the date parameter."
+      },
+      {
+        "speaker": "Lia",
+        "text": "Fix that parameter and try Friday again. The response should contain the Friday departures."
+      }
+    ],
+    "questions": [
+      {
+        "question": "Which day's times are in the original response?",
+        "answer": "Monday's departure times.",
+        "turn": 2
+      },
+      {
+        "question": "Where does the wrong date come from?",
+        "answer": "The browser sends Monday as the date parameter.",
+        "turn": 3
+      },
+      {
+        "question": "What response do they expect after fixing it?",
+        "answer": "A list of Friday departures.",
+        "turn": 4
+      }
+    ],
+    "gist": "The bus timetable shows the wrong day because the browser sends an old date parameter."
+  },
+  {
+    "lessonId": "daily-023",
+    "dialogue": [
+      {
+        "speaker": "Dara",
+        "text": "The app used to show an order's price in cents. The new API response uses pounds, but the field still has the same name."
+      },
+      {
+        "speaker": "Tim",
+        "text": "Then the old app will divide the amount by a hundred again. We should keep the cents field for existing clients."
+      },
+      {
+        "speaker": "Dara",
+        "text": "Can we introduce a second field for the new app and document its unit in the contract?"
+      },
+      {
+        "speaker": "Tim",
+        "text": "Yes. Add a contract test with both fields, using five pounds as the example."
+      }
+    ],
+    "questions": [
+      {
+        "question": "Why does the old app show the wrong price?",
+        "answer": "It assumes cents and divides an amount already expressed in pounds by one hundred.",
+        "turn": 2
+      },
+      {
+        "question": "What does Dara suggest for the new app?",
+        "answer": "Add another field and document its unit.",
+        "turn": 3
+      },
+      {
+        "question": "What amount will the contract test use?",
+        "answer": "Five pounds.",
+        "turn": 4
+      }
+    ],
+    "gist": "Changing the price unit broke the old API contract, so the team will retain the old field and add a documented new one."
+  },
+  {
+    "lessonId": "daily-024",
+    "dialogue": [
+      {
+        "speaker": "Moe",
+        "text": "I left the staff dashboard open over lunch. When I tried to save a note, it asked me to sign in again."
+      },
+      {
+        "speaker": "Cami",
+        "text": "Your login session expired after thirty minutes. The browser kept the form open, but the server refused the save."
+      },
+      {
+        "speaker": "Moe",
+        "text": "Can we keep the unsent note while I sign in?"
+      },
+      {
+        "speaker": "Cami",
+        "text": "Yes. We'll keep the draft in the browser and show a clear sign-in message. You can review it before sending it again."
+      }
+    ],
+    "questions": [
+      {
+        "question": "Why did the server refuse the save?",
+        "answer": "The user's login session had expired.",
+        "turn": 2
+      },
+      {
+        "question": "What does Moe want to keep?",
+        "answer": "The unsent note.",
+        "turn": 3
+      },
+      {
+        "question": "What can the user do after signing in again?",
+        "answer": "Review the draft before trying to send it again.",
+        "turn": 4
+      }
+    ],
+    "gist": "An expired session blocks a note from being saved, so the page will keep the draft during sign-in."
+  },
+  {
+    "lessonId": "daily-025",
+    "dialogue": [
+      {
+        "speaker": "Wren",
+        "text": "The upload page just says “Invalid request” for a photo that is too large."
+      },
+      {
+        "speaker": "Felix",
+        "text": "The server already knows the file is nine megabytes and the limit is five. It could tell the user the limit."
+      },
+      {
+        "speaker": "Wren",
+        "text": "And the form should keep the caption they wrote. They only need to choose a smaller file."
+      },
+      {
+        "speaker": "Felix",
+        "text": "I'll test the new error with a nine-megabyte photo and check that the caption stays in the form."
+      }
+    ],
+    "questions": [
+      {
+        "question": "Why does the original upload fail?",
+        "answer": "The photo is larger than the five-megabyte limit.",
+        "turn": 2
+      },
+      {
+        "question": "What information should the error give the user?",
+        "answer": "The maximum allowed file size.",
+        "turn": 2
+      },
+      {
+        "question": "What should the form keep after a failed upload?",
+        "answer": "The caption the user wrote.",
+        "turn": 4
+      }
+    ],
+    "gist": "An oversized upload needs a specific size-limit message and should leave the user's caption intact."
+  },
+  {
+    "lessonId": "daily-026",
+    "dialogue": [
+      {
+        "speaker": "Luz",
+        "text": "Our store calls a shipping company for a label. If the company is down, the checkout page waits without giving an update."
+      },
+      {
+        "speaker": "Dev",
+        "text": "Save the order first. We can ask for the label in the background and show that it's pending."
+      },
+      {
+        "speaker": "Luz",
+        "text": "What if the carrier rejects the address instead of timing out?"
+      },
+      {
+        "speaker": "Dev",
+        "text": "Show the address error to the shop team so they can correct it before trying again."
+      }
+    ],
+    "questions": [
+      {
+        "question": "What external service does the store call?",
+        "answer": "A carrier service that creates shipping labels.",
+        "turn": 1
+      },
+      {
+        "question": "When should the label request happen?",
+        "answer": "In the background after the order has been saved.",
+        "turn": 2
+      },
+      {
+        "question": "How should the store handle a rejected address?",
+        "answer": "Show the error to staff so they can correct the address before retrying.",
+        "turn": 4
+      }
+    ],
+    "gist": "The checkout should save the order before requesting the carrier's label and report address errors to staff."
+  },
+  {
+    "lessonId": "daily-027",
+    "dialogue": [
+      {
+        "speaker": "Ivy",
+        "text": "The partner API requests supply deliveries. Their new client receives a 400 when it sends a negative quantity."
+      },
+      {
+        "speaker": "Teo",
+        "text": "Does the error tell them how to correct the quantity?"
+      },
+      {
+        "speaker": "Ivy",
+        "text": "It names the field, but it doesn't say that the smallest allowed quantity is one."
+      },
+      {
+        "speaker": "Teo",
+        "text": "Add that limit to the response and send a real example to the partner so they can test their client."
+      }
+    ],
+    "questions": [
+      {
+        "question": "What input causes a 400 response?",
+        "answer": "A negative quantity.",
+        "turn": 1
+      },
+      {
+        "question": "What is the smallest allowed quantity?",
+        "answer": "One.",
+        "turn": 3
+      },
+      {
+        "question": "Why will Teo send an example to the partner?",
+        "answer": "So they can test how their client handles the response.",
+        "turn": 4
+      }
+    ],
+    "gist": "The partner needs a precise quantity constraint in the error response and an example to test against."
+  },
+  {
+    "lessonId": "daily-028",
+    "dialogue": [
+      {
+        "speaker": "Toni",
+        "text": "I clicked Reserve twice. The first request succeeded, but the second returned a conflict."
+      },
+      {
+        "speaker": "Nell",
+        "text": "The page currently treats every reply as a new booking. That's why both confirmations appeared."
+      },
+      {
+        "speaker": "Toni",
+        "text": "We can show the old confirmation for the existing reservation and keep the second request's message separate."
+      },
+      {
+        "speaker": "Nell",
+        "text": "Start by testing that a 409 does not add another booking to the list."
+      }
+    ],
+    "questions": [
+      {
+        "question": "What happened to the second Reserve request?",
+        "answer": "It returned a conflict.",
+        "turn": 1
+      },
+      {
+        "question": "Why did the page show two confirmations?",
+        "answer": "It treats every reply as a successful new booking.",
+        "turn": 2
+      },
+      {
+        "question": "What should happen when the test receives a 409?",
+        "answer": "The page should add no new booking to the list.",
+        "turn": 4
+      }
+    ],
+    "gist": "A conflict response creates a duplicate booking on screen, so the team will test that a 409 adds no booking."
+  }
+]

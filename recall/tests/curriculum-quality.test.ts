@@ -13,6 +13,7 @@ function splitSentences(text: string): string[] {
 
 test('All 84 lessons follow v2 5-layer progressive structure with enriched concept brief and catch-words', () => {
   assert.equal(Course.lessons.length, 84);
+  const spokenTurns=new Set<string>(),detailQuestions=new Set<string>();
   for (const lesson of Course.lessons as any[]) {
     assert.equal(lesson.curriculumVersion, 2, `${lesson.id} retains the curriculum schema`);
     assert.equal(lesson.reading.version, 2, `${lesson.id} must use the paired Reading format`);
@@ -30,7 +31,14 @@ test('All 84 lessons follow v2 5-layer progressive structure with enriched conce
       assert.ok(v.conceptPrompt && v.conceptPrompt.includes(v.en), `${lesson.id} vocab ${v.en} missing conceptPrompt`);
     }
 
-    assert.ok(Array.isArray(lesson.listening.catchWords) && lesson.listening.catchWords.length === 6, `${lesson.id} must have 6 catchWords`);
+    assert.equal(lesson.listening.version,2);
+    assert.equal(lesson.listening.questions.length,4);
+    assert.ok(lesson.listening.catchWords.length>=2&&lesson.listening.catchWords.length<=6,lesson.id+' needs 2–6 useful words');
+    for(const turn of lesson.listening.dialogue){
+      const text=turn.text.trim().toLowerCase();
+      assert.ok(!spokenTurns.has(text),'Copied listening turn in '+lesson.id);
+      spokenTurns.add(text);
+    }
     const dialogueText = lesson.listening.dialogue.map((d: any) => d.text).join(' ').toLowerCase();
     for (const cw of lesson.listening.catchWords) {
       assert.ok(cw.word && cw.pos && cw.uk && cw.meaning && cw.quote, `${lesson.id} catchWord incomplete`);
@@ -50,8 +58,14 @@ test('All 84 lessons follow v2 5-layer progressive structure with enriched conce
       assert.equal(question.options[question.correct],step.requiredFacts.join(' '));
       for(const term of step.glossary||[])assert.ok(step.text.toLowerCase().includes(term.term.toLowerCase()),`${lesson.id} glossary term must appear in its first-use fragment`);
     }
-    for (const q of lesson.listening.questions) {
-      assert.ok(q.openPrompt && q.instruction && q.targetForm && q.hint && q.example, `${lesson.id} listening question missing open task fields`);
+    for(const [i,q] of lesson.listening.questions.entries()){
+      assert.ok(q.openPrompt&&q.instruction&&q.hint&&q.requiredFacts?.length===1);
+      assert.equal(q.options[q.correct],q.requiredFacts[0]);
+      if(i>0){
+        assert.ok(lesson.listening.dialogue[q.evidenceTurn-1]?.text,'Detail needs a specific spoken turn');
+        assert.ok(!detailQuestions.has(q.openPrompt),'Copied listening question in '+lesson.id);
+        detailQuestions.add(q.openPrompt);
+      }
     }
     assert.ok(Array.isArray(lesson.grammar.nativePatterns) && lesson.grammar.nativePatterns.length >= 3, `${lesson.id} missing grammar.nativePatterns`);
     for (const q of lesson.grammar.exercises) {
@@ -115,7 +129,7 @@ test('Listening requires 1 listen and all 7 blocks support open AI grading and u
   c.dispatch({ type: 'listen-complete' });
   assert.equal(session.listens, 1);
 
-  for (const area of ['listening', 'grammar'] as const) {
+  for (const area of ['listening', 'listening', 'grammar'] as const) {
     const items = (Learning as any).areaItems(session, area);
     assert.ok(items.length >= 3);
     for (const item of items) {
@@ -135,6 +149,7 @@ test('Listening requires 1 listen and all 7 blocks support open AI grading and u
       snapshot,
       answers: bundle.answers.map((a: any, idx: number) => ({
         key: a.key,
+        relevance: 'on_task',
         passed: true,
         score: 88,
         scores: { task: 4, grammar: 3, vocabulary: 4, clarity: 4, coherence: 4 },

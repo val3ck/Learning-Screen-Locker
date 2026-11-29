@@ -11,12 +11,15 @@ function installEnglish(coursePath,statisticsPath,assetRoot,checkerPath=path.res
     const next=fs.readFileSync(path.join(assetRoot,source),'utf8'),file=path.join(coursePath,target),previous=fs.existsSync(file)?read(target):undefined;
     if(previous!==next&&fs.existsSync(file)&&!fs.existsSync(file+'.before-recall-1.6'))fs.copyFileSync(file,file+'.before-recall-1.6');write(target,next);
   }
-  const stories=['english-reading-01-42.json','english-reading-43-84.json'].flatMap(name=>{
+  const installStories=(kind,ranges)=>ranges.flatMap(range=>{
+    const name='english-'+kind+'-'+range+'.json';
     const source=fs.readFileSync(path.join(assetRoot,name),'utf8');
     write('js/daily/'+name,source);
     return JSON.parse(source);
   });
-  write('js/daily/reading-stories.js','globalThis.EnglishReadingStories='+JSON.stringify(stories)+';\n');
+  const reading=installStories('reading',['01-42','43-84']);
+  const listening=installStories('listening',['01-28','29-56','57-84']);
+  write('js/daily/reading-stories.js','globalThis.EnglishReadingStories='+JSON.stringify(reading)+';\n'+'globalThis.EnglishListeningStories='+JSON.stringify(listening)+';\n');
   if(!index.includes('js/daily/reading-stories.js')){
     index=index.replace('<script src="js/daily/course.js"></script>','<script src="js/daily/reading-stories.js"></script>\n  <script src="js/daily/course.js"></script>');
     write('index.html',index);

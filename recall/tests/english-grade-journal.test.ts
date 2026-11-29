@@ -174,7 +174,7 @@ test('Local reinforcement checks are logged and imported journals merge without 
   const merged=Bridge.mergeCourse(base,incoming);
   assert.equal(merged.gradeJournal.entries.length,1);
   assert.deepEqual(validateEnglishDocument({...controller.document,course:merged}).course.gradeJournal,controller.document.course.gradeJournal);
-  assert.equal((Course as any).VERSION,'2.1.0');
+  assert.equal(entry.lessonVersion,(Course as any).VERSION);
 });
 
 test('The journal records the successful repair request and reuses that exact provenance from cache',async t=>{

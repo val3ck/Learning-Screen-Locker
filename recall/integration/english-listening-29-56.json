@@ -1,0 +1,1094 @@
+[
+  {
+    "lessonId": "daily-029",
+    "dialogue": [
+      {
+        "speaker": "Ruth",
+        "text": "The warehouse screen is getting slow because it downloads every order and hides the old ones in the browser."
+      },
+      {
+        "speaker": "Zed",
+        "text": "The database can select just today's orders. What columns does the screen need?"
+      },
+      {
+        "speaker": "Ruth",
+        "text": "Only the reference number, the pickup time and the order status."
+      },
+      {
+        "speaker": "Zed",
+        "text": "Return those three columns and verify that yesterday's orders never reach the browser."
+      }
+    ],
+    "questions": [
+      {
+        "question": "Where are old orders currently removed?",
+        "answer": "In the browser.",
+        "turn": 1
+      },
+      {
+        "question": "Which fields should the database return?",
+        "answer": "The reference number, pickup time and order status.",
+        "turn": 3
+      },
+      {
+        "question": "What should the team check about yesterday's orders?",
+        "answer": "That they are filtered out before the response reaches the browser.",
+        "turn": 4
+      }
+    ],
+    "gist": "The warehouse will filter orders in the database and return only the fields needed for today's screen."
+  },
+  {
+    "lessonId": "daily-030",
+    "dialogue": [
+      {
+        "speaker": "Dina",
+        "text": "The support team searches by invoice number. The database still reads the whole table for an exact match."
+      },
+      {
+        "speaker": "Raj",
+        "text": "Let's save the current query plan, add an index on invoice number, then run the same search on the same data."
+      },
+      {
+        "speaker": "Dina",
+        "text": "Should we keep the index if it saves time for searches?"
+      },
+      {
+        "speaker": "Raj",
+        "text": "Check the cost of inserting invoices first. The index has to be updated for each new row as well."
+      }
+    ],
+    "questions": [
+      {
+        "question": "How does the database currently find a matching invoice?",
+        "answer": "It scans the whole table.",
+        "turn": 1
+      },
+      {
+        "question": "What should be the same when they compare query plans?",
+        "answer": "The search and the data used for the test.",
+        "turn": 2
+      },
+      {
+        "question": "What extra cost should they measure?",
+        "answer": "The cost of maintaining the index when inserting new invoices.",
+        "turn": 4
+      }
+    ],
+    "gist": "The team will test whether an invoice index speeds up searches enough to justify its write overhead."
+  },
+  {
+    "lessonId": "daily-031",
+    "dialogue": [
+      {
+        "speaker": "Ana",
+        "text": "We sold the last concert seat twice. Both requests saw the seat free before either one saved its order."
+      },
+      {
+        "speaker": "Bo",
+        "text": "Put the check and reservation inside one transaction. Lock the seat row before you check it."
+      },
+      {
+        "speaker": "Ana",
+        "text": "That means a second request has to wait until the first transaction finishes?"
+      },
+      {
+        "speaker": "Bo",
+        "text": "Yes. When it gets the lock, it should read the status again and report that the seat is taken."
+      }
+    ],
+    "questions": [
+      {
+        "question": "Why did both orders appear to be valid?",
+        "answer": "Both requests read the seat as available before either one saved its order.",
+        "turn": 1
+      },
+      {
+        "question": "When should the transaction lock the row?",
+        "answer": "Before checking whether the seat is free.",
+        "turn": 2
+      },
+      {
+        "question": "What should the second request do after getting the lock?",
+        "answer": "Read the status again and report that the seat has been taken.",
+        "turn": 4
+      }
+    ],
+    "gist": "Two requests sold the same seat, so the check and reservation need a transaction that locks the row."
+  },
+  {
+    "lessonId": "daily-032",
+    "dialogue": [
+      {
+        "speaker": "Mika",
+        "text": "A reading list of twenty books produces twenty-one database calls."
+      },
+      {
+        "speaker": "George",
+        "text": "One call loads the books, then the page asks for each author's name in a separate query."
+      },
+      {
+        "speaker": "Mika",
+        "text": "Can we load the authors for all twenty books in one query?"
+      },
+      {
+        "speaker": "George",
+        "text": "Yes. Compare the number of calls for five and twenty books after the change. It should stay at two."
+      }
+    ],
+    "questions": [
+      {
+        "question": "How many calls does the current list make for twenty books?",
+        "answer": "Twenty-one.",
+        "turn": 1
+      },
+      {
+        "question": "What does the extra query for each book fetch?",
+        "answer": "The author's name.",
+        "turn": 2
+      },
+      {
+        "question": "What call count does George expect after the change?",
+        "answer": "Two calls for either list size.",
+        "turn": 4
+      }
+    ],
+    "gist": "The reading list makes a separate author query per book, which the team will replace with one batched query."
+  },
+  {
+    "lessonId": "daily-033",
+    "dialogue": [
+      {
+        "speaker": "Selma",
+        "text": "When people add new posts while we scroll, I sometimes see a post again on the next page."
+      },
+      {
+        "speaker": "Hugo",
+        "text": "Each new post shifts the page boundaries. For the next query, use the last post from the current page as a cursor."
+      },
+      {
+        "speaker": "Selma",
+        "text": "Two posts can have the same timestamp. Could we add the post ID as a second sort field?"
+      },
+      {
+        "speaker": "Hugo",
+        "text": "Yes. Send the timestamp and ID back together, using the same order in both queries."
+      }
+    ],
+    "questions": [
+      {
+        "question": "When does Selma see a post twice?",
+        "answer": "When new posts are added while she scrolls.",
+        "turn": 1
+      },
+      {
+        "question": "Which post gives the next query its cursor?",
+        "answer": "The last post on the current page.",
+        "turn": 2
+      },
+      {
+        "question": "What two values should the cursor contain?",
+        "answer": "The timestamp and the post ID.",
+        "turn": 4
+      }
+    ],
+    "gist": "New posts shift numbered pages, so the team will paginate using a cursor based on timestamp and ID."
+  },
+  {
+    "lessonId": "daily-034",
+    "dialogue": [
+      {
+        "speaker": "Sia",
+        "text": "Our venue list gives users three pages of results. Page two has a venue that I already saw on page one."
+      },
+      {
+        "speaker": "Felipe",
+        "text": "Someone added a venue while the browser was loading the next page. The row positions moved."
+      },
+      {
+        "speaker": "Sia",
+        "text": "We can ask for venues after the last record, ordered by name and then by ID."
+      },
+      {
+        "speaker": "Felipe",
+        "text": "Test with two venues named Riverside. Both should appear once, even when a new venue is added before them."
+      }
+    ],
+    "questions": [
+      {
+        "question": "What made the row positions move?",
+        "answer": "A venue was added before the next page loaded.",
+        "turn": 2
+      },
+      {
+        "question": "How does Sia want to order the results?",
+        "answer": "By name first, then by ID.",
+        "turn": 3
+      },
+      {
+        "question": "What should happen to the two venues named Riverside in the test?",
+        "answer": "Both should appear exactly once.",
+        "turn": 4
+      }
+    ],
+    "gist": "The venue list repeats entries after an insert, so the next query will continue after a stable record position."
+  },
+  {
+    "lessonId": "daily-035",
+    "dialogue": [
+      {
+        "speaker": "Vera",
+        "text": "We have a query that fetches completed orders for one store. It spends most of its time reading orders for other stores."
+      },
+      {
+        "speaker": "Kai",
+        "text": "The filter already names a store ID. Can the database use an index starting with that column?"
+      },
+      {
+        "speaker": "Vera",
+        "text": "I'll try that and compare the plans. The result should still have the same ten rows for this store."
+      },
+      {
+        "speaker": "Kai",
+        "text": "Measure it again at the end of the month, when the orders table is much larger."
+      }
+    ],
+    "questions": [
+      {
+        "question": "Which unnecessary rows is the current query reading?",
+        "answer": "Orders for other stores.",
+        "turn": 1
+      },
+      {
+        "question": "Which column should come first in the proposed index?",
+        "answer": "The store ID.",
+        "turn": 2
+      },
+      {
+        "question": "Why does Kai want another measurement at the end of the month?",
+        "answer": "The orders table will be much larger then.",
+        "turn": 4
+      }
+    ],
+    "gist": "The team will test whether an index starting with store ID avoids reading irrelevant orders while preserving results."
+  },
+  {
+    "lessonId": "daily-036",
+    "dialogue": [
+      {
+        "speaker": "Noah",
+        "text": "I added a blue jacket to the cart. When I switch to a red one, the size selector still says medium."
+      },
+      {
+        "speaker": "Rim",
+        "text": "The blue jacket had medium in stock. Red is only available in small."
+      },
+      {
+        "speaker": "Noah",
+        "text": "The selected size is part of the form state. I'll clear it whenever the colour changes."
+      },
+      {
+        "speaker": "Rim",
+        "text": "Good. Test switching back to blue as well. The form should wait for the customer to pick a size again."
+      }
+    ],
+    "questions": [
+      {
+        "question": "Which size is available for the red jacket?",
+        "answer": "Small.",
+        "turn": 2
+      },
+      {
+        "question": "What will Noah reset when the colour changes?",
+        "answer": "The selected size in the form state.",
+        "turn": 3
+      },
+      {
+        "question": "What should the form do after switching back to blue?",
+        "answer": "Wait for the customer to choose the size again.",
+        "turn": 4
+      }
+    ],
+    "gist": "A previously selected size becomes invalid after a colour change, so the form will clear it when the colour changes."
+  },
+  {
+    "lessonId": "daily-037",
+    "dialogue": [
+      {
+        "speaker": "Bex",
+        "text": "Every time I reopen the music player, the space bar moves through two tracks instead of one."
+      },
+      {
+        "speaker": "Dom",
+        "text": "The player adds a key listener when its panel opens. The old listener is still active after the panel closes."
+      },
+      {
+        "speaker": "Bex",
+        "text": "I'll remove the listener as part of cleanup when the player closes."
+      },
+      {
+        "speaker": "Dom",
+        "text": "Open and close the panel three times in the test. Then press space once and check that only one track advances."
+      }
+    ],
+    "questions": [
+      {
+        "question": "What happens when Bex presses space after reopening the player?",
+        "answer": "It advances through two tracks.",
+        "turn": 1
+      },
+      {
+        "question": "Why are two actions triggered?",
+        "answer": "The old key listener stays active when the panel closes.",
+        "turn": 2
+      },
+      {
+        "question": "What should the new test check?",
+        "answer": "One press advances only one track after reopening the panel repeatedly.",
+        "turn": 4
+      }
+    ],
+    "gist": "Key listeners accumulate when the music player is reopened, so they must be removed when it closes."
+  },
+  {
+    "lessonId": "daily-038",
+    "dialogue": [
+      {
+        "speaker": "Jin",
+        "text": "Search calls go out for C, CA, and CAF before I've finished typing CAFE."
+      },
+      {
+        "speaker": "Olga",
+        "text": "Let the browser wait until you've stopped typing for a quarter of a second. It can then send the full word."
+      },
+      {
+        "speaker": "Jin",
+        "text": "What happens to the timer when I type another character before it runs out?"
+      },
+      {
+        "speaker": "Olga",
+        "text": "Restart it with the new input. Test by typing the whole word quickly, then pausing."
+      }
+    ],
+    "questions": [
+      {
+        "question": "What wait time does Olga propose?",
+        "answer": "A quarter of a second after typing stops.",
+        "turn": 2
+      },
+      {
+        "question": "What should happen to the timer on a new character?",
+        "answer": "It should restart with the new input.",
+        "turn": 4
+      },
+      {
+        "question": "What should the test user do after typing CAFE?",
+        "answer": "Pause to let the browser send the full search term.",
+        "turn": 4
+      }
+    ],
+    "gist": "The search will wait for a short typing pause and reset the timer after each new character."
+  },
+  {
+    "lessonId": "daily-039",
+    "dialogue": [
+      {
+        "speaker": "Alma",
+        "text": "I searched Paris, then switched to Rome. Rome appeared, and a second later Paris replaced it."
+      },
+      {
+        "speaker": "Jo",
+        "text": "The older response probably arrived late. Log the request ID with each update to see which result won."
+      },
+      {
+        "speaker": "Alma",
+        "text": "I'll store the newest request ID and ignore any reply with a different ID."
+      },
+      {
+        "speaker": "Jo",
+        "text": "Slow down Paris in the test. The screen should still show Rome when the old request completes."
+      }
+    ],
+    "questions": [
+      {
+        "question": "Which reply overwrote the Rome results?",
+        "answer": "The earlier reply for Paris.",
+        "turn": 1
+      },
+      {
+        "question": "How will Alma decide which response to display?",
+        "answer": "By checking whether its ID matches the newest request ID.",
+        "turn": 3
+      },
+      {
+        "question": "Which request should be delayed in the test?",
+        "answer": "The Paris request.",
+        "turn": 4
+      }
+    ],
+    "gist": "An earlier Paris response replaces the current Rome results, so the app will ignore stale request IDs."
+  },
+  {
+    "lessonId": "daily-040",
+    "dialogue": [
+      {
+        "speaker": "Sven",
+        "text": "The map uses more memory each time I open the route editor. It never goes down when I close it."
+      },
+      {
+        "speaker": "Lydia",
+        "text": "The memory snapshot shows old editors held in a list of active routes."
+      },
+      {
+        "speaker": "Sven",
+        "text": "We keep that list for keyboard shortcuts, but I forgot to remove routes on close."
+      },
+      {
+        "speaker": "Lydia",
+        "text": "Remove that reference and take another snapshot after opening and closing the editor five times."
+      }
+    ],
+    "questions": [
+      {
+        "question": "When does memory use grow?",
+        "answer": "Whenever the route editor opens.",
+        "turn": 1
+      },
+      {
+        "question": "What holds references to the closed editors?",
+        "answer": "The list of active routes.",
+        "turn": 2
+      },
+      {
+        "question": "When should Sven take the next memory snapshot?",
+        "answer": "After opening and closing the editor five times.",
+        "turn": 4
+      }
+    ],
+    "gist": "Old route editors remain in memory because the shortcuts list retains them after close."
+  },
+  {
+    "lessonId": "daily-041",
+    "dialogue": [
+      {
+        "speaker": "Nadi",
+        "text": "On the travel form, I chose Japan and picked Tokyo. When I change the country to France, the form still shows Tokyo."
+      },
+      {
+        "speaker": "Leif",
+        "text": "The city should be reset whenever the country changes."
+      },
+      {
+        "speaker": "Nadi",
+        "text": "The request for Japanese cities might still be running when we switch to France."
+      },
+      {
+        "speaker": "Leif",
+        "text": "Then ignore its reply if the selected country has changed. Only accept a city from the current list."
+      }
+    ],
+    "questions": [
+      {
+        "question": "What invalid selection did Nadi see?",
+        "answer": "Tokyo was still selected after she switched the country to France.",
+        "turn": 1
+      },
+      {
+        "question": "When should the selected city be cleared?",
+        "answer": "Whenever the country changes.",
+        "turn": 2
+      },
+      {
+        "question": "What should happen to a reply for a previous country?",
+        "answer": "Ignore it if the current country has changed.",
+        "turn": 4
+      }
+    ],
+    "gist": "Changing the travel country must clear the city and prevent late replies for the previous country from being used."
+  },
+  {
+    "lessonId": "daily-042",
+    "dialogue": [
+      {
+        "speaker": "Iris",
+        "text": "The directory sends a search on every key and sometimes puts an old result on screen over the current one."
+      },
+      {
+        "speaker": "Omar",
+        "text": "The wait timer helps with the first problem. It doesn't stop a request that went out earlier."
+      },
+      {
+        "speaker": "Iris",
+        "text": "I'll add a request ID check too. Should we test both behaviours in one case?"
+      },
+      {
+        "speaker": "Omar",
+        "text": "Use two tests. One checks the number of calls after fast typing, and one checks what happens when an old response arrives last."
+      }
+    ],
+    "questions": [
+      {
+        "question": "Which problem does a wait timer address?",
+        "answer": "Too many searches when a person types quickly.",
+        "turn": 2
+      },
+      {
+        "question": "What additional check does Iris propose?",
+        "answer": "Check the request ID before showing the result.",
+        "turn": 3
+      },
+      {
+        "question": "What should the second test simulate?",
+        "answer": "An old response arriving after the latest response.",
+        "turn": 4
+      }
+    ],
+    "gist": "The directory needs both debounce to reduce requests and an ID check to prevent stale search results."
+  },
+  {
+    "lessonId": "daily-043",
+    "dialogue": [
+      {
+        "speaker": "Esme",
+        "text": "The report takes about ten seconds to generate. During those ten seconds the browser greys out the whole toolbar."
+      },
+      {
+        "speaker": "Huy",
+        "text": "Start it as a background job and show its progress by the Download button. People can still read other reports."
+      },
+      {
+        "speaker": "Esme",
+        "text": "Do we need to keep the job if they switch tabs?"
+      },
+      {
+        "speaker": "Huy",
+        "text": "Yes. Keep the job on the server and show the same progress when they come back."
+      }
+    ],
+    "questions": [
+      {
+        "question": "How long does the report usually take?",
+        "answer": "About ten seconds.",
+        "turn": 1
+      },
+      {
+        "question": "Where should the page show progress?",
+        "answer": "By the Download button.",
+        "turn": 2
+      },
+      {
+        "question": "What should happen to the job if someone switches tabs?",
+        "answer": "It should keep running on the server.",
+        "turn": 4
+      }
+    ],
+    "gist": "A long report should continue in the background while the toolbar stays usable."
+  },
+  {
+    "lessonId": "daily-044",
+    "dialogue": [
+      {
+        "speaker": "Bohdan",
+        "text": "On the weather page, we download a map and then start the request for the forecast. That's over two seconds on a slow connection."
+      },
+      {
+        "speaker": "Suki",
+        "text": "Does the forecast need a value from the map?"
+      },
+      {
+        "speaker": "Bohdan",
+        "text": "No. They both use the same city ID from the URL."
+      },
+      {
+        "speaker": "Suki",
+        "text": "Start both requests together. We can show the forecast as soon as it arrives, even if the map is still loading."
+      }
+    ],
+    "questions": [
+      {
+        "question": "Which request starts first in the current page?",
+        "answer": "The request for the map.",
+        "turn": 1
+      },
+      {
+        "question": "Which value do both requests already have?",
+        "answer": "A city ID from the URL.",
+        "turn": 3
+      },
+      {
+        "question": "When can the forecast appear in the new page?",
+        "answer": "As soon as its response arrives, without waiting for the map.",
+        "turn": 4
+      }
+    ],
+    "gist": "The map and forecast can be requested concurrently because both already have the city ID."
+  },
+  {
+    "lessonId": "daily-045",
+    "dialogue": [
+      {
+        "speaker": "Della",
+        "text": "This worker switches between calls while it waits on the network. Can we call that parallel execution?"
+      },
+      {
+        "speaker": "Beck",
+        "text": "It's concurrent work. The calls overlap, but the JavaScript work still runs on one thread."
+      },
+      {
+        "speaker": "Della",
+        "text": "Decoding the images is a different problem. The processor is busy the whole time."
+      },
+      {
+        "speaker": "Beck",
+        "text": "For that, try two workers and measure whether they can decode two images at once on separate cores."
+      }
+    ],
+    "questions": [
+      {
+        "question": "Why does Beck call the network work concurrent?",
+        "answer": "The calls overlap while JavaScript still runs on one thread.",
+        "turn": 2
+      },
+      {
+        "question": "Which task keeps the processor busy?",
+        "answer": "Image decoding.",
+        "turn": 3
+      },
+      {
+        "question": "What does Beck want to measure using two workers?",
+        "answer": "Whether two images are decoded at the same time on different cores.",
+        "turn": 4
+      }
+    ],
+    "gist": "Overlapping network calls are concurrent; separate workers may let CPU-heavy image decoding run in parallel."
+  },
+  {
+    "lessonId": "daily-046",
+    "dialogue": [
+      {
+        "speaker": "Holt",
+        "text": "The image archive is too big to fit in memory before the download starts."
+      },
+      {
+        "speaker": "Eda",
+        "text": "Send it as a stream. We can write each chunk as it becomes available."
+      },
+      {
+        "speaker": "Holt",
+        "text": "Does that mean the browser can begin receiving data before we produce the whole archive?"
+      },
+      {
+        "speaker": "Eda",
+        "text": "Exactly. Test with a very large folder and watch memory use while it downloads."
+      }
+    ],
+    "questions": [
+      {
+        "question": "What is the issue with preparing the full archive?",
+        "answer": "It is too large to fit in memory.",
+        "turn": 1
+      },
+      {
+        "question": "How should the server send the archive?",
+        "answer": "Write it to a stream in chunks as data becomes ready.",
+        "turn": 2
+      },
+      {
+        "question": "What should they monitor during a large download?",
+        "answer": "Memory use.",
+        "turn": 4
+      }
+    ],
+    "gist": "The large download should stream chunks instead of building the entire archive in memory."
+  },
+  {
+    "lessonId": "daily-047",
+    "dialogue": [
+      {
+        "speaker": "Dale",
+        "text": "The network sends video chunks faster than the disk writer can handle them."
+      },
+      {
+        "speaker": "Yun",
+        "text": "The buffer keeps filling up. Pause the reader when the writer says its queue is full."
+      },
+      {
+        "speaker": "Dale",
+        "text": "And wait for a drain signal before reading the next part?"
+      },
+      {
+        "speaker": "Yun",
+        "text": "Right. Slow the disk in the test and check that the queue stays within its limit."
+      }
+    ],
+    "questions": [
+      {
+        "question": "Which part of the stream is slower?",
+        "answer": "The disk writer.",
+        "turn": 1
+      },
+      {
+        "question": "When should the reader pause?",
+        "answer": "When the writer reports that its queue is full.",
+        "turn": 2
+      },
+      {
+        "question": "What does the test need to verify?",
+        "answer": "That the queue stays within its limit even with a slow disk.",
+        "turn": 4
+      }
+    ],
+    "gist": "The reader must slow down when the writer's buffer is full and continue after it drains."
+  },
+  {
+    "lessonId": "daily-048",
+    "dialogue": [
+      {
+        "speaker": "Uma",
+        "text": "A video preview should start quickly, but right now the player waits for the full file to download."
+      },
+      {
+        "speaker": "Pete",
+        "text": "Start loading the title and initial video segment together. Let the rest stream in while the person watches."
+      },
+      {
+        "speaker": "Uma",
+        "text": "If the connection drops, should we cancel the title request too?"
+      },
+      {
+        "speaker": "Pete",
+        "text": "The title can stay. Pause playback and retry from the last confirmed video position."
+      }
+    ],
+    "questions": [
+      {
+        "question": "What delays video playback now?",
+        "answer": "The player waits for the full file to download.",
+        "turn": 1
+      },
+      {
+        "question": "Which two things should load together initially?",
+        "answer": "The title and the first video segment.",
+        "turn": 2
+      },
+      {
+        "question": "Where should a retry resume after a connection drop?",
+        "answer": "From the last confirmed video position.",
+        "turn": 4
+      }
+    ],
+    "gist": "The video should start while later segments stream and resume from a confirmed position after a connection drop."
+  },
+  {
+    "lessonId": "daily-049",
+    "dialogue": [
+      {
+        "speaker": "Nora",
+        "text": "Your export streams each file, but the server runs out of memory when twelve exports open at once."
+      },
+      {
+        "speaker": "Evan",
+        "text": "Each export still needs a buffer. I'll set a limit of three concurrent jobs and queue the rest."
+      },
+      {
+        "speaker": "Nora",
+        "text": "What should the fourth user see?"
+      },
+      {
+        "speaker": "Evan",
+        "text": "Show that their export is queued. In the load test, verify that only three jobs can write at a time."
+      }
+    ],
+    "questions": [
+      {
+        "question": "Why can simultaneous streaming jobs still use too much memory?",
+        "answer": "Each open export needs its own buffer.",
+        "turn": 2
+      },
+      {
+        "question": "How many export jobs will run concurrently?",
+        "answer": "Three.",
+        "turn": 2
+      },
+      {
+        "question": "What status should the fourth user see?",
+        "answer": "That the export is queued.",
+        "turn": 4
+      }
+    ],
+    "gist": "Too many streaming exports still consume memory, so the team will limit concurrency and queue additional jobs."
+  },
+  {
+    "lessonId": "daily-050",
+    "dialogue": [
+      {
+        "speaker": "Isa",
+        "text": "The billing function calculates the price and formats the receipt. I'd like to split those jobs."
+      },
+      {
+        "speaker": "Vik",
+        "text": "First capture the current prices for a regular customer and a student. The student discount is easy to miss."
+      },
+      {
+        "speaker": "Isa",
+        "text": "I'll put both cases in tests and then extract the formatting into a separate function."
+      },
+      {
+        "speaker": "Vik",
+        "text": "After the change, compare the same receipts before and after. The prices should match exactly."
+      }
+    ],
+    "questions": [
+      {
+        "question": "Which two jobs does the current billing function handle?",
+        "answer": "It calculates the price and formats the receipt.",
+        "turn": 1
+      },
+      {
+        "question": "Which discount does Vik mention?",
+        "answer": "The student discount.",
+        "turn": 2
+      },
+      {
+        "question": "What should stay the same after the refactor?",
+        "answer": "The prices on the receipts.",
+        "turn": 4
+      }
+    ],
+    "gist": "The team will test existing receipt prices before separating billing logic from formatting."
+  },
+  {
+    "lessonId": "daily-051",
+    "dialogue": [
+      {
+        "speaker": "Carl",
+        "text": "The receipt tests all pass, but they run with a fake payment client that always succeeds."
+      },
+      {
+        "speaker": "Mira",
+        "text": "Let's test the boundary where our service calls the real client library. It can return a declined payment."
+      },
+      {
+        "speaker": "Carl",
+        "text": "I'll make the sandbox reject one payment and check our service response."
+      },
+      {
+        "speaker": "Mira",
+        "text": "Also check the database. A declined payment should leave the order unpaid."
+      }
+    ],
+    "questions": [
+      {
+        "question": "What does the fake payment client always do?",
+        "answer": "It always reports success.",
+        "turn": 1
+      },
+      {
+        "question": "Which outcome will Mira reproduce with the sandbox?",
+        "answer": "A declined payment.",
+        "turn": 3
+      },
+      {
+        "question": "What should be recorded in the database after that result?",
+        "answer": "The order should remain unpaid.",
+        "turn": 4
+      }
+    ],
+    "gist": "A payment test should cover a real client boundary and confirm that a declined payment leaves the order unpaid."
+  },
+  {
+    "lessonId": "daily-052",
+    "dialogue": [
+      {
+        "speaker": "Seth",
+        "text": "The export button has a long switch for CSV, PDF and JSON. Adding another format means editing the button again."
+      },
+      {
+        "speaker": "Eve",
+        "text": "What if every exporter implements the same generate method? Then the button can call whichever strategy the user selects."
+      },
+      {
+        "speaker": "Seth",
+        "text": "I'll move the CSV code behind that interface first and keep its output tests."
+      },
+      {
+        "speaker": "Eve",
+        "text": "Once it passes, add the PDF strategy and check that both can be called the same way."
+      }
+    ],
+    "questions": [
+      {
+        "question": "Why does adding a format currently change the button code?",
+        "answer": "The button handles every format in a long switch.",
+        "turn": 1
+      },
+      {
+        "question": "What method will the export strategies share?",
+        "answer": "A generate method.",
+        "turn": 2
+      },
+      {
+        "question": "Which old behaviour will Seth test while migrating first?",
+        "answer": "The existing CSV output.",
+        "turn": 3
+      }
+    ],
+    "gist": "The team will give individual export strategies one common interface, preserving the existing CSV behaviour with tests."
+  },
+  {
+    "lessonId": "daily-053",
+    "dialogue": [
+      {
+        "speaker": "Liv",
+        "text": "A separate search service could let us release ranking changes without deploying the shop."
+      },
+      {
+        "speaker": "An",
+        "text": "It also needs its own alerts and data sync. We only have two people on call this month."
+      },
+      {
+        "speaker": "Liv",
+        "text": "Let's keep search in the shop and define a small interface for ranking changes."
+      },
+      {
+        "speaker": "An",
+        "text": "Review that decision when ranking releases start delaying shop releases every week."
+      }
+    ],
+    "questions": [
+      {
+        "question": "What benefit would a separate search service offer?",
+        "answer": "Ranking changes could be released independently of the shop.",
+        "turn": 1
+      },
+      {
+        "question": "What would the team have to operate in addition?",
+        "answer": "Alerts and data synchronisation for the search service.",
+        "turn": 2
+      },
+      {
+        "question": "When will they reconsider the decision?",
+        "answer": "When regular ranking changes start delaying shop releases every week.",
+        "turn": 4
+      }
+    ],
+    "gist": "The team delays a service split because of operational costs and will reconsider when coupled releases become a recurring problem."
+  },
+  {
+    "lessonId": "daily-054",
+    "dialogue": [
+      {
+        "speaker": "Rosa",
+        "text": "Shipping, payment, and the order form are in one application. We can update them together for a small release."
+      },
+      {
+        "speaker": "Mal",
+        "text": "If we extract shipping, the old order service must still handle a carrier reply that comes late."
+      },
+      {
+        "speaker": "Rosa",
+        "text": "Can we start by separating the shipping logic inside the monolith?"
+      },
+      {
+        "speaker": "Mal",
+        "text": "Yes. We'll check whether an independent shipping release becomes important before adding a network boundary."
+      }
+    ],
+    "questions": [
+      {
+        "question": "Which modules are deployed together today?",
+        "answer": "Shipping, payment and the order form.",
+        "turn": 1
+      },
+      {
+        "question": "What should the old order service handle after a split?",
+        "answer": "A carrier reply arriving late.",
+        "turn": 2
+      },
+      {
+        "question": "What intermediate step does Rosa suggest?",
+        "answer": "Separate the shipping logic inside the existing monolith.",
+        "turn": 3
+      }
+    ],
+    "gist": "Shipping logic can be separated internally first, with a service split considered when independent releases matter."
+  },
+  {
+    "lessonId": "daily-055",
+    "dialogue": [
+      {
+        "speaker": "Cris",
+        "text": "We need a second way to calculate postage. The new carrier charges by weight, the old one by parcel count."
+      },
+      {
+        "speaker": "Dan",
+        "text": "Freeze the existing prices with tests before you change the design."
+      },
+      {
+        "speaker": "Cris",
+        "text": "Then I'll write two pricing strategies that use the same parcel input."
+      },
+      {
+        "speaker": "Dan",
+        "text": "Include a zero-weight parcel in the tests. I want both strategies to reject it consistently."
+      }
+    ],
+    "questions": [
+      {
+        "question": "What does the new carrier use to calculate postage?",
+        "answer": "Parcel weight.",
+        "turn": 1
+      },
+      {
+        "question": "What should the tests capture before the design changes?",
+        "answer": "The current postage prices.",
+        "turn": 2
+      },
+      {
+        "question": "What should both strategies do with a zero-weight parcel?",
+        "answer": "Reject it in the same way.",
+        "turn": 4
+      }
+    ],
+    "gist": "Two postage strategies will share a parcel interface and use tests to protect the existing calculation."
+  },
+  {
+    "lessonId": "daily-056",
+    "dialogue": [
+      {
+        "speaker": "Rey",
+        "text": "Moving thumbnail generation to its own service would let it deploy without touching the media library."
+      },
+      {
+        "speaker": "Tal",
+        "text": "The media library would have to handle thumbnails that are delayed or never arrive."
+      },
+      {
+        "speaker": "Rey",
+        "text": "Could the library show a placeholder and keep the image available?"
+      },
+      {
+        "speaker": "Tal",
+        "text": "Yes. Before we split it, test that a slow thumbnail worker never blocks the original download."
+      }
+    ],
+    "questions": [
+      {
+        "question": "What can deploy independently if the split happens?",
+        "answer": "Thumbnail generation.",
+        "turn": 1
+      },
+      {
+        "question": "What could the library show when a thumbnail is delayed?",
+        "answer": "A placeholder.",
+        "turn": 3
+      },
+      {
+        "question": "Which action should still work when the thumbnail worker is slow?",
+        "answer": "Downloading the original image.",
+        "turn": 4
+      }
+    ],
+    "gist": "The media library should allow original downloads even when independently generated thumbnails are delayed."
+  }
+]
