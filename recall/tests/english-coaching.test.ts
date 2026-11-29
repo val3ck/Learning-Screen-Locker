@@ -8,7 +8,7 @@ const temp=()=>fs.mkdtempSync(path.join(os.tmpdir(),'recall-coaching-'));
 const feedback=(b:any)=>({answers:b.answers.map((a:any)=>({key:a.key,relevance:'on_task',scores:{task:4,grammar:3,vocabulary:3,clarity:3,coherence:3},summary:'The main point is clear.',strengths:['A relevant idea is explained.'],conclusion:{skill:'maintain',focus:'Збережи зрозумілу думку.',rule:'Пояснюй одну ідею за раз.',example:'This change saves time.',practice:'Name one useful change.',solution:'Any relevant change.'},corrections:[],nextStep:'Keep one clear main point.'})),blockOverview:{summary:'Головні думки розділу зрозумілі.',strengths:[{text:'Ти формулюєш власні думки.',answerKeys:b.blockContext.map((a:any)=>a.key)}],weaknesses:[],nextStep:'Спробуй новий контекст.'}});
 test('Tutor receives the actual reading, exact task, latest saved draft and a correctly labelled previous score',()=>{
  const c=new EnglishController(newEnglishDocument());c.start();const s:any=c.document.course.activeSession;s.blockIndex=2;delete s.lesson.reading.version;delete s.lesson.reading.steps;delete s.readingStepId;c.dispatch({type:'answer',key:'retell',value:'I think the team should name an owner.'});const raw=P.context(s.lesson,'reading',[{key:'retell',task:s.lesson.reading.retell,text:s.answers.retell}]);s.aiAssessments={reading:{checkedAt:new Date().toISOString(),snapshot:JSON.stringify([['retell','The old draft.']]),answers:[{key:'retell',score:65,passed:true,scores:{grammar:2},summary:'Earlier feedback.',corrections:[],nextStep:'Check agreement.'}]}};
- const b=Coaching.tutorContext(raw,s,undefined),prompt=JSON.parse(P.helpPrompt(b,'Explain the phrase in this reading.').user);assert.equal(P.locationHelp(b,"What does 'approve requirements' mean in this passage?"),null);assert.equal(prompt.coaching.materials.text,s.lesson.reading.text);assert.equal(prompt.coaching.currentDraft,s.answers.retell);assert.equal(prompt.coaching.feedback.score,65);assert.equal(prompt.coaching.feedback.appliesToCurrentDraft,false);assert.equal(prompt.coaching.lastCheckedDraft,'The old draft.');assert.ok(!JSON.stringify(prompt).includes(s.lesson.writing.model));
+ const b=Coaching.tutorContext(raw,s,undefined),prompt=JSON.parse(P.helpPrompt(b,'Can you improve my answer to this reading?').user);assert.equal(P.locationHelp(b,"What does 'approve requirements' mean in this passage?"),null);assert.equal(prompt.coaching.materials.text,s.lesson.reading.text);assert.equal(prompt.coaching.currentDraft,s.answers.retell);assert.equal(prompt.coaching.feedback.score,65);assert.equal(prompt.coaching.feedback.appliesToCurrentDraft,false);assert.equal(prompt.coaching.lastCheckedDraft,'The old draft.');assert.ok(!JSON.stringify(prompt).includes(s.lesson.writing.model));
  assert.ok(P.validateHint({clarification:'In “I think”, you introduce your opinion.',hint:'Separate your view from the facts in the passage.',nextStep:'Choose one fact to explain.'},b));assert.throws(()=>P.validateHint({clarification:'I would explain the project like this.',hint:'Copy this.',nextStep:'Use it.'},b));assert.throws(()=>Coaching.tutorContext(raw,s,'not-a-task'));
 });
 test('Luna gets the chosen task’s pass status and real blockers even when another answer was edited last',()=>{
@@ -293,4 +293,23 @@ test('CEFR is a separate evidence-based estimate of a text, with no claim from a
  const text='I think the team should name one owner because this person can confirm the requirements and explain the final decision to everyone.';
  const b:any={area:'writing',answers:[{key:'writing',task:'Explain your opinion.',text}],blockContext:[{key:'writing'}]},raw:any=feedback(b);raw.answers[0].textLevel={band:'A2-B1',reason:'Прості речення пов’язані поясненням причини.',evidence:['because this person can confirm']};const grade=P.validateGrade(raw,b);assert.equal(grade.answers[0].textLevel.band,'A2–B1');assert.equal(grade.score,80);assert.equal(grade.answers[0].textLevel.reason,raw.answers[0].textLevel.reason);
  assert.throws(()=>Coaching.validateTextLevel({band:'C2',reason:'Invented.',evidence:['not in the text']},text));assert.equal(Coaching.validateTextLevel({band:'B2',reason:'A short clause.',evidence:['This works']},'This works.').band,'insufficient');
+});
+
+
+test('English help distinguishes a question about access from finding the course source',()=>{
+ const context={area:'reading',topic:'Tasks and blockers',answers:[{key:'reading-0',task:'Explain the workflow and name the blocker.'}],sourceFacts:[],coaching:{targetKey:'reading-0',materials:{text:'The team cannot test the reminder. Myra asks the test service owner for access.'},currentDraft:'Earlier draft.',feedback:{status:'needs_work',summary:'Earlier score.'}}};
+ assert.equal(P.locationHelp(context,'Where do I get the test credentials?'),null);
+ assert.equal(P.locationHelp(context,'Where can I find the source text?').kind,'navigation');
+ const prompt=P.helpPrompt(context,'Explain where I get access in one sentence, please.');
+ const input=JSON.parse(prompt.user);
+ assert.equal(input.coaching.materials.text,context.coaching.materials.text);
+ assert.equal(input.coaching.currentDraft,undefined);
+ assert.equal(input.coaching.feedback,undefined);
+ assert.match(prompt.system,/who grants access/);
+ assert.deepEqual(P.validateHint({clarification:'Ask the test service owner for access. You need it to send a test email.',hint:'Go back to the rubric.',nextStep:'Rewrite your draft.'},context,input.question),{clarification:'Ask the test service owner for access.',hint:'',nextStep:''});
+ assert.equal(JSON.parse(P.helpPrompt(context,'What should I change?').user).coaching.feedback.status,'needs_work');
+ const phrase=P.helpPrompt(context,'What could go wrong in this sentence?');
+ assert.match(phrase.system,/whether the issue is grammar, meaning/);
+ assert.equal(JSON.parse(phrase.user).coaching.currentDraft,'Earlier draft.');
+ assert.equal(JSON.parse(phrase.user).coaching.feedback,undefined);
 });

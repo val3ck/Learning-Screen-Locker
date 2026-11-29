@@ -22,7 +22,7 @@ test('Luna parses English and Ukrainian side questions without matching ordinary
 test('Luna applies a selected provider independently and removes configured keys from chat text',()=>{
   const baseline={models:{openai:'luna',groq:'default'},order:['openai','groq'],automaticFallback:true};
   assert.deepEqual(forLunaModel(baseline,lunaModel({provider:'groq',model:'openai/gpt-oss-120b'})),{
-    models:{openai:'luna',groq:'openai/gpt-oss-120b'},order:['groq'],automaticFallback:false,
+    models:{openai:'luna',groq:'openai/gpt-oss-120b'},order:['groq','openai'],automaticFallback:true,
   });
   assert.equal(baseline.models.groq,'default');
   assert.equal(lunaModel({provider:'unknown',model:'valid-id'}),undefined);

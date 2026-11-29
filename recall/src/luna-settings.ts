@@ -1,172 +1,274 @@
-import {LUNA_EFFORTS,LUNA_PROVIDERS,lunaModel,type LunaEffort,type LunaModel} from '../../shared/luna-chat';
+import {LUNA_EFFORTS,LUNA_PROVIDERS,lunaModel,type LunaEffort,type LunaModel,type LunaProvider} from '../../shared/luna-chat';
 import type {Bootstrap} from './core/contracts';
 import {LEARNING_TRACKS,type TrackId} from './core/tracks';
 
-const provider='opencode-go';
-const defaultModel='gpt-6-luna';
-const defaultModels=[defaultModel,'gpt-5.6-luna'];
+const go='opencode-go',defaultModel='gpt-6-luna';
+export const providerName:Record<LunaProvider,string>={
+  'opencode-go':'OpenCode Go',openai:'OpenAI',gemini:'Gemini',openrouter:'OpenRouter Free',xai:'Grok · xAI',groq:'Groq',
+};
+const effortName={none:'Вимкнено',minimal:'Мінімальний',low:'Низький',medium:'Середній',high:'Високий',xhigh:'Дуже високий',max:'Максимальний'};
+const basic=['low','medium','high'] as const;
 type GoModel={id:string;name:string;efforts?:LunaEffort[];maxOutputTokens?:number};
-type KeyStatus={id:string;configured:boolean;model:string};
+type KeyStatus={id:LunaProvider;configured:boolean;model:string;effort?:LunaEffort};
+type AISettings={providers:KeyStatus[];order?:LunaProvider[];automaticFallback?:boolean};
 type Meter={percent:number;resetsAt?:string};
 const periods=[['rolling','5 годин'],['weekly','Тиждень'],['monthly','Місяць']] as const;
 let catalog:GoModel[]=[];
 const escape=(value:unknown)=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
 const element=<T extends HTMLElement>(id:string)=>document.getElementById(id) as T;
+const errorText=(error:unknown)=>String(error).replace(/^(?:Error: )?Error invoking remote method '[^']+': (?:Error: )?/,'');
 
-function keyStatus(settings: {providers?:KeyStatus[]}|undefined):KeyStatus|undefined{
-  return settings?.providers?.find((item:KeyStatus)=>item.id===provider);
+export function supportedEfforts(provider:LunaProvider,model:string):readonly LunaEffort[]{
+  const id=model.trim().replace(/^opencode-go\//,'');
+  if(provider===go)return catalog.find(item=>item.id===id)?.efforts??(/^gpt-(?:6|5\.6)-luna/.test(id)?['none',...basic,'xhigh','max']:[]);
+  if(provider==='openai'){
+    if(/^gpt-6\.2-/.test(id))return [...basic,'xhigh','max'];
+    if(/^gpt-(?:6|5\.6)(?:\.|-|$)/.test(id))return ['none',...basic,'xhigh','max'];
+    if(/^gpt-5\.4(?:-|$)/.test(id))return ['none',...basic,'xhigh'];
+    if(/^(gpt-5|o[134])(?:-|$)/.test(id))return basic;
+  }
+  if(provider==='gemini'){
+    if(/^gemini-3.*pro/.test(id))return ['low','high'];
+    if(/^gemini-3/.test(id))return ['minimal',...basic];
+    if(/^gemini-2\.5-/.test(id))return basic;
+  }
+  if(provider==='groq'&&/^openai\/gpt-oss-(?:20b|120b)(?:-|$)/.test(id))return basic;
+  if(provider==='xai'){
+    if(/^grok-4\.3(?:-|$)/.test(id))return ['none','low','medium'];
+    if(/^grok-4\.5(?:-|$)/.test(id))return basic;
+    if(/^grok-4\.(?:6|7)(?:-|$)/.test(id))return [...basic,'xhigh'];
+  }
+  if(provider==='openrouter'&&id)return basic;
+  return [];
 }
 
-function modelsMarkup(){
-  const models=new Map(defaultModels.map(id=>[id,id]));
-  for(const entry of catalog)models.set(entry.id,entry.name);
-  return [...models].map(([id,name])=>`<option value="${escape(id)}">${escape(name)}</option>`).join('');
+export function effortMarkup(id:string,label='Рівень міркування',automatic='Авто'){
+  return `<label class="ai-effort" id="${id}-label" hidden>${label} <output id="${id}-value" for="${id}">${automatic}</output>
+    <input id="${id}" type="range" min="0" max="0" step="1" value="0">
+  </label>`;
+}
+export function bindEffort(id:string,english=false){
+  const input=element<HTMLInputElement>(id);
+  let levels:readonly LunaEffort[]=[];
+  const value=()=>levels[input.valueAsNumber-1];
+  const update=()=>{
+    const level=value(),label=level?(english?level:effortName[level]):english?'Auto':'Авто';
+    input.dataset.effort=level??'';
+    element(id+'-value').textContent=label;
+    input.setAttribute('aria-valuetext',label);
+  };
+  input.oninput=update;
+  return {value,set(next:readonly LunaEffort[],selected?:LunaEffort){
+    levels=next;
+    input.max=String(levels.length);
+    input.value=String(selected?levels.indexOf(selected)+1:0);
+    input.disabled=!levels.length;
+    element(id+'-label').hidden=input.disabled;
+    update();
+  }};
+}
+
+function modelOptions(models:GoModel[]){
+  return models.map(({id,name})=>`<option value="${escape(id)}">${escape(name)}</option>`).join('');
+}
+function courseProviders(choice?:LunaModel){
+  return LUNA_PROVIDERS.map(p=>`<option value="${p}" ${choice?.provider===p?'selected':''}>${providerName[p]}</option>`).join('');
 }
 
 export function lunaSettings(boot:Bootstrap){
-  const key=keyStatus(boot.english?.aiSettings);
-  return `<section class="panel settings-panel go-settings" aria-labelledby="go-title">
-    <h2 id="go-title">OpenCode Go</h2>
-    <p class="muted">Один ключ для всіх курсів. Щоб підключити Go, вибери його в потрібному курсі нижче.</p>
-    <form id="go-key-form">
-      <div class="luna-fields">
-        <label>API-ключ<input id="go-api-key" type="password" autocomplete="off" maxlength="500" placeholder="oc_sk_…"></label>
-        <label>Модель для тесту<input id="go-test-model" list="go-models" value="${escape(key?.model||defaultModel)}" maxlength="120" required></label>
+  return `<section class="panel settings-panel go-settings ai-settings" id="ai-settings" aria-labelledby="ai-settings-title">
+    <h2 id="ai-settings-title">Налаштування ШІ</h2>
+    <p>Ключі, моделі й резерв спільні для SQL, English, Node.js, Git Tutor і Neovim Quest.</p>
+    <form id="go-key-form" class="ai-settings-block">
+      <h3>Підключення провайдера</h3>
+      <div class="luna-fields ai-provider-fields">
+        <label>Провайдер<select id="ai-key-provider">${courseProviders()}</select></label>
+        <label>API-ключ<input id="go-api-key" type="password" autocomplete="off" maxlength="500" placeholder="Встав ключ"></label>
+        <label>Модель<input id="go-test-model" list="go-models" maxlength="120" required></label>
+        ${effortMarkup('ai-provider-effort')}
       </div>
-      <datalist id="go-models">${modelsMarkup()}</datalist>
+      <datalist id="go-models"></datalist>
       <div class="button-row">
         <button class="button primary" type="submit">Зберегти ключ</button>
         <button class="button secondary" type="button" id="go-test">Перевірити API</button>
         <button class="button secondary" type="button" id="go-catalog">Завантажити моделі</button>
         <button class="button secondary" type="button" id="go-usage">Перевірити квоту</button>
-        <button class="button secondary" type="button" id="go-remove" ${key?.configured?'':'hidden'}>Видалити ключ</button>
+        <button class="button secondary" type="button" id="go-remove" hidden>Видалити ключ</button>
       </div>
-      <p id="go-status" role="status" class="muted">${key?.configured?'Ключ підключено.':'Ключ ще не додано.'}</p>
+      <p id="go-status" role="status"></p>
+    </form>
+    <form id="ai-routing-form" class="ai-settings-block">
+      <h3>Черга провайдерів</h3>
+      <p>Recall пропускає провайдерів без ключа. Резерв підхоплює запит після помилки або вичерпаної квоти.</p>
+      <ol id="ai-provider-order" class="ai-provider-order"></ol>
+      <label class="ai-routing-check"><input type="checkbox" id="ai-auto-fallback" ${boot.english?.aiSettings?.automaticFallback!==false?'checked':''}> Перемикатися на наступного провайдера</label>
+      <div class="button-row"><button type="submit" class="button primary">Зберегти чергу</button><button type="button" class="button secondary" id="ai-reset-order">Типова черга</button></div>
+      <p id="ai-routing-status" role="status"></p>
     </form>
   </section>
-  <form id="luna-model-form" class="panel settings-panel">
-    <h2>Моделі Luna</h2>
-    <p class="muted">Модель для кожного курсу. Effort керує обсягом міркування. Вищий рівень може споживати більше квоти.</p>
+  <form id="luna-model-form" class="panel settings-panel ai-settings">
+    <h2>Моделі для курсів</h2>
+    <p>«Спільна черга» використовує налаштування вище. Вибір провайдера тут ставить його першим для цього курсу.</p>
     ${LEARNING_TRACKS.map(track=>{
       const id=track.id,current=boot.settings.lunaModels?.[id];
       return `<fieldset class="luna-track">
         <legend>${escape(track.title)}</legend>
         <div class="luna-fields">
-          <label>Провайдер<select id="luna-provider-${id}" name="provider-${id}"><option value="">Автоматично</option>
-            ${LUNA_PROVIDERS.map(p=>`<option value="${p}" ${current?.provider===p?'selected':''}>${p===provider?'OpenCode Go':p}</option>`).join('')}
-          </select></label>
-          <label>Модель<input id="luna-model-${id}" name="model-${id}" value="${escape(current?.model||'')}" maxlength="120" placeholder="gpt-6-luna"></label>
-          <label id="luna-effort-label-${id}" hidden>Effort<select id="luna-effort-${id}" name="effort-${id}" data-saved="${escape(current?.effort)}"></select></label>
-          <label id="luna-max-label-${id}" hidden>Макс. токенів відповіді<input id="luna-max-${id}" name="max-${id}" type="number" min="100" max="16000" step="1" value="${escape(current?.maxOutputTokens)}" placeholder="Автоматично"></label>
+          <label>Провайдер<select id="luna-provider-${id}" name="provider-${id}"><option value="">Спільна черга</option>${courseProviders(current)}</select></label>
+          <label>Модель<input id="luna-model-${id}" name="model-${id}" value="${escape(current?.model||'')}" maxlength="120" placeholder="${defaultModel}"></label>
+          ${effortMarkup('luna-effort-'+id)}
+          <label id="luna-max-label-${id}" hidden>Ліміт відповіді<input id="luna-max-${id}" name="max-${id}" type="number" min="100" max="16000" step="1" value="${escape(current?.maxOutputTokens)}" placeholder="Автоматично"></label>
         </div>
       </fieldset>`;
     }).join('')}
     <button class="button primary" type="submit">Зберегти моделі</button>
-    <p id="luna-model-status" class="muted" role="status"></p>
+    <p id="luna-model-status" role="status"></p>
   </form>`;
 }
 
-function updateTrack(id:TrackId){
-  const selectedProvider=element<HTMLSelectElement>('luna-provider-'+id).value;
-  const model=element<HTMLInputElement>('luna-model-'+id);
-  const effort=element<HTMLSelectElement>('luna-effort-'+id);
-  const limit=element<HTMLInputElement>('luna-max-'+id);
-  const isGo=selectedProvider===provider;
-  const info=isGo?catalog.find(item=>item.id===model.value.trim().replace(/^opencode-go\//,'')):undefined;
-  const levels=info?.efforts??LUNA_EFFORTS;
-  const previous=effort.value||effort.dataset.saved;
-  model.disabled=!selectedProvider;
-  model.required=!!selectedProvider;
-  if(isGo)model.setAttribute('list','go-models');
-  else model.removeAttribute('list');
-  effort.innerHTML='<option value="">Автоматично</option>'+levels.map(level=>`<option value="${level}">${level}</option>`).join('');
-  effort.value=previous&&levels.includes(previous as LunaEffort)?previous:'';
-  effort.dataset.saved=effort.value;
-  effort.disabled=!isGo||!levels.length;
-  limit.disabled=!isGo;
-  limit.max=String(Math.min(16000,info?.maxOutputTokens??16000));
-  element('luna-effort-label-'+id).hidden=effort.disabled;
-  element('luna-max-label-'+id).hidden=!isGo;
-}
-
-export function bindLunaSettings(updateKey:(config:{providers:KeyStatus[]})=>void,saveChoices:(choices:Partial<Record<TrackId,LunaModel>>)=>Promise<void>){
-  const keyForm=element<HTMLFormElement>('go-key-form');
+export function bindLunaSettings(boot:Bootstrap,updateKey:(config:AISettings)=>void,saveChoices:(choices:Partial<Record<TrackId,LunaModel>>)=>Promise<void>){
+  let settings:AISettings=boot.english?.aiSettings??{providers:[]};
+  const api=window.recall.englishAI;
+  const form=element<HTMLFormElement>('go-key-form');
   const key=element<HTMLInputElement>('go-api-key');
-  const testModel=element<HTMLInputElement>('go-test-model');
+  const provider=element<HTMLSelectElement>('ai-key-provider');
+  const model=element<HTMLInputElement>('go-test-model');
+  const effort=bindEffort('ai-provider-effort');
   const remove=element<HTMLButtonElement>('go-remove');
   const status=element('go-status');
-  const keyButtons=Array.from(keyForm.querySelectorAll('button'));
-  const api=window.recall.englishAI;
-  const run=async (fn:()=>Promise<string>)=>{
-    for(const button of keyButtons)button.disabled=true;
+  const orderList=element<HTMLOListElement>('ai-provider-order');
+  const fallback=element<HTMLInputElement>('ai-auto-fallback');
+  const ordering=element<HTMLFormElement>('ai-routing-form');
+  const orderStatus=element('ai-routing-status');
+  const preferred=()=>provider.value as LunaProvider;
+  const saved=(id:LunaProvider)=>settings.providers.find(p=>p.id===id);
+  let order=[...new Set([...(settings.order??[]),...LUNA_PROVIDERS])];
+  const modelsByProvider=new Map<LunaProvider,GoModel[]>();
+  const setOptions=()=>{element('go-models').innerHTML=modelOptions(modelsByProvider.get(preferred())??(preferred()===go?[{id:defaultModel,name:defaultModel},{id:'gpt-5.6-luna',name:'gpt-5.6-luna'}]:[]));};
+  const refreshProvider=()=>{
+    const id=preferred(),item=saved(id);
+    model.value=item?.model??(id===go||id==='openai'?defaultModel:'');
+    key.value='';
+    key.placeholder=item?.configured?'Збережено · введи новий для заміни':'Встав ключ';
+    remove.hidden=!item?.configured;
+    element('go-usage').hidden=id!==go;
+    effort.set(supportedEfforts(id,model.value),item?.effort);
+    setOptions();
+    status.textContent=item?.configured?'Ключ підключено.':'Ключ ще не додано.';
+  };
+  const paintOrder=(focus?:{id:LunaProvider;offset:number})=>{
+    orderList.innerHTML=order.map((id,index)=>`<li><strong>${providerName[id]}</strong><small>${saved(id)?.configured?'Підключено':'Без ключа'}</small><span>
+      <button type="button" class="button secondary" data-order="${id}" data-offset="-1" aria-label="${providerName[id]} вище" ${index?'':'disabled'}>↑</button>
+      <button type="button" class="button secondary" data-order="${id}" data-offset="1" aria-label="${providerName[id]} нижче" ${index+1<order.length?'':'disabled'}>↓</button>
+    </span></li>`).join('');
+    if(focus){
+      const next=orderList.querySelector<HTMLButtonElement>(`[data-order="${focus.id}"][data-offset="${focus.offset}"]:not(:disabled)`)
+        ??orderList.querySelector<HTMLButtonElement>(`[data-order="${focus.id}"]:not(:disabled)`);
+      next?.focus();
+    }
+  };
+  const accept=(config:AISettings)=>{settings=config;updateKey(config);paintOrder();};
+  ordering.onclick=event=>{
+    const button=(event.target as HTMLElement).closest<HTMLButtonElement>('button[data-order]');
+    if(!button)return;
+    const id=button.dataset.order as LunaProvider,offset=Number(button.dataset.offset),index=order.indexOf(id),target=index+offset;
+    if(target<0||target>=order.length)return;
+    [order[index],order[target]]=[order[target],order[index]];
+    orderStatus.textContent='';
+    paintOrder({id,offset});
+  };
+  element('ai-reset-order').onclick=()=>{order=[...LUNA_PROVIDERS];paintOrder();orderStatus.textContent='Типова черга готова до збереження.';};
+  ordering.onsubmit=async event=>{
+    event.preventDefault();
+    const submit=ordering.querySelector<HTMLButtonElement>('[type="submit"]')!;
+    submit.disabled=true;
+    try{const result=await api({action:'settings',options:{order,automaticFallback:fallback.checked}});accept(result.settings);orderStatus.textContent='Чергу збережено.';}
+    catch(error){orderStatus.textContent=errorText(error);}
+    finally{submit.disabled=false;}
+  };
+
+  const run=async(fn:()=>Promise<string>)=>{
+    const controls=[...form.querySelectorAll<HTMLInputElement|HTMLButtonElement|HTMLSelectElement>('input,button,select')].filter(field=>!field.disabled);
+    for(const field of controls)field.disabled=true;
     status.textContent='Зачекай…';
     try{status.textContent=await fn();}
-    catch(error){status.textContent=error instanceof Error?error.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/,''):String(error);}
-    finally{for(const button of keyButtons)button.disabled=false;}
+    catch(error){status.textContent=errorText(error);}
+    finally{for(const field of controls)if(field.id!=='ai-provider-effort')field.disabled=false;effort.set(supportedEfforts(preferred(),model.value),effort.value());}
   };
-  const saveKey=async (deleting=false)=>{
-    const result=await api({action:'settings',options:{provider,key:deleting?'':key.value,model:testModel.value.trim(),remove:deleting}});
-    key.value='';
-    updateKey(result.settings);
-    const current=keyStatus(result.settings);
-    remove.hidden=!current?.configured;
-    return current?.configured?'Ключ підключено.':deleting?'Ключ видалено.':'Введи API-ключ.';
+  const saveKey=async(deleting=false)=>{
+    const id=preferred(),result=await api({action:'settings',options:{provider:id,key:deleting?'':key.value,model:model.value.trim(),remove:deleting,effort:effort.value()??''}});
+    accept(result.settings);
+    refreshProvider();
+    return saved(id)?.configured?'Ключ підключено.':deleting?'Ключ видалено.':'Введи API-ключ.';
   };
-  keyForm.onsubmit=event=>{event.preventDefault();void run(()=>saveKey());};
+  form.onsubmit=event=>{event.preventDefault();void run(()=>saveKey());};
+  provider.onchange=refreshProvider;
+  model.oninput=()=>effort.set(supportedEfforts(preferred(),model.value),effort.value());
   remove.onclick=()=>void run(()=>saveKey(true));
-  element('go-test').onclick=()=>void run(async()=>{
-    if(!keyForm.reportValidity())return 'Вкажи модель для тесту.';
+  element('go-test').onclick=()=>{if(form.reportValidity())void run(async()=>{
     await saveKey();
-    const {connection}=await api({action:'test',provider});
-    const result=connection.results[0];
-    return result.ok?result.model+' відповіла. API працює.':result.model+' · '+result.message;
-  });
+    const {connection}=await api({action:'test',provider:preferred()});
+    return connection.results.map((item:{ok:boolean;model:string;message:string})=>item.ok?item.model+' відповіла. API працює.':item.model+' · '+item.message).join(' ');
+  });};
+  const refreshCourses:(()=>void)[]=[];
   element('go-catalog').onclick=()=>void run(async()=>{
-    const response=await api({action:'models',provider});
-    catalog=response.catalog;
-    element('go-models').innerHTML=modelsMarkup();
-    for(const {id} of LEARNING_TRACKS)updateTrack(id);
-    return `Моделей у каталозі · ${catalog.length}. Вибери модель у полі нижче або введи її ID.`;
+    const id=preferred(),response=await api({action:'models',provider:id});
+    const entries:GoModel[]=id===go?response.catalog:response.models.map((model:string)=>({id:model,name:model}));
+    modelsByProvider.set(id,entries);
+    if(id===go)catalog=entries;
+    setOptions();
+    refreshCourses.forEach(refresh=>refresh());
+    return `Моделей у каталозі · ${entries.length}.`;
   });
   element('go-usage').onclick=()=>void run(async()=>{
     const {usage}=await api({action:'go-usage'});
     const format=new Intl.DateTimeFormat('uk-UA',{timeZone:'Europe/Kyiv',dateStyle:'short',timeStyle:'short'});
-    const entries=periods.flatMap(([period,label])=>{
+    return periods.flatMap(([period,label])=>{
       const meter:Meter|undefined=usage[period];
       if(!meter)return [];
       const reset=Date.parse(meter.resetsAt||'');
       return [`${label} ${meter.percent}%${Number.isFinite(reset)?' (скидання '+format.format(reset)+')':''}`];
-    });
-    return entries.join(' · ')||'OpenCode Go не повернув даних про квоту.';
+    }).join(' · ')||'OpenCode Go не повернув даних про квоту.';
   });
 
-  const form=element<HTMLFormElement>('luna-model-form');
+  const courseForm=element<HTMLFormElement>('luna-model-form');
+  const getEfforts=new Map<TrackId,ReturnType<typeof bindEffort>>();
   for(const {id} of LEARNING_TRACKS){
-    const selectedProvider=element<HTMLSelectElement>('luna-provider-'+id);
-    const model=element<HTMLInputElement>('luna-model-'+id);
-    const effort=element<HTMLSelectElement>('luna-effort-'+id);
-    selectedProvider.onchange=()=>{
-      if(selectedProvider.value===provider)model.value=testModel.value.trim()||defaultModel;
-      updateTrack(id);
+    const select=element<HTMLSelectElement>('luna-provider-'+id);
+    const field=element<HTMLInputElement>('luna-model-'+id);
+    const slider=bindEffort('luna-effort-'+id);
+    const max=element<HTMLInputElement>('luna-max-'+id);
+    getEfforts.set(id,slider);
+    const update=(selected=slider.value())=>{
+      const route=select.value as LunaProvider;
+      field.disabled=!route;
+      field.required=!!route;
+      slider.set(route?supportedEfforts(route,field.value):[],selected);
+      max.disabled=route!==go;
+      max.max=String(Math.min(16000,catalog.find(entry=>entry.id===field.value)?.maxOutputTokens??16000));
+      element('luna-max-label-'+id).hidden=max.disabled;
     };
-    model.oninput=()=>updateTrack(id);
-    effort.onchange=()=>{effort.dataset.saved=effort.value;};
-    updateTrack(id);
+    update(boot.settings.lunaModels?.[id]?.effort);
+    select.onchange=()=>{const route=select.value as LunaProvider;field.value=saved(route)?.model||(route===go||route==='openai'?defaultModel:'');update();};
+    field.oninput=()=>update();
+    refreshCourses.push(()=>update());
   }
-  form.onsubmit=async event=>{
+  courseForm.onsubmit=async event=>{
     event.preventDefault();
-    const data=new FormData(form),choices:Partial<Record<TrackId,LunaModel>>={};
+    const data=new FormData(courseForm),choices:Partial<Record<TrackId,LunaModel>>={};
     const feedback=element('luna-model-status');
-    for(const track of LEARNING_TRACKS){
-      const selected=data.get('provider-'+track.id);
+    for(const {id,title} of LEARNING_TRACKS){
+      const selected=data.get('provider-'+id);
       if(!selected)continue;
-      const model=data.get('model-'+track.id)?.toString().trim(),effort=data.get('effort-'+track.id);
-      const max=data.get('max-'+track.id);
-      const choice=lunaModel({provider:selected,model,effort:effort||undefined,maxOutputTokens:max?Number(max):undefined});
-      if(!choice){feedback.textContent='Перевір модель і параметри курсу '+track.title+'.';return;}
-      choices[track.id]=choice;
+      const model=data.get('model-'+id)?.toString().trim(),effort=getEfforts.get(id)?.value();
+      const max=data.get('max-'+id);
+      const choice=lunaModel({provider:selected,model,effort,maxOutputTokens:max?Number(max):undefined});
+      if(!choice){feedback.textContent='Перевір модель і параметри курсу '+title+'.';return;}
+      choices[id]=choice;
     }
     try{await saveChoices(choices);}
-    catch(error){feedback.textContent=String(error);}
+    catch(error){feedback.textContent=errorText(error);}
   };
+  refreshProvider();
+  paintOrder();
 }

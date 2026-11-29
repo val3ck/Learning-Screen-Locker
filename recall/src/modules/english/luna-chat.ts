@@ -95,7 +95,7 @@ export class EnglishLunaChat {
       const card=field.closest('.en-prompt-card, .en-reading-question');
       const prompt=card?.querySelector('h3')?.textContent;
       const label=field.id&&this.root.querySelector(`label[for="${CSS.escape(field.id)}"]`)?.textContent;
-      const taskLabel=card?.classList.contains('en-reading-question')?prompt||label:label||prompt;
+      const taskLabel=area==='reading'?prompt||label:label||prompt;
       options.set(key,(taskLabel||key).trim().slice(0,92));
     }
     const selected=attempt?.lastAnswerKey;

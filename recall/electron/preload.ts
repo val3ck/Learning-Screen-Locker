@@ -3,7 +3,7 @@ import type {DesktopAPI} from '../src/core/contracts';
 const api:DesktopAPI={
   folderCourses:()=>ipcRenderer.invoke('recall:folder-courses'),
   checkFolderCourse:input=>ipcRenderer.invoke('recall:folder-course-check',input),
-  bootstrap:()=>ipcRenderer.invoke('recall:bootstrap'),trackProgress:()=>ipcRenderer.invoke('recall:track-progress'),configureLunaModels:models=>ipcRenderer.invoke('recall:configure-luna-models',models),configureTracks:settings=>ipcRenderer.invoke('recall:configure-tracks',settings),nodePractice:()=>ipcRenderer.invoke('recall:node-practice'),browserPractice:id=>ipcRenderer.invoke('recall:browser-practice',id),configure:settings=>ipcRenderer.invoke('recall:configure',settings),
+  bootstrap:()=>ipcRenderer.invoke('recall:bootstrap'),trackProgress:()=>ipcRenderer.invoke('recall:track-progress'),configureLunaModels:models=>ipcRenderer.invoke('recall:configure-luna-models',models),configureTracks:settings=>ipcRenderer.invoke('recall:configure-tracks',settings),setTrackEnabled:(id,enabled)=>ipcRenderer.invoke('recall:set-track-enabled',id,enabled),nodePractice:()=>ipcRenderer.invoke('recall:node-practice'),browserPractice:id=>ipcRenderer.invoke('recall:browser-practice',id),configure:settings=>ipcRenderer.invoke('recall:configure',settings),
   openCourse:()=>ipcRenderer.invoke('recall:course'),importProgress:()=>ipcRenderer.invoke('recall:import'),
   openStatistics:()=>ipcRenderer.invoke('recall:statistics'),start:mode=>ipcRenderer.invoke('recall:start',mode),
   saveSession:session=>ipcRenderer.invoke('recall:save-session',session),finishSession:session=>ipcRenderer.invoke('recall:finish-session',session),

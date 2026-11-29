@@ -21,6 +21,7 @@
 .sidebar-meter::-webkit-progress-value{background:#658652}
 #track-schedule-form>button{margin-top:20px}
 .schedule-explainer{margin-bottom:18px}
+.track-visibility-row{gap:14px}.track-visibility-row .button{min-width:96px}#track-visibility-status:not(:empty){margin-top:12px;color:var(--ink)}
 .track-settings-row{min-width:0;border:0;border-bottom:1px solid var(--border);padding:6px 0 16px;margin:0 0 15px}
 .track-settings-row legend{font-size:14px;font-weight:650;padding:0;margin-bottom:8px}
 .track-settings-row small{display:block;color:var(--muted);font-size:11px;margin-top:10px}
@@ -56,3 +57,23 @@
 .luna-fields input,.luna-fields select{box-sizing:border-box;min-width:0;width:100%;height:40px;padding:8px 10px;border:1px solid #c8d4bf;border-radius:7px;background:#fafbf5;color:inherit;font:inherit}
 .go-settings .button-row{flex-wrap:wrap}
 .go-settings [role="status"],#luna-model-status{margin-top:14px}
+
+.ai-settings{font-family:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;scroll-margin-top:24px}
+.ai-settings h2{font-size:clamp(23px,3vw,30px);font-weight:650}
+.ai-settings h3{font-size:16px;margin:0 0 10px}
+.ai-settings p{font-size:13px;line-height:1.6;color:var(--muted)}
+.ai-settings-block{margin-top:24px;padding-top:20px;border-top:1px solid var(--border)}
+.ai-provider-fields{row-gap:14px}
+.ai-settings .luna-fields label{min-width:0}
+.ai-settings .luna-fields :is(input,select){min-width:0;width:100%}
+.ai-settings .ai-effort{grid-template-columns:1fr auto;align-items:center}
+.ai-effort output{font-weight:600;color:#285742}
+.ai-effort input[type=range]{grid-column:1/-1;min-height:28px;padding:0;accent-color:#285742}
+.ai-provider-order{max-width:660px;padding-left:28px}
+.ai-provider-order li{padding:8px 0 8px 4px;border-bottom:1px solid var(--border)}
+.ai-provider-order li strong{display:inline-block;min-width:135px}
+.ai-provider-order li small{color:var(--muted);margin-right:12px}
+.ai-provider-order li span{display:inline-flex;gap:5px;vertical-align:middle}
+.ai-provider-order .button{min-width:36px;padding:6px 9px}
+.ai-routing-check{display:flex;align-items:center;gap:9px;margin:14px 0}
+.ai-settings .button-row{flex-wrap:wrap}

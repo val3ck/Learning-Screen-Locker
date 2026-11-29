@@ -23,7 +23,7 @@ test('SQL chat asks Luna with five messages and resets context for the next exer
   session.answers[0]='select name from items';
   const prompts:string[]=[];
   const chat=new SQLChat({
-    async generate(provider,prompt,config){assert.equal(provider,'openai');assert.equal(config.models.openai,'gpt-6-luna');assert.equal(prompt.maxOutputTokens,450);prompts.push(prompt.user);return {answer:'Check the selected columns.'};},
+    async generate(provider,prompt,config){assert.equal(provider,'openai');assert.equal(config.models.openai,'configured-model');assert.equal(prompt.maxOutputTokens,450);prompts.push(prompt.user);return {answer:'Check the selected columns.'};},
     async chain(work,providers,_kind,config){assert.deepEqual(providers,['openai','groq']);return work(providers[0],config);},
   },()=>({keys:{openai:'fake-config-key',groq:'fake-fallback-key'},models:{openai:'configured-model'}}),()=>true);
   for(let index=1;index<=4;index++){

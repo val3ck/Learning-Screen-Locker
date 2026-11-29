@@ -1,4 +1,4 @@
-import {cleanLunaText,forLunaModel,lunaOptions,lunaQuestion,type LunaModel} from '../../shared/luna-chat';
+import {chatRouteModel,cleanLunaText,forLunaModel,lunaOptions,lunaQuestion,type LunaModel} from '../../shared/luna-chat';
 import { makeCodeReviewPrompt, readCodeAssessment } from '../../shared/node-code-review';
 import { CodeReviewCache } from '../../shared/node-code-review-cache';
 import { createHash } from 'node:crypto';
@@ -88,13 +88,12 @@ export class NodeNightAI {
   private keyUnreadable = false;
   private readonly sharedClient: any;
   private readonly ownClient: any;
-  private readonly cache = new Map<string, string>();
+  private readonly cache = new Map<string,{answer:string;provider:string;model:string}>();
   private readonly reviewCache = new CodeReviewCache();
   private recent: { question: string; answer: string }[] = [];
   private messages: NodeChatMessage[] = [];
   private scope = '';
   private running = false;
-  private retryAt = 0;
   private readonly demo: boolean;
 
   constructor(private store: Store, private englishAI: any, demo = false, private envKey?: string,private modelChoice:()=>LunaModel|undefined=()=>undefined) {
@@ -122,7 +121,7 @@ export class NodeNightAI {
   }
 
   settings() {
-    return { separateKey: !!(this.envKey || this.separateKey) || this.keyUnreadable, sharedConfigured: !this.demo && !!this.englishAI.config().keys.openai };
+    return { separateKey: !!(this.envKey || this.separateKey) || this.keyUnreadable, sharedConfigured: !this.demo && !!chatRouteModel(this.routing()) };
   }
 
   async configure(key: string, shared: boolean) {
@@ -142,7 +141,6 @@ export class NodeNightAI {
 
   private assertAvailable() {
     if (this.running) throw Error('Дочекайся відповіді на попереднє запитання.');
-    if (Date.now() < this.retryAt) throw Error('Luna тимчасово недоступна. Спробуй через хвилину.');
   }
 
   async review(code: string, lesson: Parameters<typeof makeCodeReviewPrompt>[1]) {
@@ -150,32 +148,40 @@ export class NodeNightAI {
     const config = this.englishAI.config();
     const separateKey = this.envKey || this.separateKey;
     const keys = [...Object.values(config.keys) as string[], separateKey];
-    const choice = this.modelChoice();
-    const provider = choice?.provider || 'openai';
-    const routing = forLunaModel({ ...config, models: { ...config.models, openai: model } }, choice);
+    const routing = this.routing(config);
     const prompt = makeCodeReviewPrompt(code, lesson, keys);
-    const cacheKey = this.reviewCache.key(prompt, [[provider, routing.models[provider],
-      ...(choice?.effort||choice?.maxOutputTokens?[choice.effort,choice.maxOutputTokens]:[])]]);
+    const cacheKey = this.reviewCache.key(prompt,this.routeFingerprint(routing));
     const cached = await this.reviewCache.read(cacheKey);
     if (cached) return cached;
     this.assertAvailable();
-    const raw = await this.generate({...prompt,sessionScope:'node-review'}, config, choice, separateKey);
-    const assessment = readCodeAssessment(raw, code, keys);
-    await this.reviewCache.save(cacheKey, assessment);
-    return assessment;
+    const result = await this.generate({...prompt,sessionScope:'node-review'},routing,separateKey,raw=>readCodeAssessment(raw,code,keys));
+    await this.reviewCache.save(cacheKey,result.value);
+    return result.value;
   }
 
-  selectedModel(){return this.modelChoice()?.model??model;}
+  selectedModel(){return this.demo?this.modelChoice()?.model??model:chatRouteModel(this.routing());}
+
+  private routing(config=this.englishAI.config()){
+    const separateKey=this.envKey||this.separateKey;
+    const keys={...config.keys};
+    if(separateKey)keys.openai=separateKey;
+
+
+    return forLunaModel({...config,keys},this.modelChoice());
+  }
+
+  private routeFingerprint(config:any){
+    return (config.automaticFallback===false?config.order.filter((id:string)=>config.keys[id]).slice(0,1):config.order.filter((id:string)=>config.keys[id]))
+      .map((id:string)=>[id,config.models[id],config.efforts?.[id],config.outputLimits?.[id]]);
+  }
 
   async ask(rawQuestion: string, code: string, context: unknown, plan: string, lessonScope = '', explicitBtw = false, options?:unknown) {
     this.assertAvailable();
     const behavior=lunaOptions(options);
     const command=lunaQuestion(rawQuestion,'Розкажи один практичний інсайт про цю тему Node.js.');
     const parsed=command.btw?command:parseNodeBtw(rawQuestion,explicitBtw);
-    const choice=this.modelChoice();
-    const config=this.demo?{keys:{},models:{}}:this.englishAI.config();
+    const config=this.demo?{keys:{},models:{},order:[]}:this.routing();
     const separateKey=this.envKey||this.separateKey;
-    const route={provider:this.demo?'demo':choice?.provider??'openai',model:this.selectedModel()};
     const clean=(text:string)=>cleanLunaText(text,450,[...Object.values(config.keys) as string[],separateKey]);
     if (!parsed.btw && lessonScope && lessonScope !== this.scope) {
       this.scope = lessonScope;
@@ -189,60 +195,49 @@ export class NodeNightAI {
 
     const prompt = makeNodePrompt(parsed.question, code, context, plan, options||parsed.btw?[]:this.recent, history, parsed.btw, behavior.minimal);
     prompt.user=cleanLunaText(prompt.user,24000,[...Object.values(config.keys) as string[],separateKey]);
-    const cacheKey=createHash('sha256').update(JSON.stringify([prompt,choice])).digest('hex');
+    const cacheKey=createHash('sha256').update(JSON.stringify([prompt,this.routeFingerprint(config)])).digest('hex');
     const cached = this.cache.get(cacheKey);
     if (cached) {
       if (!parsed.btw&&!options) {
-        history.push({ role: 'assistant', text: cached });
+        history.push({ role: 'assistant', text: cached.answer });
         this.messages = history.slice(-NODE_CHAT_LIMIT);
       }
-      return {answer:cached,...route};
+      return cached;
     }
-    if(this.demo)return {answer:'Демо Luna. Сформулюй, що має робити твоя функція, і перевір один приклад.',...route};
-    const result = await this.generate({...prompt,sessionScope:'node-chat:'+lessonScope}, config, choice, separateKey);
-    const answer = cleanLunaText(trim(result?.answer,3500),3500,[...Object.values(config.keys) as string[],separateKey]);
-    if (!answer) throw Error('Luna повернула порожню відповідь.');
+    if(this.demo)return {answer:'Демо Luna. Сформулюй, що має робити твоя функція, і перевір один приклад.',provider:'demo',model:this.selectedModel()};
+    const result = await this.generate({...prompt,sessionScope:'node-chat:'+lessonScope},config,separateKey,raw=>{
+      const answer=cleanLunaText(trim(raw?.answer,3500),3500,[...Object.values(config.keys) as string[],separateKey]);
+      if(!answer)throw Error('Порожня відповідь.');
+      return answer;
+    });
+    const answer=result.value;
     if (!parsed.btw&&!options) {
       this.recent = [...this.recent.slice(-1), { question: parsed.question, answer }];
       history.push({ role: 'assistant', text: answer });
       this.messages = history.slice(-NODE_CHAT_LIMIT);
     }
-    this.cache.set(cacheKey, answer);
+    const reply={answer,provider:result.provider,model:result.model};
+    this.cache.set(cacheKey,reply);
     if (this.cache.size > 40) this.cache.delete(this.cache.keys().next().value!);
-    return {answer,...route};
+    return reply;
   }
 
-  private async generate(
-    prompt: { system: string; user: string; maxOutputTokens: number; sessionScope?:string },
-    config: ReturnType<NodeNightAI['englishAI']['config']>,
-    choice: LunaModel | undefined,
-    separateKey: string,
-  ) {
-    const provider=choice?.provider||'openai';
-    if (provider==='openai'&&this.keyUnreadable && !this.envKey) throw Error('Окремий ключ не вдалося прочитати. Онови його в налаштуваннях Node.js.');
-    const key=provider==='openai'?separateKey||config.keys.openai:config.keys[provider];
-    if (!key) throw Error(provider==='opencode-go'
-      ? 'Додай ключ у Recall → Налаштування → OpenCode Go.'
-      : 'Спочатку підключи ключ для вибраного провайдера.');
-    if (provider==='openai'&&!separateKey && !config.complimentaryEnrolled)
-      throw Error('Спільний ключ потребує підтвердженої акційної квоти в English. Можна додати окремий ключ.');
-    const client = provider==='openai'&&separateKey ? this.ownClient : this.sharedClient;
-    this.running = true;
-    try {
-      return await client.generate(provider, prompt, forLunaModel({
-        ...config, keys: { [provider]: key }, models: {...config.models,openai:model},
-        hybridRouting: true, complimentaryEnrolled: true,
-        openaiStandardBudget: separateKey ? 25_000 : config.openaiStandardBudget,
-      },choice));
-    } catch (error) {
-      const code = (error as { code?: string }).code;
-      if (code === '429' || code === '402') {
-        this.retryAt = Date.now() + 60_000;
-        throw Error('Luna досягла ліміту API або вичерпала квоту. Урок доступний.');
-      }
-      if (code === '401' || code === '403') throw Error('Провайдер відхилив ключ або доступ до моделі.');
-      if (code === 'local_limit') throw Error('Досягнуто локального ліміту токенів Luna.');
-      throw Error('Luna не відповіла. Можеш продовжити урок і повторити запит пізніше.');
-    } finally { this.running = false; }
+  private async generate<T>(
+    prompt:{system:string;user:string;maxOutputTokens:number;sessionScope?:string},
+    config:any,
+    separateKey:string,
+    validate:(raw:any)=>T,
+  ):Promise<{value:T;provider:string;model:string}>{
+    this.running=true;
+    try{
+      return await this.sharedClient.chain(async(provider:string,options:any)=>{
+        const ownOpenAI=provider==='openai'&&!!separateKey;
+        const client=ownOpenAI?this.ownClient:this.sharedClient;
+        const route=provider==='openai'&&(ownOpenAI||options.complimentaryEnrolled)?{...options,hybridRouting:true,complimentaryEnrolled:true,
+          openaiStandardBudget:ownOpenAI?25_000:options.openaiStandardBudget}:options;
+        const raw=await client.generate(provider,prompt,route);
+        return {value:validate(raw),provider,model:options.models[provider]};
+      },config.order,'node-text',config);
+    }finally{this.running=false;}
   }
 }

@@ -1,5 +1,5 @@
 import {chatIdentity,chatRouteModel,cleanLunaText,forLunaModel,lunaModel,lunaOptions,lunaPreferences,lunaQuestion} from '../../shared/luna-chat';
-import {defaultStart,englishPauseMinutes,minuteMs,trackDuration,validDurations,validEnglishPauseMinutes,validStarts,type TrackProgress,type TrackStart} from '../src/core/tracks';
+import {defaultStart,englishPauseMinutes,isTrackId,LEARNING_TRACKS,minuteMs,trackDuration,validDurations,validEnglishPauseMinutes,validStarts,type TrackId,type TrackProgress,type TrackStart} from '../src/core/tracks';
 import {app,BrowserWindow,Menu,Tray,nativeImage,ipcMain,powerMonitor,Notification,screen,shell,dialog,protocol,net,globalShortcut} from 'electron';
 import {appendFile,mkdir,readFile,stat} from 'node:fs/promises';
 import {existsSync} from 'node:fs';
@@ -102,9 +102,13 @@ function prepareFocusWindow(id=activeSession?.id){
 function focusTaskActive(){return !!browserTutors?.protected||!!nodeNight?.protected||!!pendingFocusId||focusSurface&&(englishNative&&englishHost?.running()||!!activeSession&&!activeSession.endedAt&&!activeSession.paused);}
 function nativeTaskBusy(){return englishNative||!!pendingFocusId||!!activeSession&&!activeSession.endedAt&&!activeSession.paused;}
 function taskBusy(){return nativeTaskBusy()||!!nodeNight?.busy||!!browserTutors?.busy;}
+function trackEnabled(id:TrackId){return !settings.disabledTracks?.includes(id);}
+function requireTrack(id:TrackId){
+  if(!trackEnabled(id))throw Error('Курс вимкнено. Увімкни його в налаштуваннях Recall.');
+}
 function updateTray(){
   if(!tray||tray.isDestroyed()||quitting)return;
-  tray.setContextMenu(Menu.buildFromTemplate([{label:focusTaskActive()?'Повернутися до задачі':'Відкрити SQL Recall',click:showDashboard},{label:'Пара / демонстрація — відкласти на 30 хв',enabled:!focusTaskActive(),click:()=>void snoozeDaily().catch(reportBackgroundError)},{label:'Потренуватися зараз',enabled:!taskBusy(),click:()=>void begin('practice').catch(reportBackgroundError)},{label:'English · почати / продовжити',enabled:!taskBusy(),click:()=>void beginEnglish().catch(error=>{store.messages.push(String(error));showDashboard();})},{label:'Node.js · повернутися до уроку',visible:!!nodeNight?.canResume,click:()=>nodeNight.resume()},{label:'Node.js · потренуватися',enabled:!taskBusy(),click:()=>void nodeNight.startPractice().catch(error=>{store.messages.push(String(error));showDashboard();})},{label:'Node.js · налаштування',enabled:!taskBusy(),click:()=>nodeNight.openSettings()},...BROWSER_TUTORS.map(id=>({label:id==='git'?'Git Tutor · потренуватися':'Neovim Quest · потренуватися',enabled:!taskBusy(),click:()=>void browserTutors.open(id).catch(error=>{store.messages.push(String(error));showDashboard();})})),{label:'Завершити програму',enabled:!focusTaskActive(),click:()=>app.quit()}]));
+  tray.setContextMenu(Menu.buildFromTemplate([{label:focusTaskActive()?'Повернутися до задачі':'Відкрити SQL Recall',click:showDashboard},{label:'Пара / демонстрація — відкласти на 30 хв',visible:trackEnabled('postgresql')||warningModule==='english'&&warningPanel?.visible,enabled:!focusTaskActive(),click:()=>void snoozeDaily().catch(reportBackgroundError)},{label:'Потренуватися зараз',visible:trackEnabled('postgresql'),enabled:!taskBusy(),click:()=>void begin('practice').catch(reportBackgroundError)},{label:'English · почати / продовжити',visible:trackEnabled('english'),enabled:!taskBusy(),click:()=>void beginEnglish().catch(error=>{store.messages.push(String(error));showDashboard();})},{label:'Node.js · повернутися до уроку',visible:trackEnabled('nodejs')&&!!nodeNight?.canResume,click:()=>nodeNight.resume()},{label:'Node.js · потренуватися',visible:trackEnabled('nodejs'),enabled:!taskBusy(),click:()=>void nodeNight.startPractice().catch(error=>{store.messages.push(String(error));showDashboard();})},{label:'Node.js · налаштування',visible:trackEnabled('nodejs'),enabled:!taskBusy(),click:()=>nodeNight.openSettings()},...BROWSER_TUTORS.map(id=>({label:id==='git'?'Git Tutor · потренуватися':'Neovim Quest · потренуватися',visible:trackEnabled(id),enabled:!taskBusy(),click:()=>void browserTutors.open(id).catch(error=>{store.messages.push(String(error));showDashboard();})})),{label:'Завершити програму',enabled:!focusTaskActive(),click:()=>app.quit()}]));
 }
 let warningPanel:WarningPanel,shortcutAvailable=false,warningPreview=false,previewUntil=0,snoozing=false;
 const SNOOZE_SHORTCUT='Control+Shift+A';
@@ -132,7 +136,7 @@ async function snoozeDaily():Promise<Bootstrap>{
   if(snoozing)return bootstrap();snoozing=true;
   try{
     if(warningPreview){warningPreview=false;hideWarning();disarmShortcut();return bootstrap();}
-    if(focusTaskActive())return bootstrap();
+    if(focusTaskActive()||!trackEnabled(warningModule))return bootstrap();
     if(warningModule==='english'){englishSchedule=snoozeEvening(englishSchedule);hideWarning();disarmShortcut();await store.write('schedules/english.json',englishSchedule);warningModule='postgresql';emit('schedule');return bootstrap();}
     if(schedule.finished&&!(activeSession&&!activeSession.endedAt))return bootstrap();
     schedule=snoozeSchedule(schedule);
@@ -141,12 +145,13 @@ async function snoozeDaily():Promise<Bootstrap>{
       window?.hide();tearingDown=true;clearOverlays();tearingDown=false;emit('pause');
     }
     hideWarning();disarmShortcut();await store.write('schedule.json',schedule);emit('schedule');
-    if(!demo&&!smoke)new Notification({title:'SQL Recall відкладено',body:'Повернемося через 30 хвилин із новим попередженням. Прогрес збережено.'}).show();
+    if(!demo&&!smoke&&trackEnabled('postgresql'))new Notification({title:'SQL Recall відкладено',body:'Повернемося через 30 хвилин із новим попередженням. Прогрес збережено.'}).show();
     return bootstrap();
   }finally{snoozing=false;}
 }
 async function startDailyNow(){
   const target=warningModule;const preview=warningPreview;warningPreview=false;hideWarning();warningModule='postgresql';
+  if(!trackEnabled(preview?'postgresql':target)){disarmShortcut();return;}
   if(target==='english'&&!preview){englishSchedule.offered=false;await store.write('schedules/english.json',englishSchedule);await beginEnglish('daily');return;}
   if(preview){disarmShortcut();await begin(demo?'demo':'practice');return;}
   schedule={...schedule,snoozedUntil:undefined,warned:true,warningRemainingMs:0,triggered:true};
@@ -200,6 +205,7 @@ function applyOverlays(){
 }
 async function begin(mode:SessionRecord['mode'],notify=true){
   if(quitting)return;
+  if(!trackEnabled('postgresql')){if(mode==='daily')return;requireTrack('postgresql');}
   if(browserTutors?.busy){browserTutors.resume();return;}
   if(nodeNight?.busy){nodeNight.resume();return;}
   if(englishNative){showDashboard();return;}
@@ -263,13 +269,14 @@ function startTimes():Bootstrap['startTimes']{
     vim:times?.vim??null,
   };
 }
-function englishChatModel(area:string,speaking=false){
+function englishChatModel(area:string){
   const choice=lunaModel(settings.lunaModels?.english);
   const automatic=englishAI?.requestConfig({area},englishAI.config());
-  return (speaking&&choice?.provider!=='opencode-go'?undefined:choice?.model)??(demo||smoke?'gpt-6-luna':automatic&&chatRouteModel(automatic));
+  return demo||smoke?choice?.model??'gpt-6-luna':automatic&&chatRouteModel(forLunaModel(automatic,choice));
 }
-async function bootstrap():Promise<Bootstrap>{await pollProgress();return {settings,chatModels:{postgresql:sqlChat?.selectedModel(),english:englishChatModel('reading'),englishComplex:englishChatModel('writing'),speaking:englishChatModel('speaking',true)},tracks:await trackProgress(),startTimes:startTimes(),module:moduleState,schedule,sessions,demo,sqlAI:sqlAI?.status(),recoveryMessages:store.messages,activeSession:activeSession&&!activeSession.endedAt?activeSession:null,shortcutAvailable,english:englishHost?{...englishHost.view(),aiSettings:englishAI?.settings()}:undefined,activeLearningSession:englishNative?englishHost.controller.snapshot():activeSession&&!activeSession.endedAt?getModule(activeSession.moduleId).controller?.restore(activeSession).snapshot():null};}
+async function bootstrap():Promise<Bootstrap>{await pollProgress();return {settings,chatModels:{postgresql:sqlChat?.selectedModel(),english:englishChatModel('reading'),englishComplex:englishChatModel('writing'),speaking:englishChatModel('speaking')},tracks:await trackProgress(),startTimes:startTimes(),module:moduleState,schedule,sessions,demo,sqlAI:sqlAI?.status(),recoveryMessages:store.messages,activeSession:activeSession&&!activeSession.endedAt?activeSession:null,shortcutAvailable,english:englishHost?{...englishHost.view(),aiSettings:englishAI?.settings()}:undefined,activeLearningSession:englishNative?englishHost.controller.snapshot():activeSession&&!activeSession.endedAt?getModule(activeSession.moduleId).controller?.restore(activeSession).snapshot():null};}
 async function beginEnglish(mode:'daily'|'practice'|'demo'='practice',notify=true,extend=false,lessonId?:string,resumeRunId?:string){
+  if(!trackEnabled('english')){if(mode==='daily'||resumeRunId!==undefined)return;requireTrack('english');}
   if(browserTutors?.busy||nodeNight?.busy)throw Error('Інший тренажер уже відкрито.');
   if(activeSession&&!activeSession.endedAt&&!activeSession.paused){showDashboard();throw new Error('Спочатку заверши або збережи SQL-сесію.');}
   if(englishHost.readonly()){showDashboard();throw new Error('English is open in your browser. Pause it there to continue here.');}
@@ -329,6 +336,28 @@ async function installHandlers(){
     if(sqlChanged)await store.write('schedule.json',schedule);
     if(englishChanged)await store.write('schedules/english.json',englishSchedule);
   });
+  handle('recall:set-track-enabled',async(id:unknown,enabled:unknown)=>{
+    if(!isTrackId(id)||typeof enabled!=='boolean')throw Error('Некоректний перемикач курсу.');
+    if(trackEnabled(id)===enabled)return settings.disabledTracks??[];
+    const previous=settings.disabledTracks;
+    const disabledTracks=LEARNING_TRACKS.filter(track=>track.id===id?!enabled:!trackEnabled(track.id)).map(track=>track.id);
+    settings={...settings,disabledTracks};
+    try{await store.write('settings.json',settings);}
+    catch(error){if(settings.disabledTracks===disabledTracks)settings={...settings,disabledTracks:previous};throw error;}
+    if(trackEnabled(id)!==enabled)return settings.disabledTracks??[];
+    if(id==='postgresql'){
+      schedule={...schedule,warned:false,triggered:false,warningRemainingMs:undefined,lastTick:Date.now()};
+      if(!enabled&&warningModule===id){warningPreview=false;hideWarning();disarmShortcut();}
+      await store.write('schedule.json',schedule);
+    }else if(id==='english'){
+      englishSchedule={...englishSchedule,offered:false,warningRemainingMs:WARNING_MS,lastTick:Date.now()};
+      if(!enabled&&warningModule===id){englishOptional=false;hideWarning();disarmShortcut();}
+      await store.write('schedules/english.json',englishSchedule);
+    }else if(id==='nodejs')await nodeNight.scheduleChanged();
+    else await browserTutors.settingChanged(id);
+    updateTray();
+    return settings.disabledTracks??[];
+  });
   handle('recall:node-practice',()=>nodeNight.startPractice());
   handle('recall:browser-practice',(id:unknown)=>{
     if(id!=='git'&&id!=='vim')throw Error('Невідомий тренажер.');
@@ -359,7 +388,7 @@ async function installHandlers(){
     mediaUntil=0;waitingUntil=0;
     return view;
   });
-  handle('recall:english-action',async(action:any)=>{if(!action||typeof action.type!=='string'||action.type.length>60||action.key!==undefined&&typeof action.key!=='string'||action.value!==undefined&&typeof action.value!=='string'||action.flag!==undefined&&typeof action.flag!=='boolean'||action.area!==undefined&&typeof action.area!=='string')throw new Error('Invalid English action.');if(action.type==='snooze'){if(!focusTaskActive()){warningModule='english';await snoozeDaily();}return englishHost.view();}return englishHost.action(action);});
+  handle('recall:english-action',async(action:any)=>{if(!action||typeof action.type!=='string'||action.type.length>60||action.key!==undefined&&typeof action.key!=='string'||action.value!==undefined&&typeof action.value!=='string'||action.flag!==undefined&&typeof action.flag!=='boolean'||action.area!==undefined&&typeof action.area!=='string')throw new Error('Invalid English action.');if(action.type==='snooze'){requireTrack('english');if(!focusTaskActive()){warningModule='english';await snoozeDaily();}return englishHost.view();}return englishHost.action(action);});
   handle('recall:english-finish',async(reason:unknown)=>{if(reason!=='surrendered'&&reason!=='completed')throw new Error('Некоректне завершення.');englishHost.finish(reason);englishNative=false;tearingDown=true;clearOverlays();tearingDown=false;englishSchedule.finished=true;await store.write('schedules/english.json',englishSchedule);emit('english');return englishHost.view();});
   handle('recall:english-open',(id:unknown)=>{if(id!==undefined&&(typeof id!=='string'||!/^[a-z0-9.-]{3,100}$/.test(id)))throw Error('Invalid review rule.');return openEnglish(id as string|undefined);});
   handle('recall:english-import',async()=>{const result=await dialog.showOpenDialog(window!,{title:'Import English Daily',filters:[{name:'JSON',extensions:['json']}],properties:['openFile']});if(result.canceled)return {ok:false,message:'Import cancelled.'};try{if((await stat(result.filePaths[0])).size>20000000)throw new Error('The file is larger than 20 MB.');englishHost.import(JSON.parse(await readFile(result.filePaths[0],'utf8')));emit('english');return {ok:true,message:'English progress imported. A backup was saved.'};}catch(error){return {ok:false,message:String(error)};}});
@@ -431,7 +460,7 @@ async function installHandlers(){
           const text=result.transcript.text;
           return {text:text.slice(0,SPEAKING_INPUT_LIMIT),truncated:text.length>SPEAKING_INPUT_LIMIT,key,attemptId:id};
         }
-        const next=await speakWithLuna(englishAI,lesson,draft.trim(),s.liveSpeaking,demo||smoke,choice?.provider==='opencode-go'?choice:undefined,id);
+        const next=await speakWithLuna(englishAI,lesson,draft.trim(),s.liveSpeaking,demo||smoke,choice,id);
         const view=englishHost.aiChange(c=>{
           const current=c.document.course.activeSession;
           if(!current||current.id!==id||c.snapshot()?.id!==runId||current.lesson.blocks[current.blockIndex]?.id!=='speaking'||dialogueKey(current.liveSpeaking)!==key||current.answers[key]!==draft)throw Error('The conversation changed. Your draft is saved.');
@@ -448,9 +477,9 @@ async function installHandlers(){
       ? request.action==='hint'&&practiceTask?[{key:'practice',task:practiceTask.prompt,text:practiceTask.value}]:englishHost.controller.assessmentBundle('practice').answers
       : (EnglishLearning as any).areaItems(s,area).map((a:any)=>({...a,text:s!.answers[a.key]||''}));
     const bundle=AIPrompts.context(lesson,area,items);
-    const aiConfig=(context:any,scope:string,modelChoice=choice)=>modelChoice?forLunaModel({
+    const aiConfig=(context:any,scope:string)=>forLunaModel({
       ...englishAI.requestConfig(context,englishAI.config()),sessionScope:`english:${scope}:${s?.id??'practice'}:${area}`,
-    },modelChoice):undefined;
+    },choice);
     if(request.action==='hint'){
       if(request.context!==undefined&&!isLunaContext(request.context))throw Error('Invalid chat context.');
       const attemptId=s?.id,runId=englishHost.controller.snapshot()?.id;
@@ -481,12 +510,12 @@ async function installHandlers(){
         a.aiHints=[...(a.aiHints||[]),{area,...result.hint,at:new Date().toISOString()}].slice(-50);
       })};
     }
-    if(request.action==='conclusion'){if(!s)throw Error('Resume your lesson first.');bundle.evidenceMode=['grammar','listening'].includes(area)&&!(s.aiAssessments as any)?.[area]?'closed-choice':'original-responses';bundle.listeningUnavailable=!!s.listeningUnavailable;const result=await englishAI.conclude(bundle,Coaching.summaryRows(bundle,s),choice?.provider==='opencode-go'?aiConfig(bundle,'conclusion'):undefined);return {...result,view:englishHost.aiChange(c=>{const current=c.document.course.activeSession;if(!current||current.id!==s.id)throw Error('The active lesson changed.');const latest=(EnglishLearning as any).areaItems(current,area).map((a:any)=>({...a,text:current.answers[a.key]||''}));Coaching.attachSummary(current,area,result.blockSummary,latest);},true)};}
+    if(request.action==='conclusion'){if(!s)throw Error('Resume your lesson first.');bundle.evidenceMode=['grammar','listening'].includes(area)&&!(s.aiAssessments as any)?.[area]?'closed-choice':'original-responses';bundle.listeningUnavailable=!!s.listeningUnavailable;const result=await englishAI.conclude(bundle,Coaching.summaryRows(bundle,s),aiConfig(bundle,'conclusion'));return {...result,view:englishHost.aiChange(c=>{const current=c.document.course.activeSession;if(!current||current.id!==s.id)throw Error('The active lesson changed.');const latest=(EnglishLearning as any).areaItems(current,area).map((a:any)=>({...a,text:current.answers[a.key]||''}));Coaching.attachSummary(current,area,result.blockSummary,latest);},true)};}
     if(request.action==='grade'){
       englishHost.controller.assessmentBundle(area);
       const currentRun=englishHost.controller.snapshot();
       const practiceTarget=area==='practice'?{runId:currentRun?.id,index:currentRun?.payload.practiceIndex,cardId:currentRun?.payload.practice?.id}:null;
-      const result=await englishAI.grade(bundle,choice?.provider==='opencode-go'?aiConfig(bundle,'grade'):undefined);
+      const result=await englishAI.grade(bundle,aiConfig(bundle,'grade'));
       const view=englishHost.aiChange(c=>{
         if(practiceTarget){
           const run=c.snapshot();
@@ -506,8 +535,8 @@ async function installHandlers(){
   handle('recall:warning-status',warningStatus);
   handle('recall:snooze',snoozeDaily);
   handle('recall:start-now',startDailyNow);
-  handle('recall:resume-daily',async()=>{warningModule='postgresql';await startDailyNow();return bootstrap();});
-  handle('recall:preview-warning',()=>{if(focusTaskActive())return;warningModule='postgresql';warningPreview=true;previewUntil=Date.now()+WARNING_MS;armShortcut();warningPanel.show(warningStatus());});
+  handle('recall:resume-daily',async()=>{requireTrack('postgresql');warningModule='postgresql';await startDailyNow();return bootstrap();});
+  handle('recall:preview-warning',()=>{if(!trackEnabled('postgresql')||focusTaskActive())return;warningModule='postgresql';warningPreview=true;previewUntil=Date.now()+WARNING_MS;armShortcut();warningPanel.show(warningStatus());});
   handle('recall:course',openCourse);
   handle('recall:statistics',async()=>{await shell.openPath(store.root);});
   handle('recall:import',async()=>{
@@ -541,7 +570,7 @@ function scheduleTick(){
 async function tick(){
   try{
     const now=new Date(),starts=startTimes();const idle=powerMonitor.getSystemIdleTime();const active=!locked&&!suspended&&(idle<300||mediaUntil>Date.now());
-    const paused=englishHost.controller.timedPause();
+    const paused=trackEnabled('english')?englishHost.controller.timedPause():undefined;
     const pausePending=!!paused&&now.getTime()<paused.until;
     if(paused&&!pausePending&&!locked&&!suspended&&!quitting&&!systemEnding&&!taskBusy()&&!englishHost.readonly()){
       await beginEnglish('practice',true,false,undefined,paused.runId);
@@ -560,19 +589,19 @@ async function tick(){
       else warningPanel.update(warningStatus());
     }else if(!demo&&settings.setupComplete){
       if(hasFinishedToday(sessions,now)&&!focusTaskActive())schedule=completeScheduleForDay(schedule,now);
-      if(!taskBusy()&&!locked&&!suspended)void sqlAI.prepare(moduleState,sessions).catch(reportBackgroundError);
-      const canSchedule=!pausePending&&starts.postgresql!==null&&!browserTutors?.busy&&!nodeNight?.busy&&!englishNative&&!(warningPanel.visible&&warningModule==='english')&&automaticDayAllowed(now,settings.dailyEnabledAfterDay)&&!!availableTopicIds(moduleState).length&&(!activeSession||!!activeSession.endedAt||!!activeSession.paused);
+      if(trackEnabled('postgresql')&&!taskBusy()&&!locked&&!suspended)void sqlAI.prepare(moduleState,sessions).catch(reportBackgroundError);
+      const canSchedule=trackEnabled('postgresql')&&!pausePending&&starts.postgresql!==null&&!browserTutors?.busy&&!nodeNight?.busy&&!englishNative&&!(warningPanel.visible&&warningModule==='english')&&automaticDayAllowed(now,settings.dailyEnabledAfterDay)&&!!availableTopicIds(moduleState).length&&(!activeSession||!!activeSession.endedAt||!!activeSession.paused);
       const result=tickSchedule(schedule,{now,active,returned,hasProgress:canSchedule,warningVisible:warningPanel.visible&&warningModule==='postgresql',start:starts.postgresql,warnAfter16:settings.sqlWarnAfter16!==false});schedule=result.state;
       if(!englishNative&&active&&canSchedule&&warningModule!=='english'&&schedule.warned&&!schedule.triggered&&!schedule.finished&&!schedule.snoozedUntil){armShortcut();warningPanel.show(warningStatus());warningPanel.update(warningStatus());}
       else if(!focusSurface&&warningModule!=='english'){hideWarning();disarmShortcut();}
       if(result.action==='start'){
         hideWarning();
         await store.write('schedule.json',schedule);
-        if(!quitting&&schedule.triggered&&!schedule.snoozedUntil&&!locked&&!suspended&&!englishNative&&!nodeNight?.busy&&!browserTutors?.busy)await begin('daily');
+        if(!quitting&&trackEnabled('postgresql')&&schedule.triggered&&!schedule.snoozedUntil&&!locked&&!suspended&&!englishNative&&!nodeNight?.busy&&!browserTutors?.busy)await begin('daily');
         else if(schedule.triggered)schedule={...schedule,triggered:false,warningRemainingMs:undefined};
       }
     }
-    if(!browserTutors?.busy&&!nodeNight?.busy&&!demo&&settings.setupComplete&&isClockTime(starts.english)&&englishAI.settings().configured){
+    if(trackEnabled('english')&&!browserTutors?.busy&&!nodeNight?.busy&&!demo&&settings.setupComplete&&isClockTime(starts.english)&&englishAI.settings().configured){
       const result=tickEvening(englishSchedule,{now,active,busy:pausePending||taskBusy()||englishHost.readonly()||warningPanel.visible&&warningModule==='postgresql',enabledAfterDay:settings.englishEnabledAfterDay!,done:englishHost.done(),warningVisible:warningPanel.visible&&warningModule==='english',returned,start:starts.english});englishSchedule=result.state;englishOptional=result.optional;
       if(result.action==='warn'){warningModule='english';armShortcut();warningPanel.show(warningStatus());warningPanel.update(warningStatus());}
       if(result.action==='start'&&!quitting){hideWarning();disarmShortcut();await beginEnglish('daily');}
@@ -652,7 +681,7 @@ if(launchLock)void app.whenReady().then(async()=>{
   if(learned.length!==(moduleState.learnedTopicIds||[]).length){moduleState={...moduleState,learnedTopicIds:learned};await store.write(`modules/${moduleState.moduleId}/state.json`,moduleState);}
   sqlAI=new SQLAI(store,englishAI,()=>settings);await sqlAI.load();
   if(!demo&&!smoke)sqlPrepareTimer=setTimeout(()=>{
-    if(!quitting)void sqlAI.prepare(moduleState,sessions).catch(reportBackgroundError);
+    if(!quitting&&trackEnabled('postgresql'))void sqlAI.prepare(moduleState,sessions).catch(reportBackgroundError);
   },2000);
   const sqlChatClient=new AI.EnglishAI({statisticsPath:store.root,env:{},fetchImpl:(url:string,options:RequestInit)=>fetch(url,{...options,signal:options.signal??AbortSignal.timeout(12_000)})});
   sqlChat=new SQLChat(sqlChatClient,()=>englishAI.config(),()=>settings.sqlAIFallback!==false,demo||smoke,()=>lunaModel(settings.lunaModels?.postgresql));
@@ -663,6 +692,7 @@ if(launchLock)void app.whenReady().then(async()=>{
     lunaModel:()=>lunaModel(settings.lunaModels?.nodejs),
     durationMinutes:()=>trackDuration('nodejs',settings.durationMinutes),
     pauseMinutes:()=>englishPauseMinutes(settings.englishPauseMinutes),
+    enabled:()=>trackEnabled('nodejs'),
     scheduledTime:()=>{const value:TrackStart|undefined=settings.startTimes?.nodejs;return value===null||isClockTime(value)?value:undefined;},
     canOffer:()=>!warningPanel.visible,
     isolated:demo||smoke,
@@ -672,7 +702,7 @@ if(launchLock)void app.whenReady().then(async()=>{
     isAvailable:()=>!locked&&!suspended&&!quitting&&!nativeTaskBusy()&&!browserTutors?.busy&&!warningPreview,
     beforeOffer:()=>{hideWarning();disarmShortcut();warningModule='postgresql';},
     onStatus:updateTray,
-    report:message=>{store.messages.push(message);if(!demo&&!smoke)new Notification({title:'Нічний Node.js',body:message}).show();},
+    report:message=>{store.messages.push(message);if(!demo&&!smoke&&trackEnabled('nodejs'))new Notification({title:'Нічний Node.js',body:message}).show();},
   });
   await nodeNight.init();
   const tutorPaths=demo||smoke?(demo&&process.env.RECALL_TEST_BROWSER_TUTORS==='1'):true;
@@ -691,7 +721,7 @@ if(launchLock)void app.whenReady().then(async()=>{
         await store.write('settings.json',settings);
       }
       const choice=lunaModel(settings.lunaModels?.[id]);
-      const model=choice?.model??(demo||smoke?'gpt-6-luna':chatRouteModel(englishAI.config()));
+      const model=demo||smoke?choice?.model??'gpt-6-luna':chatRouteModel(forLunaModel(englishAI.config(),choice));
       return {...lunaPreferences(settings.tutorLunaPreferences?.[id]),identity:chatIdentity(model)};
     },
     chat:async(id,value)=>{
@@ -719,7 +749,8 @@ if(launchLock)void app.whenReady().then(async()=>{
     },
     duration:id=>trackDuration(id,settings.durationMinutes),
     pauseMinutes:()=>englishPauseMinutes(settings.englishPauseMinutes),
-    startTime:id=>{const start=settings.startTimes?.[id];return isClockTime(start)?start:null;},
+    enabled:trackEnabled,
+    startTime:id=>{const start=settings.startTimes?.[id];return trackEnabled(id)&&isClockTime(start)?start:null;},
     isAvailable:()=>!locked&&!suspended&&!quitting&&!nativeTaskBusy()&&!nodeNight.busy&&!warningPreview&&!warningPanel.visible,
     beforeStart:()=>{hideWarning();disarmShortcut();},
     update:()=>{updateTray();emit('progress');},
@@ -749,5 +780,5 @@ if(launchLock)void app.whenReady().then(async()=>{
     const icon=nativeImage.createFromDataURL('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAGUlEQVR42mMQ0NX8TwlmGDVg1IBRA0YNAOcGAJqEnwEiEb2gAAAAAElFTkSuQmCC');
     tray=new Tray(icon);tray.setToolTip('SQL Recall · щоденне повторення');updateTray();tray.on('double-click',showDashboard);
   }
-  await pollProgress();tickTimer=setInterval(scheduleTick,1000);void logBackgroundLaunch('ready');if(smoke)setTimeout(()=>app.quit(),45000);
+  await pollProgress();tickTimer=setInterval(scheduleTick,1000);void logBackgroundLaunch('ready');if(smoke)setTimeout(()=>app.quit(),90000);
 }).catch(async error=>{console.error(error);await logBackgroundLaunch('startup-failed');app.exit(1);});

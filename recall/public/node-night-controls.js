@@ -13,7 +13,7 @@ async function action(work) {
 function settings(state) {
   description.textContent = state.separateKey
     ? 'Збережено окремий ключ. Запити використовують квоту цього ключа.'
-    : state.sharedConfigured ? 'Підключено ключ English і спільний локальний лічильник.' : 'Ключ English недоступний. Введи окремий ключ за потреби.';
+    : state.sharedConfigured ? 'Підключено спільну чергу Recall.' : 'Додай ключ провайдера в налаштуваннях ШІ Recall.';
 }
 void action(async () => {
   const state = await api.state();

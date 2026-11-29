@@ -35,6 +35,12 @@ export type TrackDurations = Partial<Record<TrackId, number>>;
 export type TrackProgress = Record<TrackId, {done:number; total:number} | null>;
 
 const tracks = new Map<TrackId, typeof LEARNING_TRACKS[number]>(LEARNING_TRACKS.map(track=>[track.id, track]));
+export function isTrackId(value:unknown):value is TrackId {
+  return typeof value==='string'&&tracks.has(value as TrackId);
+}
+export function validDisabledTracks(value:unknown):value is TrackId[] {
+  return Array.isArray(value)&&value.length<=tracks.size&&value.every(isTrackId)&&new Set(value).size===value.length;
+}
 export function defaultDuration(id:TrackId):number {
   return tracks.get(id)!.defaultMinutes;
 }

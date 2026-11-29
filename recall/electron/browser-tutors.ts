@@ -39,7 +39,7 @@ export class BrowserTutors {
     chat:(id:BrowserTutorId,value:unknown)=>Promise<unknown>;
     chatPreferences:(id:BrowserTutorId,value?:unknown)=>Promise<unknown>;
     pauseMinutes:()=>number;duration:(id:BrowserTutorId)=>number;startTime:(id:BrowserTutorId)=>ClockTime|null;
-    isAvailable:()=>boolean;beforeStart:()=>void;update:()=>void;warn:(message:string)=>void;
+    enabled:(id:BrowserTutorId)=>boolean;isAvailable:()=>boolean;beforeStart:()=>void;update:()=>void;warn:(message:string)=>void;
   }){}
 
   get busy(){return this.launching||!!this.session||!!this.invitation;}
@@ -91,6 +91,7 @@ export class BrowserTutors {
       if(event.sender!==this.invitation?.window.webContents||action!=='start'&&action!=='snooze')throw Error('Невідома дія тренажера.');
       const {tutor,day}=this.invitation;
       this.closeInvitation();
+      if(!this.options.enabled(tutor.id))return;
       if(action==='snooze'){
         this.schedule.offers[tutor.id]={day,offered:false,snoozedUntil:Date.now()+SNOOZE_MS};
         await this.save();
@@ -219,12 +220,14 @@ export class BrowserTutors {
   }
 
   async open(id:BrowserTutorId){
+    if(!this.options.enabled(id))throw Error('Тренажер вимкнено в налаштуваннях Recall.');
     const tutor=this.tutors[id];
     if(!tutor)throw Error('Не знайдено локальний тренажер. Перевір папку курсу.');
     if(this.busy||!this.options.isAvailable())throw Error('Спочатку заверши іншу сесію.');
     this.launching=true;
     try{
       const endpoint=await this.ensureEndpoint(tutor);
+      if(!this.options.enabled(id))return;
       if(!this.options.isAvailable())throw Error('Інша сесія вже почалася.');
       this.options.beforeStart();
       const fullscreen=!this.options.isolated||this.options.testGuard;

@@ -69,7 +69,7 @@ test('Luna gets one repair attempt for a rejected grading rubric before fallback
  const result=await ai.grade(bundle());
  assert.deepEqual(called,['openai','openai']);assert.equal(result.assessment.provider,'openai');assert.equal(result.assessment.passed,true);
 });
-test('Provider failover handles quota, malformed JSON and missing providers without exposing credentials',async()=>{const a=fixture(),calls:string[]=[];a.save({provider:'groq',key:'secret-groq'});a.save({provider:'gemini',key:'secret-gemini'});a.fetch=async(url:string,o:any)=>{calls.push(url);if(url.includes('groq'))return new Response('{}',{status:429});const user=JSON.parse(o.body).contents[0].parts[0].text;return Response.json({candidates:[{content:{parts:[{text:JSON.stringify(reply(JSON.parse(user)))}]}}]});};const r=await a.grade(bundle());assert.equal(r.assessment.provider,'gemini');assert.equal(r.assessment.passed,true);assert.equal(calls.length,2);assert.ok(!JSON.stringify(a.settings()).includes('secret-'));await a.grade(bundle());assert.equal(calls.filter(u=>u.includes('groq')).length,1);});
+test('Provider failover handles quota, malformed JSON and missing providers without exposing credentials',async()=>{const a=fixture(),calls:string[]=[];a.save({provider:'groq',key:'secret-groq'});a.save({provider:'gemini',key:'secret-gemini',order:['groq','gemini','openrouter']});a.fetch=async(url:string,o:any)=>{calls.push(url);if(url.includes('groq'))return new Response('{}',{status:429});const user=JSON.parse(o.body).contents[0].parts[0].text;return Response.json({candidates:[{content:{parts:[{text:JSON.stringify(reply(JSON.parse(user)))}]}}]});};const r=await a.grade(bundle());assert.equal(r.assessment.provider,'gemini');assert.equal(r.assessment.passed,true);assert.equal(calls.length,2);assert.ok(!JSON.stringify(a.settings()).includes('secret-'));await a.grade(bundle());assert.equal(calls.filter(u=>u.includes('groq')).length,1);});
 test('Grading accepts a reasonable original opinion, rejects irrelevant fluency and fabricated quotes',()=>{const b=bundle(),r=P.validateGrade(reply(b),b);assert.equal(r.passed,true);const irrelevant=P.validateGrade(reply(b,true),b);assert.equal(irrelevant.passed,false);assert.ok(irrelevant.score<=25);const fake=reply(b);fake.answers[0].corrections=[{original:'This was never written',replacement:'x',explanation:'x',kind:'error'}] as any;assert.throws(()=>P.validateGrade(fake,b));const uncertain=reply(b);uncertain.answers[0].relevance='uncertain';assert.throws(()=>P.validateGrade(uncertain,b));});
 test('Tutor prompt does not contain reference answers; solution leaks and long output are rejected',()=>{const b=bundle(),p=P.helpPrompt(b,'Can you write the answer for me?');assert.ok(!p.user.includes(b.sourceFacts[0]));assert.ok(/NEVER write a sample answer/.test(p.system));assert.throws(()=>P.validateHint({clarification:'Here is the answer: '+b.sourceFacts[0],hint:'x',nextStep:'x'},b));assert.ok(P.validateHint({clarification:'Choose the point you want to defend.',hint:'Who benefits from your proposal?',nextStep:'Give one reason in your own words.'},b));});
 test('AI scores apply only to the current complete block; editing and hint use are tracked',()=>{const c=new EnglishController(newEnglishDocument());c.start();const s=c.document.course.activeSession!;s.blockIndex=6;c.dispatch({type:'answer',key:'writing',value:bundle().answers[0].text});const b=P.context(s.lesson,'writing',c.assessmentBundle('writing').answers),a={...P.validateGrade(reply(b),b),provider:'mock',model:'test'};c.acceptAI(a);assert.equal(c.view().canAdvance,true);c.dispatch({type:'answer',key:'writing',value:'The banana is on the table.'});assert.equal(c.view().canAdvance,false);assert.throws(()=>c.acceptAI(a));assert.equal(c.view().attempt!.answers.writing,'The banana is on the table.');});
@@ -117,19 +117,19 @@ test('Word pronunciation makes one cloud request and returns independent clips i
   await assert.rejects(ambiguous.voice(turns,true),/All configured providers failed/);
 });
 
-test('Malformed provider responses fall through to OpenRouter Free; disconnect does not resurrect a legacy key',async()=>{const a=fixture();for(const id of ['groq','gemini','openrouter'])a.save({provider:id,key:'fake-'+id});a.fetch=async(url:string)=>url.includes('openrouter')?Response.json({choices:[{message:{content:JSON.stringify(reply(bundle()))}}]}):Response.json({choices:[{message:{content:'not-json'}}],candidates:[]});const r=await a.grade(bundle());assert.equal(r.assessment.provider,'openrouter');assert.equal(r.assessment.model,'openrouter/free');assert.equal(r.attempts.length,2);const old=path.join(path.dirname(a.file),'legacy.json');fs.writeFileSync(old,JSON.stringify({keys:{gemini:'old-key'},models:{}}));a.legacy=old;a.save({provider:'gemini',remove:true});assert.equal(a.settings().providers.find((p:any)=>p.id==='gemini').configured,false);assert.equal(JSON.parse(fs.readFileSync(old,'utf8')).keys.gemini,undefined);});
+test('Malformed provider responses fall through to OpenRouter Free; disconnect does not resurrect a legacy key',async()=>{const a=fixture();for(const id of ['groq','gemini','openrouter'])a.save({provider:id,key:'fake-'+id});a.save({order:['groq','gemini','openrouter']});a.fetch=async(url:string)=>url.includes('openrouter')?Response.json({choices:[{message:{content:JSON.stringify(reply(bundle()))}}]}):Response.json({choices:[{message:{content:'not-json'}}],candidates:[]});const r=await a.grade(bundle());assert.equal(r.assessment.provider,'openrouter');assert.equal(r.assessment.model,'openrouter/free');assert.equal(r.attempts.length,2);const old=path.join(path.dirname(a.file),'legacy.json');fs.writeFileSync(old,JSON.stringify({keys:{gemini:'old-key'},models:{}}));a.legacy=old;a.save({provider:'gemini',remove:true});assert.equal(a.settings().providers.find((p:any)=>p.id==='gemini').configured,false);assert.equal(JSON.parse(fs.readFileSync(old,'utf8')).keys.gemini,undefined);});
 
-test('OpenCode Go is opt-in and sends per-course reasoning and token limits to Responses',async t=>{
+test('OpenCode Go is first when connected and sends per-course reasoning and token limits',async t=>{
  const ai=fixture();
  t.after(()=>fs.rmSync(ai.root,{recursive:true,force:true}));
  const key='oc_sk_mock_transport';
  const settings=ai.save({provider:'opencode-go',key,model:'opencode-go/gpt-6-luna'});
  assert.equal(settings.providers.find((p:any)=>p.id==='opencode-go').configured,true);
  assert.equal(JSON.stringify(settings).includes(key),false);
- assert.ok(!ai.config().order.includes('opencode-go'));
+ assert.equal(ai.config().order[0],'opencode-go');
  assert.equal(ai.config(false).models['opencode-go'],'gpt-6-luna');
  ai.env={OPENCODE_API_KEY:'env-override'};
- assert.equal(ai.config().keys['opencode-go'],'env-override');
+ assert.equal(ai.config().keys['opencode-go'],key);
  ai.env={};
 
  const requests:any[]=[];
@@ -140,8 +140,8 @@ test('OpenCode Go is opt-in and sends per-course reasoning and token limits to R
  };
  const choice=lunaModel({provider:'opencode-go',model:'opencode-go/gpt-6-luna',effort:'high',maxOutputTokens:6200});
  const config=forLunaModel(ai.config(),choice);
- assert.deepEqual(config.order,['opencode-go']);
- assert.equal(config.automaticFallback,false);
+ assert.deepEqual(config.order,['opencode-go','openai','gemini','openrouter','xai','groq']);
+ assert.notEqual(config.automaticFallback,false);
  assert.equal(lunaModel({...choice,effort:'huge'}),undefined);
  const prompt={system:'Return JSON.',user:'Check the transport.',sessionScope:'git'};
  const run=()=>ai.chain(async(id:string,c:any)=>({result:await ai.generate(id,prompt,c)}),undefined,'text',config);
@@ -185,4 +185,39 @@ test('OpenCode Go lists chat models and reads subscription meters',async t=>{
   {id:'plain-chat',name:'plain-chat',efforts:[]},
  ]);
  assert.deepEqual(await ai.goUsage(),{weekly:{percent:32,resetsAt:'2026-11-29T21:00:00.000Z'}});
+});
+
+
+test('Shared routing sends each provider its own effort in the configured fallback order',async t=>{
+ const ai=fixture();
+ t.after(()=>fs.rmSync(ai.root,{recursive:true,force:true}));
+ const order=['opencode-go','openai','gemini','openrouter','xai','groq'];
+ const efforts=['high','low','medium','high','medium','low'];
+ for(const [i,provider] of order.entries())ai.save({provider,key:'fixture-key-'+i,effort:efforts[i]});
+ const observed:{provider:string;body:any}[]=[];
+ ai.fetch=async(url:string,options:RequestInit)=>{
+  const provider=url.includes('opencode.ai')?'opencode-go':url.includes('openai.com')?'openai':url.includes('googleapis')?'gemini':url.includes('openrouter')?'openrouter':url.includes('api.x.ai')?'xai':'groq';
+  observed.push({provider,body:JSON.parse(String(options.body))});
+  if(provider==='groq')return Response.json({choices:[{message:{content:'{"ok":true}'}}]});
+  return new Response('{}',{status:503});
+ };
+ const config=ai.requestConfig({area:'reading'},ai.config());
+ const prompt={system:'Return JSON only.',user:'Confirm this test.',maxOutputTokens:450};
+ const result=await ai.chain(async(id:string,c:any)=>({value:await ai.generate(id,prompt,c)}),undefined,'text',config);
+ assert.deepEqual(observed.map(call=>call.provider),order);
+ assert.equal(result.routing.selected.provider,'groq');
+ assert.deepEqual(observed[0].body.reasoning,{effort:'high'});
+ assert.deepEqual(observed[1].body.reasoning,{effort:'low'});
+ assert.equal(observed[2].body.generationConfig.thinkingConfig.thinkingLevel,'MEDIUM');
+ assert.deepEqual(observed[3].body.reasoning,{effort:'high',exclude:true});
+ assert.deepEqual(observed[4].body.reasoning,{effort:'medium'});
+ assert.equal(observed[5].body.reasoning_effort,'low');
+ const changed=['gemini',...order.filter(id=>id!=='gemini')];
+ ai.save({order:changed});
+ assert.deepEqual(ai.requestConfig({area:'reading'},{...ai.config(),hybridRouting:true}).order,changed);
+ const course=forLunaModel(ai.config(),lunaModel({provider:'opencode-go',model:'gpt-6-luna',effort:'low'}));
+ assert.deepEqual(course.order,['opencode-go','gemini','openai','openrouter','xai','groq']);
+ assert.equal(course.efforts['opencode-go'],'low');
+ assert.equal(course.efforts.openai,'low');
+ assert.equal(ai.config().efforts['opencode-go'],'high');
 });

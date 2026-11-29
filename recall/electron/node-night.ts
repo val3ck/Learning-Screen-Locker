@@ -65,6 +65,7 @@ export class NodeNight {
     isolated: boolean; isAvailable: () => boolean; onStatus: () => void; report: (message: string) => void;
     beforeOffer: () => void;
     canOffer?: () => boolean;
+    enabled: () => boolean;
     scheduledTime?: () => ClockTime|null|undefined;
     shutdown?: () => Promise<void>;
     pauseMinutes:()=>number; exerciseGuard?: boolean; testPort?: number; separateApiKey?: string; lunaModel?:()=>LunaModel|undefined; durationMinutes?: () => number;
@@ -88,6 +89,7 @@ export class NodeNight {
   }
 
   async startPractice() {
+    if(!this.options.enabled())throw Error('Node.js вимкнено в налаштуваннях Recall.');
     if(this.picking||this.invitation||this.browser||!this.options.isAvailable())throw Error('Інша сесія вже триває.');
     this.picking=true;
     try{
@@ -95,6 +97,7 @@ export class NodeNight {
       if(!health.ready)throw Error('Спочатку відкрий Backend Path у звичному браузері та дочекайся синхронізації.');
       const course=await this.readCourse();
       if(!course.candidate)throw Error('Усі доступні уроки завершені. Відкрий Backend Path для повторення.');
+      if(!this.options.enabled())return;
       if(!this.options.isAvailable())throw Error('Інша сесія вже триває.');
       this.course=course;
       this.preview=false;
@@ -106,7 +109,7 @@ export class NodeNight {
 
   async scheduleChanged() {
     this.setupProbeAt=0;
-    if(this.preview||this.picking||!this.invitation)return;
+    if(this.preview||!this.invitation||this.picking&&this.options.enabled())return;
     this.closeInvitation();
     if(!this.document.choice){
       this.document.offeredNight=undefined;
@@ -208,10 +211,10 @@ export class NodeNight {
         this.stateProbeAt = now.getTime() + 2500;
         await this.refresh();
       }
-      if (this.options.isolated || this.busy || this.browser || !night ||
+      if (this.options.isolated || !this.options.enabled() || this.busy || this.browser || !night ||
           !active || !this.options.isAvailable() || this.options.canOffer?.()===false || nodeInvitationResolved(this.document,night) || now.getTime() < this.setupProbeAt) return;
       this.setupProbeAt = now.getTime() + 30_000;
-      const canOffer=()=>this.startTime===start&&nodeInvitationDay(new Date(),start)===night&&this.options.isAvailable()&&this.options.canOffer?.()!==false;
+      const canOffer=()=>this.options.enabled()&&this.startTime===start&&nodeInvitationDay(new Date(),start)===night&&this.options.isAvailable()&&this.options.canOffer?.()!==false;
       const status = await this.ensureCourse();
       if (!status.ready || !canOffer()) return;
       const course = await this.readCourse();
@@ -299,6 +302,7 @@ export class NodeNight {
 
   private async select(choice: Choice) {
     if (this.picking) return;
+    if (!this.preview&&!this.options.enabled()) { this.closeInvitation(); return; }
     if (!this.preview && !this.options.isAvailable()) throw Error('Інша сесія вже почалася.');
     if (!this.preview && nodeInvitationDay(new Date(),this.startTime) !== this.promptNight) { this.closeInvitation(); return; }
     if(choice==='sleep'&&!this.canSleep)throw Error('Для цього запрошення доступна дія «Пропустити».');
@@ -307,6 +311,7 @@ export class NodeNight {
       if (!this.preview) { this.document.choice = choice; await this.save(); }
       if (choice === 'sleep') {
         await this.options.store.flush();
+        if(!this.preview&&!this.options.enabled())return;
         if (this.preview || this.options.isolated) {
           if (this.options.shutdown) await this.options.shutdown();
           this.closeInvitation();
@@ -320,6 +325,7 @@ export class NodeNight {
         const health = await this.ensureCourse();
         if (!health.ready) throw Error('Спочатку відкрий Backend Path у звичному браузері та дочекайся синхронізації.');
         this.course = await this.readCourse();
+        if(!this.preview&&!this.options.enabled())return;
         if (!this.course.candidate) throw Error('Усі доступні уроки завершені. Відкрий сайт для повторення.');
         this.openStudy(this.course.candidate.lessonId);
         this.closeInvitation();
@@ -577,6 +583,7 @@ export class NodeNight {
     ipcMain.handle('recall:node-preview', async event => {
       this.control(event, true);
       if (this.busy || this.invitation || this.browser || !this.options.isAvailable()) throw Error('Інша сесія вже триває.');
+      if(!this.options.enabled())throw Error('Node.js вимкнено в налаштуваннях Recall.');
       this.preview = true;
       this.openInvitation(null);
     });
