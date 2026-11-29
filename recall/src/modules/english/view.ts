@@ -7,6 +7,7 @@ import {waitForEnglishVoice} from './speech-voices';
 import {renderAISettings,getListeningRate,providerSwitchMessage} from './ai-view';
 import {renderEnglishScreen,reviewGroups} from './lesson-view';
 import type {LearningAction} from '../../core/learning';
+import type {Bootstrap} from '../../core/contracts';
 import './view.css';
 const esc=(value:unknown)=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
 const duration=(ms:number)=>`${Math.floor(ms/60000)}:${String(Math.floor(ms/1000)%60).padStart(2,'0')}`;
@@ -19,9 +20,11 @@ export class EnglishScreen {
   private inspectedReports=new Map<string,EnglishLanguageReport>();
   private nativeSpeechAudio:HTMLAudioElement|null=null;private nativeSpeechUrl:string|null=null;
   private luna:EnglishLunaChat;
-  constructor(private root:HTMLElement,public state:EnglishView,private onUpdate:(state:EnglishView)=>void,private onHome:()=>void){
+  constructor(private root:HTMLElement,public state:EnglishView,private onUpdate:(state:EnglishView)=>void,private onHome:()=>void,private chatModels:NonNullable<Bootstrap['chatModels']>={}){
     this.aiConfig=state.aiSettings;
-    this.luna=new EnglishLunaChat(root,(area,key,question,context)=>this.askLuna(area,key,question,context));
+    this.luna=new EnglishLunaChat(root,(area,key,question,context)=>this.askLuna(area,key,question,context),area=>
+      ['speaking','writing','practice'].includes(area)||['simulation','checkpoint'].includes(this.state.lesson.type)
+        ? this.chatModels.englishComplex : this.chatModels.english);
     this.render();
     if(!state.reviewGroups&&(state.run?.status!=='active'||state.run.endedAt))void this.loadReviewGroups();
   }
@@ -35,7 +38,7 @@ export class EnglishScreen {
     }catch{/* The explicit Load mistakes action remains available. */}
   }
   private message(text:string){const n=this.root.querySelector<HTMLElement>('#en-notice');if(n){n.textContent=text;n.hidden=false;}}
-  render(){const shortBreak=this.state.run?.status==='active'&&this.state.run.payload.pauseUntil!==undefined;this.root.innerHTML=renderEnglishScreen(this.state,this.recordingKey,this.inspectedReports,this.selectedWork)+(shortBreak?'':renderAISettings(this.aiConfig));if(this.state.readonly)for(const element of this.root.querySelectorAll<HTMLInputElement|HTMLTextAreaElement|HTMLButtonElement>('input,textarea,button'))if(!['open-browser','import','home','check-saved','view-saved','open-review','review-groups','review-group-ai'].includes(element.dataset.enAction||''))element.disabled=true;if(!shortBreak)this.root.querySelector('.en-screen')?.insertAdjacentHTML('afterbegin',renderTranslatorTools());this.bind();enhanceEnglishAnswers(this.root);installContextTranslator(this.root,request=>window.recall.englishTranslate(request));this.luna.sync(this.state);const log=this.root.querySelector('.en-dialogue-log');if(log)log.scrollTop=log.scrollHeight;void this.restoreAudio();}
+  render(){const shortBreak=this.state.run?.status==='active'&&this.state.run.payload.pauseUntil!==undefined;this.root.innerHTML=renderEnglishScreen({...this.state,speakingModel:this.chatModels.speaking},this.recordingKey,this.inspectedReports,this.selectedWork)+(shortBreak?'':renderAISettings(this.aiConfig));if(this.state.readonly)for(const element of this.root.querySelectorAll<HTMLInputElement|HTMLTextAreaElement|HTMLButtonElement>('input,textarea,button'))if(!['open-browser','import','home','check-saved','view-saved','open-review','review-groups','review-group-ai'].includes(element.dataset.enAction||''))element.disabled=true;if(!shortBreak)this.root.querySelector('.en-screen')?.insertAdjacentHTML('afterbegin',renderTranslatorTools());this.bind();enhanceEnglishAnswers(this.root);installContextTranslator(this.root,request=>window.recall.englishTranslate(request));this.luna.sync(this.state);const log=this.root.querySelector('.en-dialogue-log');if(log)log.scrollTop=log.scrollHeight;void this.restoreAudio();}
   private bind(){
     const speed=this.root.querySelector<HTMLSelectElement>('[data-en-listening-rate]');if(speed)speed.onchange=()=>{const rate=Number(speed.value);if(![0.75,0.85,1].includes(rate))return;try{localStorage.setItem('english-listening-rate',String(rate));}catch{}if(this.nativeSpeechAudio){this.nativeSpeechAudio.preservesPitch=true;this.nativeSpeechAudio.playbackRate=rate;}};
     const provider=this.root.querySelector<HTMLSelectElement>('#en-ai-provider');if(provider)provider.onchange=()=>{this.root.querySelector<HTMLInputElement>('#en-ai-key')!.value='';this.root.querySelector<HTMLInputElement>('#en-ai-model')!.value=this.aiConfig?.providers?.find((p:any)=>p.id===provider.value)?.model||(provider.value==='openai'?'gpt-6-luna':'');const options=this.root.querySelector('#en-ai-model-options'),models=provider.value==='openai'?['gpt-6-luna','gpt-5.4-mini','gpt-5.6-luna','gpt-5.6-terra','gpt-5.6-sol','gpt-6.1-terra','gpt-6.1-sol','gpt-6-astra']:[this.root.querySelector<HTMLInputElement>('#en-ai-model')!.value];if(options)options.innerHTML=models.map(id=>'<option value="'+esc(id)+'"></option>').join('');};
@@ -50,16 +53,17 @@ export class EnglishScreen {
     });
     return this.queue;
   }
-  private askLuna(area:string,key:string,question:string,luna:LunaOptions):Promise<string>{
+  private askLuna(area:string,key:string,question:string,luna:LunaOptions){
     const work=this.queue.then(async()=>{
       await this.flush();
       const activeArea=this.state.run?.payload.phase==='reinforcement'?'practice':this.state.lesson.blocks[this.state.attempt?.blockIndex??-1]?.id;
-      if(area!==activeArea||this.state.run?.status!=='active')throw Error('Open that task again to ask Luna.');
+      if(area!==activeArea||this.state.run?.status!=='active')throw Error('Open that task again to use the chat.');
       await this.stopRecording();this.stopSpeech();this.heartbeat('waiting');
       try{
         const result=await window.recall.englishAI({action:'hint',area,targetKey:key,question,luna});
         this.state=result.view;this.onUpdate(this.state);await this.flush();
-        return [result.hint.clarification,result.hint.hint,result.hint.nextStep].filter(Boolean).join('\n\n');
+        return {text:[result.hint.clarification,result.hint.hint,result.hint.nextStep].filter(Boolean).join('\n\n'),
+          model:result.hint.model,local:result.hint.provider==='local'};
       }finally{this.stopHeartbeat();}
     });
     this.queue=work.catch(()=>{});
@@ -139,7 +143,7 @@ export class EnglishScreen {
     if(type==='speak-catch-word'){const index=Number(button.dataset.index),word=this.state.lesson.listening.catchWords?.[index]?.word;if(word)await this.speak({kind:'catch-word',index},[word]);return;}
     if(type==='speak-model'){await this.speak({kind:'model'},[this.state.lesson.speaking.model]);return;}
     if(type==='advance'||type==='previous'||type==='complete-lesson'||type==='audio-unavailable'||type==='finish-speaking'){await this.stopRecording();this.stopSpeech();}
-    await this.send({type,key:button.dataset.key,area:button.dataset.area});if(type==='check'&&/^(grammar|listening)-/.test(button.dataset.key||'')&&this.state.canAdvance){const area=button.dataset.key!.split('-')[0];if(!(this.state.attempt as any)?.blockSummaries?.[area]){const trigger=this.root.querySelector<HTMLButtonElement>('[data-en-action=ai-conclusion]');if(trigger)await this.dispatch('ai-conclusion',trigger);}}if(['advance','previous','complete-lesson','skip-break','practice-next'].includes(type))window.scrollTo({top:0,behavior:'smooth'});
+    await this.send({type,key:button.dataset.key,area:button.dataset.area});if(type==='reading-next'||type==='reading-prev')this.root.querySelector<HTMLElement>('#en-reading-step-title')?.focus({preventScroll:true});if(type==='check'&&/^(grammar|listening)-/.test(button.dataset.key||'')&&this.state.canAdvance){const area=button.dataset.key!.split('-')[0];if(!(this.state.attempt as any)?.blockSummaries?.[area]){const trigger=this.root.querySelector<HTMLButtonElement>('[data-en-action=ai-conclusion]');if(trigger)await this.dispatch('ai-conclusion',trigger);}}if(['advance','previous','complete-lesson','skip-break','practice-next'].includes(type))window.scrollTo({top:0,behavior:'smooth'});
   }
   clock(activeMs:number,active:boolean,breakRemainingMs?:number){const now=Date.now(),delta=Math.min(1500,now-this.lastClock);this.lastClock=now;const run=this.state.run;const timed=this.root.querySelector('#en-timed-break-clock');if(timed&&run?.payload.pauseUntil!==undefined)timed.textContent=duration(Math.ceil(Math.max(0,run.payload.pauseUntil-now)/1000)*1000);if(run?.payload.extraPractice||run?.payload.revisit)run.activeMs=activeMs;else this.state.day.activeMs=activeMs;const n=this.root.querySelector('#en-clock');if(n)n.textContent=`${duration(activeMs)} / ${run?.payload.extraPractice||run?.payload.revisit?'30:00':duration(this.state.targetMs)}`;const surrender=this.root.querySelector<HTMLButtonElement>('#en-surrender');if(surrender)surrender.hidden=activeMs<15*60000;const exit=this.root.querySelector<HTMLElement>('[data-en-action="pause-extension"], .en-surrender [data-en-action="save-and-exit"]');if(exit&&(run?.payload.extraPractice||run?.payload.revisit)&&run.payload.phase==='lesson')exit.hidden=activeMs<15*60000;if(this.state.run?.payload.phase==='break'&&active){if(breakRemainingMs!==undefined)this.state.run.payload.breakRemainingMs=breakRemainingMs;const b=this.root.querySelector('#en-break-clock');if(b)b.textContent=duration(this.state.run.payload.breakRemainingMs);}}
   private heartbeat(kind:'playback'|'recording'|'waiting'){if(this.mediaTimer)clearInterval(this.mediaTimer);if(kind!=='waiting')void window.recall.activity('interaction');void window.recall.activity(kind);this.mediaTimer=setInterval(()=>void window.recall.activity(kind),5000);}

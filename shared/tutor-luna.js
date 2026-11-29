@@ -1,13 +1,13 @@
 const api = window.recallTutorChat;
 
-export function tutorChat(context) {
+export function tutorChat(context, onName) {
   if (!api) return null;
 
   const root = document.createElement('section');
-  root.className = 'tutor-luna';
-  root.setAttribute('aria-label', 'Luna');
+  root.className = 'tutor-luna chat-themed';
+  root.setAttribute('aria-label', 'AI');
   root.innerHTML = `
-    <h2>Luna</h2>
+    <h2>AI</h2>
     <div class="tutor-luna-log" role="log"></div>
     <aside class="tutor-luna-side" aria-label="Побічне запитання" hidden></aside>
     <form>
@@ -16,7 +16,7 @@ export function tutorChat(context) {
         <button type="button" data-chat="btw">/btw</button>
         <label>Контекст <select aria-label="Кількість повідомлень у контексті"></select></label>
         <button type="button" data-chat="clear">Очистити чат</button>
-        <button type="button" data-chat="minimal" title="Стислі відповіді Luna" aria-pressed="true">Стисло</button>
+        <button type="button" data-chat="minimal" title="Стислі відповіді" aria-pressed="true">Стисло</button>
         <button type="submit" title="Enter — надіслати · Shift+Enter — новий рядок" aria-keyshortcuts="Enter">Запитати</button>
       </div>
       <p class="tutor-luna-status" role="status"></p>
@@ -33,13 +33,31 @@ export function tutorChat(context) {
   const status = root.querySelector('[role="status"]');
   for (let n = 5; n <= 20; n++) limit.add(new Option(String(n), String(n)));
   let prefs = {limit: 5, minimal: true};
+  let configured={name:'AI',icon:'◇',hue:153},replyIdentity;
+  function paint(element,identity){
+    const icon=document.createElement('span');
+    icon.className='chat-model-icon';
+    icon.setAttribute('aria-hidden','true');
+    icon.textContent=identity.icon;
+    element.classList.add('chat-model-mark');
+    element.style.setProperty('--chat-hue',identity.hue);
+    element.replaceChildren(icon,document.createTextNode(identity.name));
+  }
+  function updateName(){
+    const identity=replyIdentity??configured;
+    root.style.setProperty('--chat-hue',identity.hue);
+    paint(root.querySelector('h2'),identity);
+    root.setAttribute('aria-label',identity.name);
+    onName?.(identity,paint);
+  }
   let messages = [], scope = '', pending = false, savedOnce = false;
   limit.value = String(prefs.limit);
 
   function showLog() {
     log.replaceChildren(...messages.slice(-prefs.limit).map(turn => {
       const row = document.createElement('div'), label = document.createElement('strong'), answer = document.createElement('p');
-      label.textContent = turn.role === 'user' ? 'Ти' : 'Luna';
+      if(turn.role==='user')label.textContent='Ти';
+      else paint(label,turn.identity);
       answer.textContent = turn.text;
       row.append(label, answer);
       return row;
@@ -49,7 +67,9 @@ export function tutorChat(context) {
   }
 
   function apply(next) {
-    prefs = next;
+    prefs = {limit:next.limit,minimal:next.minimal};
+    if(next.identity)configured=next.identity;
+    updateName();
     limit.value = String(prefs.limit);
     concise.setAttribute('aria-pressed', String(prefs.minimal));
     showLog();
@@ -67,6 +87,8 @@ export function tutorChat(context) {
 
   function reset() {
     messages = [];
+    replyIdentity=undefined;
+    updateName();
     input.value = '';
     side.hidden = true;
     side.replaceChildren();
@@ -101,16 +123,19 @@ export function tutorChat(context) {
     status.textContent = 'Чекаємо на відповідь…';
     try {
       const reply = await api.ask({question,context:current.text.slice(0,5000),
-        luna:{...prefs,history:isBtw?[]:messages.slice(1-prefs.limit).map(turn=>({...turn,text:turn.text.slice(0,450)}))}});
+        luna:{...prefs,history:isBtw?[]:messages.slice(1-prefs.limit).map(({role,text})=>({role,text:text.slice(0,450)}))}});
       if (requestedScope !== scope) return;
+      replyIdentity=reply.identity??configured;
+      updateName();
       if (isBtw) {
-        const title = document.createElement('strong'), answer = document.createElement('p');
+        const title = document.createElement('strong'), label = document.createElement('b'), answer = document.createElement('p');
         title.textContent = question;
         answer.textContent = reply.answer;
-        side.replaceChildren(title, answer);
+        paint(label,replyIdentity);
+        side.replaceChildren(title,label,answer);
         side.hidden = false;
       } else {
-        messages = [...messages,{role:'user', text:question},{role:'assistant', text:reply.answer}].slice(-20);
+        messages = [...messages,{role:'user', text:question},{role:'assistant',text:reply.answer,identity:replyIdentity}].slice(-20);
         showLog();
       }
       input.value = '';
@@ -122,5 +147,5 @@ export function tutorChat(context) {
       input.readOnly = false;
     }
   });
-  return {root, refresh};
+  return {root,refresh,paintTab(tab){paint(tab,replyIdentity??configured);}};
 }

@@ -10,6 +10,14 @@ function tutorAssessment(row,appliesToCurrentDraft){
  if(row.score<50)blockers.push(`Overall score ${row.score}/100, needs at least 50/100.`);
  return {status:'needs_work',blockers};
 }
+function readingMaterials(lesson,key){
+ if(lesson.reading.version!==2)return {kind:'reading',text:lesson.reading.text,instruction:lesson.reading.retell,questions:lesson.reading.questions.map(q=>({prompt:q.openPrompt||q.prompt,instruction:q.instruction,targetForm:q.targetForm,options:q.options}))};
+ const chosen=lesson.reading.steps.find(step=>step.answerKey===key),steps=chosen?[chosen]:lesson.reading.steps;
+ return {kind:'reading',text:steps.map(step=>step.text).join('\n\n'),questions:steps.map(step=>{
+  const question=lesson.reading.questions[step.questionIndex];
+  return {prompt:question.openPrompt||question.prompt,instruction:question.instruction,words:step.glossary};
+ })};
+}
 function tutorContext(bundle,session,targetKey){
  if(bundle.area==='reading'&&session.lesson&&!bundle.answers.some(a=>/^reading-\d+$/.test(a.key)))bundle.answers=[...session.lesson.reading.questions.map((q,i)=>({key:'reading-'+i,task:q.openPrompt||q.prompt,options:q.options,intent:q.openPrompt?'open-response':'multiple-choice',text:session.answers['reading-'+i]||''})),...bundle.answers.filter(a=>!/^reading-\d+$/.test(a.key))];
  bundle.answers=bundle.answers.map(a=>a.options?{...a,text:/^\d+$/.test(a.text)?a.options[Number(a.text)]||'':a.text}:a);
@@ -20,7 +28,7 @@ function tutorContext(bundle,session,targetKey){
  const current=typeof checked[key]==='string'&&checked[key]===item?.text&&!session.recordingNeedsTranscript?.[key];
  const local=session.results?.[key];
  const feedback=row?{score:row.score,passed:row.passed,scores:row.scores,summary:row.summary,corrections:row.corrections,nextStep:row.nextStep,focus:row.conclusion?.focus,rule:row.conclusion?.rule,appliesToCurrentDraft:current,checkedAt:report.checkedAt,...tutorAssessment(row,current)}:local&&!local.ungraded&&local.scope!=='ai'?{localChoiceCheck:true,correct:local.correct,appliesToCurrentDraft:true,status:local.correct?'passed':'needs_work'}:undefined;
- const lesson=session.lesson;const materials=lesson&&bundle.area==='reading'?{kind:'reading',text:lesson.reading.text,instruction:lesson.reading.retell,questions:lesson.reading.questions.map(q=>({prompt:q.openPrompt||q.prompt,instruction:q.instruction,targetForm:q.targetForm,options:q.options}))}:lesson&&bundle.area==='listening'?{kind:'listening',context:lesson.listening.context,catchWords:lesson.listening.catchWords,transcript:session.transcriptVisible||session.listeningUnavailable||session.listens>=1?lesson.listening.dialogue:undefined,transcriptVisible:!!(session.transcriptVisible||session.listeningUnavailable||session.listens>=1),questions:lesson.listening.questions.map(q=>({prompt:q.openPrompt||q.prompt,instruction:q.instruction,targetForm:q.targetForm,options:q.options}))}:lesson&&bundle.area==='grammar'?{kind:'grammar',explanation:lesson.grammar.explanation,context:lesson.grammar.context,questions:lesson.grammar.exercises.map(q=>({prompt:q.openPrompt||q.prompt,instruction:q.instruction,targetForm:q.targetForm}))}:undefined;
+ const lesson=session.lesson;const materials=lesson&&bundle.area==='reading'?readingMaterials(lesson,key):lesson&&bundle.area==='listening'?{kind:'listening',context:lesson.listening.context,catchWords:lesson.listening.catchWords,transcript:session.transcriptVisible||session.listeningUnavailable||session.listens>=1?lesson.listening.dialogue:undefined,transcriptVisible:!!(session.transcriptVisible||session.listeningUnavailable||session.listens>=1),questions:lesson.listening.questions.map(q=>({prompt:q.openPrompt||q.prompt,instruction:q.instruction,targetForm:q.targetForm,options:q.options}))}:lesson&&bundle.area==='grammar'?{kind:'grammar',explanation:lesson.grammar.explanation,context:lesson.grammar.context,questions:lesson.grammar.exercises.map(q=>({prompt:q.openPrompt||q.prompt,instruction:q.instruction,targetForm:q.targetForm}))}:undefined;
  bundle.coaching={materials,reference:item?.reference?{task:item.reference.task,text:item.reference.text,earlierAnswer:item.reference.answer}:undefined,targetKey:key||null,targetExplicit:!!targetKey&&targetKey!=='__block__',wholeBlock:targetKey==='__block__',task:item?.task,currentDraft:item?.text||'',lastCheckedDraft:typeof checked[key]==='string'?checked[key]:'',feedback};return bundle;
 }
 

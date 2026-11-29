@@ -1,10 +1,13 @@
-import {lunaSendKey} from '../../../../shared/luna-chat';
+import {chatIdentity,paintChatIdentity,lunaSendKey} from '../../../../shared/luna-chat';
 import {LUNA_MAX,lunaQuestion,type LunaOptions} from '../../../../shared/luna-chat';
 import {localLunaPreferences,lunaControls,showLunaBtw} from '../../luna-controls';
 import {chatMarkup} from '../../chat-markup';
 import {LUNA_INPUT_LIMIT, type LunaMessage} from './dialogue';
 import type {EnglishView} from './types';
 import '../../sql-chat.css';
+
+type TutorReply={text:string;model?:string;local?:boolean};
+type ShownMessage=LunaMessage&{model?:string;local?:boolean};
 
 export class EnglishLunaChat {
   private widget: HTMLDivElement;
@@ -15,26 +18,27 @@ export class EnglishLunaChat {
   private autoKey = '';
   private pending = false;
   private prefs=localLunaPreferences('english');
-  private side=new Map<string,{question:string;answer:string}>();
+  private side=new Map<string,{question:string;answer:string;model?:string;name?:string}>();
+  private models=new Map<string,string>();
   private disposed = false;
-  private conversations = new Map<string, LunaMessage[]>();
+  private conversations = new Map<string, ShownMessage[]>();
 
-  constructor(private root:HTMLElement, private ask:(area:string,key:string,question:string,options:LunaOptions)=>Promise<string>) {
+  constructor(private root:HTMLElement, private ask:(area:string,key:string,question:string,options:LunaOptions)=>Promise<TutorReply>,private modelForArea:(area:string)=>string|undefined) {
     this.widget=document.createElement('div');
-    this.widget.className='sql-chat-widget en-luna-widget';
+    this.widget.className='sql-chat-widget en-luna-widget chat-themed';
     this.widget.hidden=true;
-    this.widget.innerHTML=`<button type="button" class="sql-chat-launcher" aria-expanded="false" aria-controls="en-luna-panel"><span class="en-luna-moon" aria-hidden="true">🌚</span> Luna</button>
+    this.widget.innerHTML=`<button type="button" class="sql-chat-launcher" aria-expanded="false" aria-controls="en-luna-panel">AI</button>
       <section class="sql-chat" id="en-luna-panel" aria-labelledby="en-luna-title" hidden>
         <header class="sql-chat-header en-luna-header">
-          <div class="en-luna-header-row"><h2 id="en-luna-title">Luna <span>Task help</span></h2><button type="button" class="sql-chat-close" aria-label="Close Luna chat">×</button></div>
+          <div class="en-luna-header-row"><h2 id="en-luna-title"><b data-chat-name>AI</b> <span>Task help</span></h2><button type="button" class="sql-chat-close" aria-label="Close chat">×</button></div>
           <label for="en-luna-target">Which task?</label><select id="en-luna-target" aria-describedby="en-luna-context"></select>
           <p class="sql-chat-note en-luna-context" id="en-luna-context"></p>
         </header>
         <div class="sql-chat-content">
-          <div class="sql-chat-messages" role="log" aria-label="Luna task help" hidden></div>
+          <div class="sql-chat-messages" role="log" aria-label="Task help" hidden></div>
           <div class="luna-btw" role="status" hidden></div>
           <form><label for="en-luna-question">Your question</label><textarea id="en-luna-question" rows="2" maxlength="${LUNA_INPUT_LIMIT}" placeholder="What should I clarify in my answer?"></textarea>
-            <div class="sql-chat-actions"><p class="sql-chat-status" role="status"></p><button type="submit" class="button primary" title="Ctrl + Enter — send · Enter — new line" aria-keyshortcuts="Control+Enter">Ask Luna</button></div></form>
+            <div class="sql-chat-actions"><p class="sql-chat-status" role="status"></p><button type="submit" class="button primary" title="Ctrl + Enter — send · Enter — new line" aria-keyshortcuts="Control+Enter">Ask</button></div></form>
         </div>
       </section>`;
     this.select=this.widget.querySelector('select')!;
@@ -56,7 +60,7 @@ export class EnglishLunaChat {
     this.input.addEventListener('keydown',event=>{if(lunaSendKey(event,'text')){event.preventDefault();form.requestSubmit();}});
     form.before(lunaControls(this.prefs,value=>{this.prefs=localLunaPreferences('english',value);this.update();},()=>{
       if(this.pending)return;
-      this.conversations.delete(this.thread());this.side.delete(this.thread());this.input.value='';this.status('');this.update();
+      this.conversations.delete(this.thread());this.side.delete(this.thread());this.models.delete(this.thread());this.input.value='';this.status('');this.update();
     },()=>{
       if(this.pending)return;
       this.input.value='/btw '+this.input.value.replace(/^\/(?:btw|бтв)\s*/iu,'');this.input.focus();
@@ -88,9 +92,11 @@ export class EnglishLunaChat {
     const options=new Map<string,string>();
     for(const field of this.root.querySelectorAll<HTMLElement>('[data-en-answer]')){
       const key=field.dataset.enAnswer!;
-      const card=field.closest('.en-prompt-card')?.querySelector('h3')?.textContent;
+      const card=field.closest('.en-prompt-card, .en-reading-question');
+      const prompt=card?.querySelector('h3')?.textContent;
       const label=field.id&&this.root.querySelector(`label[for="${CSS.escape(field.id)}"]`)?.textContent;
-      options.set(key,(label||card||key).trim().slice(0,92));
+      const taskLabel=card?.classList.contains('en-reading-question')?prompt||label:label||prompt;
+      options.set(key,(taskLabel||key).trim().slice(0,92));
     }
     const selected=attempt?.lastAnswerKey;
     if(!options.has(this.autoKey))this.autoKey=typeof selected==='string'&&options.has(selected)?selected:options.keys().next().value||'';
@@ -105,13 +111,20 @@ export class EnglishLunaChat {
   private status(text:string){this.widget.querySelector('.sql-chat-status')!.textContent=text;}
   private update(){
     const log=this.widget.querySelector<HTMLElement>('.sql-chat-messages')!;
+    const identity=chatIdentity(this.models.get(this.thread())??this.modelForArea(this.area));
+    this.widget.style.setProperty('--chat-hue',String(identity.hue));
+    paintChatIdentity(this.widget.querySelector<HTMLElement>('.sql-chat-launcher')!,identity);
+    paintChatIdentity(this.widget.querySelector<HTMLElement>('[data-chat-name]')!,identity);
+    this.widget.querySelector<HTMLButtonElement>('[type=submit]')!.textContent='Ask '+identity.name;
+    log.setAttribute('aria-label',identity.name+' · Task help');
     const messages=(this.conversations.get(this.thread())||[]).slice(-this.prefs.limit);
     this.widget.querySelector<HTMLButtonElement>('[data-luna-clear]')!.disabled=this.pending;
     showLunaBtw(this.widget.querySelector('.luna-btw')!,this.side.get(this.thread()));
     log.replaceChildren(...messages.map(message=>{
       const row=document.createElement('div'),label=document.createElement('strong'),content=document.createElement('div');
       if(message.role==='user')row.className='sql-chat-user';
-      label.textContent=message.role==='user'?'You':'Luna';
+      if(message.role==='user')label.textContent='You';
+      else paintChatIdentity(label,chatIdentity(message.model,message.local?'Task help':'AI'));
       content.className='sql-chat-answer';
       if(message.role==='user')content.textContent=message.text;else content.innerHTML=chatMarkup(message.text);
       row.append(label,content);return row;
@@ -132,16 +145,20 @@ export class EnglishLunaChat {
     const history=this.conversations.get(thread)||[];
     const parsed=lunaQuestion(text,'Share one useful English tip related to this exercise.');
     this.pending=true;
-    this.status('Luna is thinking…');
+    this.status('Waiting for a reply…');
     this.update();
     try {
-      const response=await this.ask(this.area,key,text,{...this.prefs,history:parsed.btw||this.area==='speaking'?[]:history.slice(1-this.prefs.limit)});
+      const response=await this.ask(this.area,key,text,{...this.prefs,history:parsed.btw||this.area==='speaking'?[]:history.slice(1-this.prefs.limit).map(({role,text})=>({role,text}))});
       if(this.disposed)return;
+      if(response.model&&!response.local){
+        this.models.set(thread,response.model);
+        if(this.models.size>40)this.models.delete(this.models.keys().next().value!);
+      }
       if(parsed.btw){
-        this.side.set(thread,{question:parsed.question,answer:response});
+        this.side.set(thread,{question:parsed.question,answer:response.text,name:response.local?'Task help':undefined,model:response.local?undefined:response.model});
         if(this.side.size>40)this.side.delete(this.side.keys().next().value!);
       }else{
-        this.conversations.set(thread,[...history,{role:'user',text},{role:'assistant',text:response.trim().slice(0,LUNA_INPUT_LIMIT)||'Try asking about a specific part of the task.'}].slice(-LUNA_MAX) as LunaMessage[]);
+        this.conversations.set(thread,[...history,{role:'user',text},{role:'assistant',text:response.text.trim().slice(0,LUNA_INPUT_LIMIT)||'Try asking about a specific part of the task.',model:response.model,local:response.local}].slice(-LUNA_MAX) as ShownMessage[]);
       }
       if(this.conversations.size>40)this.conversations.delete(this.conversations.keys().next().value!);
       if(thread===this.thread()&&this.input.value.trim()===text)this.input.value='';

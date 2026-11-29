@@ -33,3 +33,51 @@
 .tutor-luna-actions [data-chat="minimal"][aria-pressed="false"] { opacity: .65; }
 .tutor-luna-actions button { font-size: .8em; }
 .tutor-luna-status { font-size: .85em; }
+
+.chat-model-mark {
+  --chat-hue: 153;
+  display: inline-flex;
+  align-items: center;
+  gap: .45em;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+}
+.chat-model-mark .chat-model-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  inline-size: 1.55em;
+  block-size: 1.55em;
+  border: 1px solid hsl(var(--chat-hue) 35% 72%);
+  border-radius: 40%;
+  background: hsl(var(--chat-hue) 47% 92%);
+  color: hsl(var(--chat-hue) 54% 25%);
+  font: 600 .9em/1 "Segoe UI Symbol", system-ui, sans-serif;
+}
+.chat-themed .sql-chat-launcher, .chat-themed .node-chat-launcher {
+  background: hsl(var(--chat-hue) 35% 25%);
+  color: #fff;
+  border-color: hsl(var(--chat-hue) 32% 39%);
+  max-inline-size: min(75vw, 260px);
+}
+.chat-themed .sql-chat-launcher:is(:hover,[aria-expanded="true"]),
+.chat-themed .node-chat-launcher:is(:hover,[aria-expanded="true"]) {
+  background: hsl(var(--chat-hue) 38% 19%);
+}
+.chat-themed .sql-chat-header {
+  background: hsl(var(--chat-hue) 35% 95%);
+  border-block-end-color: hsl(var(--chat-hue) 30% 83%);
+}
+.chat-themed .node-chat-header {
+  background: hsl(var(--chat-hue) 15% 13%);
+  border-block-end-color: hsl(var(--chat-hue) 27% 34%);
+}
+.chat-themed.tutor-luna > h2 {
+  padding-block-end: .5em;
+  border-block-end: 1px solid hsl(var(--chat-hue) 35% 57%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .chat-themed :is(.sql-chat-header,.node-chat-header,.sql-chat-launcher,.node-chat-launcher) {
+    transition: background-color 180ms ease, border-color 180ms ease;
+  }
+}

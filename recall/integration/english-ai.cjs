@@ -3,6 +3,21 @@ const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypt
 const Go=require('./opencode-go.cjs');
 const STANDARD_IDS=['groq','gemini','openrouter','openai'];
 const IDS=[...STANDARD_IDS,'opencode-go'],DEFAULTS={'opencode-go':Go.DEFAULT_MODEL,openai:'gpt-6-luna',groq:'openai/gpt-oss-120b',gemini:'gemini-3.5-flash-lite',openrouter:'openrouter/free'};
+const gradeProvenance=Symbol('accepted grading request');
+function withGradeProvenance(value,prompt,model,systemPrompt=prompt.system,gradingInput=prompt.user){
+ if(prompt.recordGradeProvenance&&value&&typeof value==='object'){
+  Object.defineProperty(value,gradeProvenance,{value:{
+   ...(typeof model==='string'&&/^[\w.\/:@-]{1,300}$/.test(model)?{model}:{}),
+   systemPrompt,gradingInput,
+  }});
+ }
+ return value;
+}
+function journalPrompt(text,keys){
+ for(const key of Object.values(keys||{}))if(typeof key==='string'&&key.length>=8)text=text.split(key).join('[redacted]');
+ return text;
+}
+const READING_GRADE_RULE='For Reading, each task is paired with the excerpt visible when the learner answered it. Judge the answer against that exact excerpt and the exact requested result. Keep the general concept separate from its application in the case. Accept a concise answer such as “the developer lacks access to the test email service” when the question asks what prevents the reminder test; do not require copied wording or unrelated technical details.';
 const normaliseOrder=order=>[...new Set([...(Array.isArray(order)?order.filter(id=>IDS.includes(id)):[]),...STANDARD_IDS])];
 class AIError extends Error{constructor(message,code='unavailable'){super(message);this.code=code;}}
 function parse(value){
@@ -107,18 +122,28 @@ class EnglishAI{
  async generate(provider,prompt,c){if(provider==='opencode-go'){
   if(!c.keys[provider])throw new AIError('Save the OpenCode Go key first.','401');
   const request=Go.request(prompt,c,this.root),response=await this.remote(request.url,request.options);
-  return responseJSON(response,'OpenCode Go');
- }const key=c.keys[provider],model=c.models[provider],outputLimit=Number.isInteger(prompt.maxOutputTokens)?Math.max(100,Math.min(8000,prompt.maxOutputTokens)):null;if(provider==='openai'){let grading=false;try{grading=Array.isArray(JSON.parse(prompt.user).answers);}catch{}let input=prompt.user;try{const data=JSON.parse(input);if(data&&typeof data==='object'&&!Array.isArray(data))input=JSON.stringify({...data,responseFormat:'json'});else input='Return JSON only.\n'+input;}catch{input='Return JSON only.\n'+input;}const payload={model,instructions:prompt.system,input,max_output_tokens:outputLimit??(grading?8000:1600),store:false,text:{format:{type:'json_object'}},...(/^(gpt-[56](?:[.-]|$)|o[134](?:-|$))/.test(model)?{reasoning:{effort:!grading&&/^gpt-(?:5\.6|6)-luna(?:-|$)/.test(model)?'none':'low'}}:{})};const reservation=this.reserveBudget(c,prompt,payload.max_output_tokens);let d;try{d=await this.remote('https://api.openai.com/v1/responses',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify(payload),signal:prompt.signal});this.finishBudget(reservation,d.usage);}catch(error){this.finishBudget(reservation,['400','401','402','403','404','429'].includes(error.code)?{input_tokens:0,output_tokens:0}:null);throw error;}return responseJSON(d,'OpenAI');}if(provider==='gemini'){const d=await this.remote('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent',{method:'POST',headers:{'x-goog-api-key':key,'Content-Type':'application/json'},body:JSON.stringify({systemInstruction:{parts:[{text:prompt.system}]},contents:[{role:'user',parts:[{text:prompt.user}]}],generationConfig:{temperature:0.15,maxOutputTokens:outputLimit??8000,responseMimeType:'application/json'}})});return parse(d.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join(''));}const d=await this.remote(provider==='groq'?'https://api.groq.com/openai/v1/chat/completions':'https://openrouter.ai/api/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},signal:prompt.signal,body:JSON.stringify({model,messages:[{role:'system',content:prompt.system},{role:'user',content:prompt.user}],temperature:0.15,...(provider==='groq'?{max_completion_tokens:outputLimit??8000}:{max_tokens:outputLimit??8000}),response_format:{type:'json_object'}})});return parse(d.choices?.[0]?.message?.content);}
+  const body=prompt.recordGradeProvenance?JSON.parse(request.options.body):null;
+  return withGradeProvenance(responseJSON(response,'OpenCode Go'),prompt,response.model,body?.instructions,body?.input);
+ }const key=c.keys[provider],model=c.models[provider],outputLimit=Number.isInteger(prompt.maxOutputTokens)?Math.max(100,Math.min(8000,prompt.maxOutputTokens)):null;if(provider==='openai'){let grading=false;try{grading=Array.isArray(JSON.parse(prompt.user).answers);}catch{}let input=prompt.user;try{const data=JSON.parse(input);if(data&&typeof data==='object'&&!Array.isArray(data))input=JSON.stringify({...data,responseFormat:'json'});else input='Return JSON only.\n'+input;}catch{input='Return JSON only.\n'+input;}const payload={model,instructions:prompt.system,input,max_output_tokens:outputLimit??(grading?8000:1600),store:false,text:{format:{type:'json_object'}},...(/^(gpt-[56](?:[.-]|$)|o[134](?:-|$))/.test(model)?{reasoning:{effort:!grading&&/^gpt-(?:5\.6|6)-luna(?:-|$)/.test(model)?'none':'low'}}:{})};const reservation=this.reserveBudget(c,prompt,payload.max_output_tokens);let d;try{d=await this.remote('https://api.openai.com/v1/responses',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify(payload),signal:prompt.signal});this.finishBudget(reservation,d.usage);}catch(error){this.finishBudget(reservation,['400','401','402','403','404','429'].includes(error.code)?{input_tokens:0,output_tokens:0}:null);throw error;}return withGradeProvenance(responseJSON(d,'OpenAI'),prompt,d.model,payload.instructions,payload.input);}if(provider==='gemini'){const d=await this.remote('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent',{method:'POST',headers:{'x-goog-api-key':key,'Content-Type':'application/json'},body:JSON.stringify({systemInstruction:{parts:[{text:prompt.system}]},contents:[{role:'user',parts:[{text:prompt.user}]}],generationConfig:{temperature:0.15,maxOutputTokens:outputLimit??8000,responseMimeType:'application/json'}})});return withGradeProvenance(parse(d.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('')),prompt,d.modelVersion);}const d=await this.remote(provider==='groq'?'https://api.groq.com/openai/v1/chat/completions':'https://openrouter.ai/api/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},signal:prompt.signal,body:JSON.stringify({model,messages:[{role:'system',content:prompt.system},{role:'user',content:prompt.user}],temperature:0.15,...(provider==='groq'?{max_completion_tokens:outputLimit??8000}:{max_tokens:outputLimit??8000}),response_format:{type:'json_object'}})});return withGradeProvenance(parse(d.choices?.[0]?.message?.content),prompt,d.model);}
  async chain(work,ids,kind='text',configuration){const c=configuration||this.config(),attempts=[],configured=(ids||c.order).filter(id=>!!c.keys[id]),primary=configured[0]?{provider:configured[0],model:this.routeModel(c,configured[0],kind)}:null;for(const id of c.automaticFallback===false?configured.slice(0,1):configured){const bucket=(ids?ids.join('>'):'text')+':'+id;if(this.cooldown[bucket]>Date.now()){attempts.push({provider:id,model:this.routeModel(c,id,kind),code:'cooldown',reason:this.cooldownReasons[bucket]||'rate_or_quota',retryAt:this.cooldown[bucket]});continue;}try{const result=await work(id,c),routing={primary,selected:{provider:id,model:this.routeModel(c,id,kind)},switched:attempts.length>0,attempts:[...attempts]};routing.notice=routing.switched?this.routeNotice(routing):'';if(result.assessment)result.assessment.routing=routing;if(result.hint)result.hint.routing=routing;if(result.transcript)result.transcript.routing=routing;return {...result,attempts,routing};}catch(e){const code=e.code||'invalid_response',reason=e.reason||code,attempt={provider:id,model:this.routeModel(c,id,kind),code,reason};if(['429','402','401','403'].includes(code)){this.cooldown[bucket]=e.retryAt||Date.now()+60000;this.cooldownReasons[bucket]=reason;attempt.retryAt=this.cooldown[bucket];}attempts.push(attempt);}}const error=new AIError(attempts.length?'All configured providers failed ('+attempts.map(a=>a.provider+': '+a.code).join(', ')+'). '+this.routeNotice({primary,selected:null,attempts})+(c.automaticFallback===false?' Automatic fallback is off.':''):(c.order.length===1&&c.order[0]==='opencode-go'?'Add your OpenCode Go key in Recall settings.':'Connect a provider key in AI settings.'),'all_failed');error.routing={primary,selected:null,switched:false,attempts,notice:attempts.length?this.routeNotice({primary,selected:null,attempts}):''};throw error;}
  cacheFile(){return path.join(this.root,'modules','english','ai-answer-cache.json');}
  readCache(){try{const value=JSON.parse(fs.readFileSync(this.cacheFile(),'utf8'));return value.version===1&&value.entries&&typeof value.entries==='object'&&!Array.isArray(value.entries)?value.entries:{};}catch{return {};}}
  writeCache(additions){try{const entries={...this.readCache(),...additions},keep=Object.entries(entries).filter(([key,value])=>/^[a-f0-9]{64}$/.test(key)&&value&&typeof value==='object').sort((a,b)=>(b[1].at||0)-(a[1].at||0)).slice(0,2000),file=this.cacheFile(),tmp=file+'.'+process.pid+'-'+crypto.randomBytes(4).toString('hex')+'.tmp';fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(tmp,JSON.stringify({version:1,entries:Object.fromEntries(keep)}),{mode:0o600});fs.renameSync(tmp,file);return true;}catch{return false;}}
  textCacheConfig(c){const models={...c.models},order=c.keys.openai?c.order:c.order.filter(id=>id!=='openai');if(!c.keys.openai)delete models.openai;if(!order.includes('opencode-go'))delete models['opencode-go'];return {models,order,...(c.reasoningEffort?{reasoningEffort:c.reasoningEffort}:{}),...(c.maxOutputTokens?{maxOutputTokens:c.maxOutputTokens}:{})};}
- gradeKey(bundle,answer,c){const task={...answer,key:'answer'};delete task.previousFeedback;delete task.learningContext;const prompt=P.gradePrompt({...bundle,answers:[task]});return crypto.createHash('sha256').update(JSON.stringify({schema:2,system:prompt.system,context:JSON.parse(prompt.user),...this.textCacheConfig(c)})).digest('hex');}
+  gradeEvidence(response,prompt,config,provider){
+   const captured=response?.[gradeProvenance];
+   return {
+    model:captured?.model||config.models[provider],
+    systemPrompt:journalPrompt(captured?.systemPrompt??prompt.system,config.keys),
+    gradingInput:journalPrompt(captured?.gradingInput??prompt.user,config.keys),
+   };
+  }
+  gradePrompt(bundle){const prompt=P.gradePrompt(bundle);return bundle.area==='reading'?{...prompt,system:prompt.system+' '+READING_GRADE_RULE}:prompt;}
+  gradeKey(bundle,answer,c){const task={...answer,key:'answer'};delete task.previousFeedback;delete task.learningContext;const prompt=this.gradePrompt({...bundle,answers:[task]});return crypto.createHash('sha256').update(JSON.stringify({schema:3,system:prompt.system,context:JSON.parse(prompt.user),...this.textCacheConfig(c)})).digest('hex');}
  async grade(bundle,configuration){
   if(!bundle||!Array.isArray(bundle.answers)||!bundle.answers.length||bundle.answers.length>10)throw Error('Invalid assessment bundle.');
   const c=configuration||this.requestConfig(bundle,this.config()),cache=this.readCache(),hits=new Map(),pending=[],keys=new Map();
-  for(const answer of bundle.answers){const key=this.gradeKey(bundle,answer,c);keys.set(answer.key,key);const entry=cache[key];if(entry&&IDS.includes(entry.provider)&&typeof entry.model==='string')try{const checked=P.validateGrade({answers:[{...entry.answer,key:answer.key}]},{...bundle,answers:[answer]});hits.set(answer.key,{...checked.answers[0],cached:true,cachedAt:entry.at,provider:entry.provider,model:entry.model,routing:entry.routing});continue;}catch{}pending.push(answer);}
+   for(const answer of bundle.answers){const key=this.gradeKey(bundle,answer,c);keys.set(answer.key,key);const entry=cache[key];if(entry&&IDS.includes(entry.provider)&&typeof entry.model==='string')try{const checked=P.validateGrade({answers:[{...entry.answer,key:answer.key}]},{...bundle,answers:[answer]});hits.set(answer.key,{...checked.answers[0],cached:true,cachedAt:entry.at,provider:entry.provider,model:entry.model,routing:entry.routing,systemPrompt:entry.systemPrompt,gradingInput:entry.gradingInput});continue;}catch{}pending.push(answer);}
   let result={attempts:[]},overview,cacheWarning=false,saved=hits.size;
   const attempts=[],fresh=new Map();
   const assessBatch=async(answers,withOverview)=>{
@@ -126,20 +151,20 @@ class EnglishAI{
     const feedback=hits.get(key);return {key,...(feedback?{feedback:{score:feedback.score,passed:feedback.passed,summary:feedback.summary.slice(0,300)}}:{})};
    }):undefined};
    try{
-    const prompt={...P.gradePrompt(partial),maxOutputTokens:answers.length*1600+(withOverview?600:0)};
-    result=await this.chain(async(id,config)=>{
-     const validation={...partial,answers,requireTeaching:true};
-     const raw=await this.generate(id,prompt,config);let assessment;
-     try{assessment=P.validateGrade(raw,validation);}
-     catch{
-      if(['openai','opencode-go'].includes(id)&&/\bluna\b/i.test(config.models[id])){
-       const retry={...prompt,system:prompt.system+' The prior assessment failed validation. Use each exact input key once, include integer rubric scores and the required teaching fields, and quote only exact substrings. If uncertain whether a quote matches, omit that correction.'};
-       const repaired=await this.generate(id,retry,config);
-       try{assessment=P.validateGrade(repaired,validation);}catch{}
+      const prompt={...this.gradePrompt(partial),recordGradeProvenance:true,maxOutputTokens:answers.length*1600+(withOverview?600:0)};
+     result=await this.chain(async(id,config)=>{
+      const validation={...partial,answers,requireTeaching:true};
+      let usedPrompt=prompt,raw=await this.generate(id,usedPrompt,config),assessment;
+      try{assessment=P.validateGrade(raw,validation);}
+      catch{
+       if(['openai','opencode-go'].includes(id)&&/\bluna\b/i.test(config.models[id])){
+        const retry={...prompt,system:prompt.system+' The prior assessment failed validation. Use each exact input key once, include integer rubric scores and the required teaching fields, and quote only exact substrings. If uncertain whether a quote matches, omit that correction.'};
+        raw=await this.generate(id,retry,config);usedPrompt=retry;
+        try{assessment=P.validateGrade(raw,validation);}catch{}
+       }
+       if(!assessment){const error=new AIError('The assessment did not match the required rubric or evidence.','invalid_response');error.reason='invalid_grade';throw error;}
       }
-      if(!assessment){const error=new AIError('The assessment did not match the required rubric or evidence.','invalid_response');error.reason='invalid_grade';throw error;}
-     }
-     return {assessment:{...assessment,provider:id,model:config.models[id],lessonId:bundle.lessonId}};
+      return {assessment:{...assessment,provider:id,...this.gradeEvidence(raw,usedPrompt,config,id),lessonId:bundle.lessonId}};
     },undefined,'text',c);
    }catch(error){
     const failed=error.routing?.attempts||[];
@@ -155,9 +180,9 @@ class EnglishAI{
    overview=result.assessment.blockOverview||overview;
    const updates={};
    for(const answer of result.assessment.answers){
-    const row={...answer,cached:false,provider:result.assessment.provider,model:result.assessment.model,routing:result.routing};
-    fresh.set(answer.key,row);
-    updates[keys.get(answer.key)]={at:Date.now(),provider:row.provider,model:row.model,routing:row.routing,answer};
+     const row={...answer,cached:false,provider:result.assessment.provider,model:result.assessment.model,routing:result.routing,systemPrompt:result.assessment.systemPrompt,gradingInput:result.assessment.gradingInput};
+     fresh.set(answer.key,row);
+     updates[keys.get(answer.key)]={at:Date.now(),provider:row.provider,model:row.model,routing:row.routing,systemPrompt:row.systemPrompt,gradingInput:row.gradingInput,answer:answer};
    }
    if(this.writeCache(updates))saved+=result.assessment.answers.length;else cacheWarning=true;
   };
@@ -165,14 +190,14 @@ class EnglishAI{
   catch(error){if(saved)error.message+=' Saved feedback for '+saved+' of '+bundle.answers.length+' answers. Check again for the remaining answers.';throw error;}
   const rows=bundle.answers.map(answer=>hits.get(answer.key)||fresh.get(answer.key));
   const assessment=P.validateGrade({answers:rows},bundle),providers=[...new Set(rows.map(r=>r.provider))],models=[...new Set(rows.map(r=>r.model))];
-  assessment.answers=assessment.answers.map((answer,i)=>({...answer,cached:rows[i].cached,provider:rows[i].provider,model:rows[i].model,...(rows[i].routing?{routing:rows[i].routing}:{}),...(rows[i].cachedAt?{cachedAt:rows[i].cachedAt}:{})}));
+   assessment.answers=assessment.answers.map((answer,i)=>({...answer,cached:rows[i].cached,provider:rows[i].provider,model:rows[i].model,systemPrompt:rows[i].systemPrompt,gradingInput:rows[i].gradingInput,...(rows[i].routing?{routing:rows[i].routing}:{}),...(rows[i].cachedAt?{cachedAt:rows[i].cachedAt}:{})}));
   assessment.provider=providers.length===1?providers[0]:'mixed';assessment.model=models.join(' + ').slice(0,250);assessment.lessonId=bundle.lessonId;const savedRoute=rows.find(r=>r.routing?.switched)?.routing;if(result.routing)assessment.routing=result.routing;else if(savedRoute)assessment.routing={...savedRoute,cached:true};assessment.cache={reused:hits.size,checked:pending.length,total:rows.length};
   const overviewKey=this.overviewKey(bundle,assessment.answers,c);
   overview=overview||cache[overviewKey]?.overview;
   if(overview){try{const checked=Coaching.validateOverview({summary:overview.summary,strengths:overview.strengthEvidence,weaknesses:overview.weaknesses,nextStep:overview.nextStep},bundle.answers.map(a=>a.key));assessment.conclusion={...assessment.conclusion,...checked};if(!cache[overviewKey]?.overview&&!this.writeCache({[overviewKey]:{at:Date.now(),overview:checked,provider:assessment.provider,model:assessment.model}}))cacheWarning=true;}catch{}}
   if(!assessment.conclusion.source)assessment.conclusion.source='derived';
   if(cacheWarning)assessment.cache.warning='The new results could not be cached on disk. Your assessment is still available.';
-  const dir=path.join(this.root,'modules/english/ai-reports');fs.mkdirSync(dir,{recursive:true});fs.writeFileSync(path.join(dir,Date.now()+'-'+crypto.randomBytes(4).toString('hex')+'.json'),JSON.stringify(assessment));return {...result,attempts,assessment};
+  const dir=path.join(this.root,'modules/english/ai-reports');fs.mkdirSync(dir,{recursive:true});fs.writeFileSync(path.join(dir,Date.now()+'-'+crypto.randomBytes(4).toString('hex')+'.json'),JSON.stringify({...assessment,answers:assessment.answers.map(({systemPrompt,gradingInput,...row})=>row)}));return {...result,attempts,assessment};
  }
  overviewKey(bundle,rows,c){return crypto.createHash('sha256').update(JSON.stringify({type:'section-overview-v1',lesson:bundle.lessonId,area:bundle.area,work:bundle.answers.map(a=>({key:a.key,task:a.task,text:a.text})),feedback:rows.map(r=>({key:r.key,score:r.score,passed:r.passed,summary:r.summary,corrections:r.corrections,conclusion:r.conclusion})),...this.textCacheConfig(c)})).digest('hex');}
  async conclude(bundle,rows,configuration){const c=configuration||this.requestConfig(bundle,this.config()),key=this.overviewKey(bundle,rows,c),entry=this.readCache()[key];let result;let reusable;try{if(entry?.overview)reusable=Coaching.validateOverview({summary:entry.overview.summary,strengths:entry.overview.strengthEvidence,weaknesses:entry.overview.weaknesses,nextStep:entry.overview.nextStep},bundle.answers.map(a=>a.key));}catch{}if(reusable){result={overview:reusable,provider:entry.provider,model:entry.model,cached:true};}else{result=await this.chain(async(id,c)=>({overview:Coaching.validateOverview((await this.generate(id,Coaching.overviewPrompt(bundle,rows),c)).blockOverview,bundle.answers.map(a=>a.key)),provider:id,model:c.models[id]}),undefined,'text',c);this.writeCache({[key]:{at:Date.now(),overview:result.overview,provider:result.provider,model:result.model}});}return {...result,blockSummary:{snapshot:Coaching.snapshot(bundle.answers),checkedAt:new Date().toISOString(),provider:result.provider,model:result.model,conclusion:{...P.blockConclusion(rows),...result.overview}}};}

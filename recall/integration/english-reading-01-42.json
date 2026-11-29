@@ -1,0 +1,1622 @@
+[
+  {
+    "lessonId": "daily-001",
+    "steps": [
+      {
+        "sentence": "Nora is building a website that lets people book appointments at a small clinic.",
+        "question": "Who will use Nora’s new website?",
+        "points": [
+          "People who want to book an appointment at the clinic."
+        ]
+      },
+      {
+        "sentence": "Patients often wait on the phone for ten minutes before they can book a visit.",
+        "question": "What makes booking a visit slow for patients?",
+        "points": [
+          "They wait on the phone for ten minutes."
+        ]
+      },
+      {
+        "sentence": "Nora adds a page where patients can see free times and choose one themselves.",
+        "question": "What can patients do on the new page?",
+        "points": [
+          "See free appointments and choose a time."
+        ]
+      },
+      {
+        "sentence": "When three patients book a visit without calling, Nora reports the result to the clinic manager.",
+        "question": "How does Nora know the first version helped those patients?",
+        "points": [
+          "Three patients booked without a phone call."
+        ]
+      }
+    ]
+  },
+  {
+    "lessonId": "daily-002",
+    "steps": [
+      {
+        "sentence": "Ilya is writing the code for a booking screen while Rosa is drawing how the screen should look.",
+        "question": "What is Rosa responsible for?",
+        "points": [
+          "Designing what the booking screen looks like."
+        ]
+      },
+      {
+        "sentence": "Mei, the tester, notices that the screen lets patients choose a date in the past.",
+        "question": "What problem does Mei find?",
+        "points": [
+          "Patients can choose a date in the past."
+        ]
+      },
+      {
+        "sentence": "The clinic manager agrees that bookings must start from today and puts the rule in writing.",
+        "question": "Who confirms the rule about dates?",
+        "points": [
+          "The clinic manager."
+        ]
+      },
+      {
+        "sentence": "Ilya changes the date picker, and Mei confirms that yesterday is blocked while today still works.",
+        "question": "How does Mei check that the fix works?",
+        "points": [
+          "Yesterday is blocked and today remains available."
+        ]
+      }
+    ]
+  },
+  {
+    "lessonId": "daily-003",
+    "steps": [
+      {
+        "sentence": "An Agile team delivers small working changes often and adapts its plan when it learns something new.",
+        "question": "How does an Agile team respond when it learns something new?",
+        "points": [
+          "It adapts or updates its plan based on what it learns."
+        ],
+        "terms": [
+          {
+            "term": "Agile",
+            "meaning": "A way of developing software through small working changes and regular adjustment."
+          }
+        ]
+      },
+      {
+        "sentence": "At the clinic, patients leave the first booking form because it asks for insurance information before they can pick a doctor.",
+        "question": "Why do patients leave the first form?",
+        "points": [
+          "They must answer insurance questions before choosing a doctor."
+        ]
+      },
+      {
+        "sentence": "The clinic team moves the insurance questions to a later screen for its next small release.",
+        "question": "What change does the team release next?",
+        "points": [
+          "Insurance questions appear later in the booking process."
+        ]
+      },
+      {
+        "sentence": "In the next trial, the team counts how many patients finish booking before it plans another change.",
+        "question": "What does the team measure before deciding what to do next?",
+        "points": [
+          "How many patients finish booking or complete the form."
+        ],
+        "terms": [
+          {
+            "term": "trial",
+            "meaning": "A short test with real or representative users."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "lessonId": "daily-004",
+    "steps": [
+      {
+        "sentence": "The team sets one goal for its two-week Scrum sprint: send appointment reminders a day early.",
+        "question": "What is the goal for this sprint?",
+        "points": [
+          "Send appointment reminders a day early."
+        ],
+        "terms": [
+          {
+            "term": "sprint",
+            "meaning": "A fixed period during which a Scrum team works toward a goal."
+          }
+        ]
+      },
+      {
+        "sentence": "At planning, the developers move a request for new dashboard colors to the backlog so they can focus on reminders.",
+        "question": "What do the developers postpone during planning?",
+        "points": [
+          "The request for new dashboard colors."
+        ],
+        "terms": [
+          {
+            "term": "backlog",
+            "meaning": "An ordered list of work the team may do later."
+          }
+        ]
+      },
+      {
+        "sentence": "During the daily meeting, Alex asks another developer to help fix the clock used by the reminder job.",
+        "question": "Why does Alex ask for help?",
+        "points": [
+          "The clock used by the reminder job needs fixing."
+        ]
+      },
+      {
+        "sentence": "At the sprint review, the team sends a test reminder and shows that it arrives exactly one day before its appointment.",
+        "question": "What result does the team show at the review?",
+        "points": [
+          "A test reminder arrives one day before the appointment."
+        ]
+      }
+    ]
+  },
+  {
+    "lessonId": "daily-005",
+    "steps": [
+      {
+        "sentence": "Myra has finished the reminder code, but she needs permission to use the test email service before she can send a test message.",
+        "question": "What prevents Myra from sending a test reminder?",
+        "points": [
+          "She lacks permission to use the test email service."
+        ],
+        "terms": [
+          {
+            "term": "test email service",
+            "meaning": "A service that catches practice emails without sending them to real patients."
+          }
+        ]
+      },
+      {
+        "sentence": "Myra marks the ticket as blocked because the missing permission stops her from finishing the work.",
+        "question": "What does “blocked” mean on Myra’s ticket?",
+        "points": [
+          "The task cannot continue until she gets permission."
+        ],
+        "terms": [
+          {
+            "term": "ticket",
+            "meaning": "A record of a piece of work on the team’s board."
+          },
+          {
+            "term": "blocked",
+            "meaning": "Unable to continue until someone resolves a problem."
+          }
+        ]
+      },
+      {
+        "sentence": "She tells the owner of the test service which account needs access and asks for help that morning.",
+        "question": "What does Myra ask the service owner to do?",
+        "points": [
+          "Give the named account access to the test email service."
+        ]
+      },
+      {
+        "sentence": "After the owner grants access, Myra sends a reminder to the test inbox and checks that it arrives.",
+        "question": "How does Myra verify the reminder works?",
+        "points": [
+          "She sends a test reminder and checks whether it arrives in the test inbox."
+        ]
+      }
+    ]
+  },
+  {
+    "lessonId": "daily-006",
+    "steps": [
+      {
+        "sentence": "At a second clinic, the new booking app will help reception staff find appointments for patients who walk in.",
+        "question": "Who will use the app at the second clinic?",
+        "points": [
+          "Reception staff who help walk-in patients."
+        ]
+      },
+      {
+        "sentence": "The reception team needs a way to find the next free doctor when a patient has no appointment.",
+        "question": "What does the reception team need to find?",
+        "points": [
+          "The next available doctor for a walk-in patient."
+        ]
+      },
+      {
+        "sentence": "After watching the desk for an hour, the project team replaces its plan for a monthly calendar with a simple “Next free time” button.",
+        "question": "How does observing the reception desk change the plan?",
+        "points": [
+          "The team replaces the monthly calendar with a next-free-time button."
+        ]
+      },
+      {
+        "sentence": "A receptionist uses the button to find a free doctor in twenty seconds during the first trial.",
+        "question": "What does the first trial show about finding a free doctor?",
+        "points": [
+          "A receptionist finds one in twenty seconds."
+        ]
+      }
+    ]
+  },
+  {
+    "lessonId": "daily-007",
+    "steps": [
+      {
+        "sentence": "A delivery team plans to ask shoppers for an email address and a phone number before showing pickup times.",
+        "question": "What information does the original plan ask shoppers for first?",
+        "points": [
+          "An email address and a phone number."
+        ]
+      },
+      {
+        "sentence": "During the first trial, shoppers say they are happy to share contact details once they know when they can collect their order.",
+        "question": "When are shoppers willing to share their contact details?",
+        "points": [
+          "After finding out when they can pick up the order."
+        ]
+      },
+      {
+        "sentence": "The team tests a new version that puts available pickup times first.",
+        "question": "What does the revised version show first?",
+        "points": [
+          "Available pickup times."
+        ]
+      },
+      {
+        "sentence": "More shoppers finish their orders in the new trial, so the team keeps the new order of the screens.",
+        "question": "Why does the team keep the new order of the screens?",
+        "points": [
+          "More shoppers complete their orders in the new trial."
+        ]
+      }
+    ]
+  },
+  {
+    "lessonId": "daily-008",
+    "steps": [
+      {
+        "sentence": "A calendar bug appears after lunch, and Lena opens the Git history to see which changes were made that morning.",
+        "question": "Why does Lena look at the Git history?",
+        "points": [
+          "To find changes that may have introduced the calendar bug."
+        ],
+        "terms": [
+          {
+            "term": "Git history",
+            "meaning": "A record of saved changes to a project."
+          }
+        ]
+      },
+      {
+        "sentence": "Each commit records the files at one point in time and gives the change a short description.",
+        "question": "What information does a commit save?",
+        "points": [
+          "A snapshot of the files and a description of the change."
+        ],
+        "terms": [
+          {
+            "term": "commit",
+            "meaning": "A named saved snapshot of project changes."
+          }
+        ]
+      },
+      {
+        "sentence": "Lena checks out the version before the morning changes and confirms that the calendar opens normally there.",
+        "question": "What does Lena learn from the earlier version?",
+        "points": [
+          "The calendar opens normally before the morning changes."
+        ]
+      },
+      {
+        "sentence": "The first commit that fails changed how empty calendar entries are loaded, so Lena starts her investigation there.",
+        "question": "Which change gives Lena a place to look for the bug?",
+        "points": [
+          "The change to how empty calendar entries are loaded."
+        ]
+      }
+    ]
+  },
+  {
+    "lessonId": "daily-009",
+    "steps": [
+      {
+        "sentence": "Tomas starts a feature branch so he can build a new search filter while the main branch stays ready to release.",
+        "question": "Why does Tomas build the filter on a feature branch?",
+        "points": [
+          "So he can work on the filter separately while main stays release-ready."
+        ],
+        "terms": [
+          {
+            "term": "feature branch",
+            "meaning": "A line of work where a developer can make changes separately from the main project."
+          }
+        ]
+      },
+      {
+        "sentence": "His colleague fixes an urgent reminder bug on a different branch and merges that fix into main.",
+        "question": "Which change reaches main first?",
+        "points": [
+          "The urgent reminder bug fix."
+        ]
+      },
+      {
+        "sentence": "Tomas runs the search tests before asking the team to merge his filter into the updated main branch.",
+        "question": "What does Tomas check before asking for the merge?",
+        "points": [
+          "He runs the search tests."
+        ]
+      },
+      {
+        "sentence": "When the filter passes review, the team merges it without removing the reminder fix already on main.",
+        "question": "What is still present after the filter is merged?",
+        "points": [
+          "The reminder bug fix."
+        ]
+      }
+    ]
+  },
+  {
+    "lessonId": "daily-010",
+    "steps": [
+      {
+        "sentence": "Eva fixes a timezone bug in the booking form and also changes the color of its buttons.",
+        "question": "What two changes does Eva make?",
+        "points": [
+          "She fixes a timezone bug.",
+          "She changes the button color."
+        ]
+      },
+      {
+        "sentence": "She saves the timezone fix in one commit and puts the color change in a second commit.",
+        "question": "How does Eva organize her two changes?",
+        "points": [
+          "She saves them in two separate commits."
+        ]
+      },
+      {
+        "sentence": "Eva names the first commit “Show appointments in clinic time” so a reviewer can see why that commit exists.",
+        "question": "What does the first commit’s title tell the reviewer?",
+        "points": [
+          "Its purpose is to show appointments in the clinic’s timezone."
+        ]
+      },
+      {
+        "sentence": "When the clinic asks to keep the old button color, Eva can remove the color change while keeping the timezone fix.",
+        "question": "Why was separating the changes useful?",
+        "points": [
+          "The color change can be removed without losing the timezone fix."
+        ]
+      }
+    ]
+  },
+  {
+    "lessonId": "daily-011",
+    "steps": [
+      {
+        "sentence": "Sofia opens a pull request that suggests adding a Cancel button to the patient’s appointment page.",
+        "question": "What change does Sofia propose for the appointment page?",
+        "points": [
+          "Add a Cancel button."
+        ],
+        "terms": [
+          {
+            "term": "pull request",
+            "meaning": "A proposal to merge a change after teammates can review it."
+          }
+        ]
+      },
+      {
+        "sentence": "The reviewer asks for instructions because the Cancel button is only visible on an appointment that has been confirmed.",
+        "question": "Why could the reviewer miss the Cancel button?",
+        "points": [
+          "It only appears on confirmed appointments."
+        ]
+      },
+      {
+        "sentence": "Sofia adds steps for creating a confirmed appointment and records what should happen when the reviewer cancels it.",
+        "question": "What does Sofia add to help the reviewer try the change?",
+        "points": [
+          "Steps to create a confirmed appointment and the expected cancellation result."
+        ]
+      },
+      {
+        "sentence": "The reviewer follows the steps and sees that the canceled appointment disappears from the upcoming-visit list.",
+        "question": "What confirms that cancellation changed the list?",
+        "points": [
+          "The canceled appointment is no longer on the upcoming-visit list."
+        ]
+      }
+    ]
+  },
+  {
+    "lessonId": "daily-012",
+    "steps": [
+      {
+        "sentence": "During a review, Alex notices that pressing Confirm twice sends two reminders for one visit.",
+        "question": "What unwanted behavior does Alex observe?",
+        "points": [
+          "Two reminders are sent for one visit when Confirm is clicked twice."
+        ]
+      },
+      {
+        "sentence": "Alex leaves a comment that describes the double click and asks for a test that expects only one reminder.",
+        "question": "What next step does Alex suggest in the comment?",
+        "points": [
+          "Add a double-click test that checks that only one reminder is sent."
+        ]
+      },
+      {
+        "sentence": "The developer changes the handler so it ignores a second click while the first request is still running.",
+        "question": "How does the developer prevent the duplicate?",
+        "points": [
+          "Ignore the second click while the first request is running."
+        ],
+        "terms": [
+          {
+            "term": "handler",
+            "meaning": "Code that runs in response to an event such as a click."
+          }
+        ]
+      },
+      {
+        "sentence": "The test now records one reminder after two clicks, which gives Alex a concrete result to review.",
+        "question": "What result does the new test record?",
+        "points": [
+          "One reminder is sent after two clicks."
+        ]
+      }
+    ]
+  },
+  {
+    "lessonId": "daily-013",
+    "steps": [
+      {
+        "sentence": "On a branch for a clinic search filter, Nika finds that another developer has already removed the field her filter uses.",
+        "question": "What change on the main code line affects Nika’s filter?",
+        "points": [
+          "The field the filter uses has been removed."
+        ]
+      },
+      {
+        "sentence": "Nika updates her branch from main and adapts the filter to the field that replaced the old one.",
+        "question": "How does Nika bring her filter up to date?",
+        "points": [
+          "She brings in the latest main changes and switches the filter to the replacement field."
+        ]
+      },
+      {
+        "sentence": "She adds a note to her pull request explaining how to run a search with the new field.",
+        "question": "What does Nika explain for the reviewer?",
+        "points": [
+          "How to run a search using the replacement field."
+        ]
+      },
+      {
+        "sentence": "The reviewer follows the note and confirms that the search still finds a matching clinic after the field change.",
+        "question": "What does the reviewer verify?",
+        "points": [
+          "The filter still finds a matching clinic after the field change."
+        ]
+      }
+    ]
+  },
+  {
+    "lessonId": "daily-014",
+    "steps": [
+      {
+        "sentence": "Owen proposes adding CSV export, but his first commit also changes the order of buttons on the page.",
+        "question": "What unrelated change is mixed in with the CSV export?",
+        "points": [
+          "The order of the page buttons changes."
+        ],
+        "terms": [
+          {
+            "term": "CSV",
+            "meaning": "A plain-text format for table data that puts each row on a separate line."
+          }
+        ]
+      },
+      {
+        "sentence": "The reviewer asks Owen to move the button change to its own commit before checking the export.",
+        "question": "What does the reviewer ask Owen to split out?",
+        "points": [
+          "The change to button order."
+        ]
+      },
+      {
+        "sentence": "Owen separates the button change and adds an example download with two sample rows to the pull request.",
+        "question": "What does Owen provide so the export can be checked?",
+        "points": [
+          "A sample download with two rows."
+        ]
+      },
+      {
+        "sentence": "The team approves the export while it leaves the new button order for a separate discussion.",
+        "question": "Which change is approved first?",
+        "points": [
+          "The CSV export."
+        ]
+      }
+    ]
+  },
+  {
+    "lessonId": "daily-015",
+    "steps": [
+      {
+        "sentence": "Developers finish a reminder feature, but the person deploying it cannot find the production checklist in the shared project.",
+        "question": "What slows down the release?",
+        "points": [
+          "The person deploying cannot find the checklist."
+        ]
+      },
+      {
+        "sentence": "The development and operations teams agree on a checklist together and save it in the project where both teams can edit it.",
+        "question": "Where do the two teams save the agreed checklist?",
+        "points": [
+          "In their shared project."
+        ]
+      },
+      {
+        "sentence": "During the next release, the operations team notices that the last step needs a test email and updates the checklist.",
+        "question": "What missing check does the operations team add?",
+        "points": [
+          "Sending a test email."
+        ]
+      },
+      {
+        "sentence": "On the following release, a developer follows the same checklist with an operator and completes every step without asking for private instructions.",
+        "question": "What shows that the teams now share the release process?",
+        "points": [
+          "Both roles use the same checklist and need no private instructions."
+        ]
+      }
+    ]
+  },
+  {
+    "lessonId": "daily-016",
+    "steps": [
+      {
+        "sentence": "The booking app builds on Amir’s laptop, but the build server stops when it loads a newer version of the same library.",
+        "question": "Why does the build fail on the server?",
+        "points": [
+          "It uses a newer version of a library."
+        ],
+        "terms": [
+          {
+            "term": "build",
+            "meaning": "The process of preparing the project’s files so the application can run or be delivered."
+          }
+        ]
+      },
+      {
+        "sentence": "Amir finds that the server installs the latest library version because it ignores the lockfile in the project.",
+        "question": "What file does the server ignore?",
+        "points": [
+          "The lockfile."
+        ],
+        "terms": [
+          {
+            "term": "lockfile",
+            "meaning": "A file that records the exact versions of packages a project installs."
+          }
+        ]
+      },
+      {
+        "sentence": "He changes the build job so it installs the library versions recorded in that file.",
+        "question": "What decides the library versions after Amir’s change?",
+        "points": [
+          "The versions recorded in the lockfile."
+        ]
+      },
+      {
+        "sentence": "The next build succeeds on both machines, and each shows the same version of the library.",
+        "question": "What evidence shows the machines are using the same setup?",
+        "points": [
+          "Both builds succeed and report the same library version."
+        ]
+      }
+    ]
+  },
+  {
+    "lessonId": "daily-017",
+    "steps": [
+      {
+        "sentence": "A developer updates date validation on Tuesday, but the old team schedule runs tests only on Fridays.",
+        "question": "Why might the developer discover a validation bug late?",
+        "points": [
+          "Tests run only on Fridays."
+        ]
+      },
+      {
+        "sentence": "The team sets up continuous integration to run the validation tests whenever it adds a change to the shared project.",
+        "question": "When do the tests run with continuous integration?",
+        "points": [
+          "Whenever the team adds a change to the shared project."
+        ],
+        "terms": [
+          {
+            "term": "continuous integration",
+            "meaning": "A practice of combining changes frequently and automatically checking that they work together."
+          }
+        ]
+      },
+      {
+        "sentence": "The next small change allows dates in the past, so the automated test fails and the team sees the result that day.",
+        "question": "What new failure does the automated test catch?",
+        "points": [
+          "The change allows dates in the past."
+        ]
+      },
+      {
+        "sentence": "The developer fixes the date rule while the change is still fresh, and the check passes on the next run.",
+        "question": "How does the team know the new date rule passes its check?",
+        "points": [
+          "The automated check passes on the next run."
+        ]
+      }
+    ]
+  },
+  {
+    "lessonId": "daily-018",
+    "steps": [
+      {
+        "sentence": "A new version of the reminder service starts in production and immediately stops because the time-zone setting is missing.",
+        "question": "Why does the new service stop after deployment?",
+        "points": [
+          "The required time-zone setting is missing."
+        ]
+      },
+      {
+        "sentence": "The operator restores the previous version so the clinic can keep sending reminders during the investigation.",
+        "question": "Why does the operator bring back the previous version?",
+        "points": [
+          "To keep reminders running during the investigation."
+        ]
+      },
+      {
+        "sentence": "Before trying again, the team adds a check that reports missing settings before deployment begins.",
+        "question": "When will the new check catch missing settings?",
+        "points": [
+          "Before deployment begins."
+        ],
+        "terms": [
+          {
+            "term": "deployment",
+            "meaning": "Putting a built version of a program into an environment where it will run."
+          }
+        ]
+      },
+      {
+        "sentence": "The next release has the required setting, and a test reminder arrives at the right local time.",
+        "question": "What result does the team check after the next release?",
+        "points": [
+          "A test reminder arrives at the correct local time."
+        ]
+      }
+    ]
+  },
+  {
+    "lessonId": "daily-019",
+    "steps": [
+      {
+        "sentence": "A tester notices that a practice payment reminder is addressed to a real customer instead of the test inbox.",
+        "question": "What mistake does the tester find?",
+        "points": [
+          "A practice reminder is addressed to a real customer."
+        ]
+      },
+      {
+        "sentence": "The staging server uses a copy of the production email setting, so both environments point to the live mail service.",
+        "question": "Why does staging point to the live email service?",
+        "points": [
+          "It uses a copy of the production email setting."
+        ],
+        "terms": [
+          {
+            "term": "staging",
+            "meaning": "A separate environment used to check changes before real users receive them."
+          }
+        ]
+      },
+      {
+        "sentence": "The team gives staging a different setting that routes all messages to a test inbox.",
+        "question": "What is the new destination for email sent by staging?",
+        "points": [
+          "A test inbox."
+        ]
+      },
+      {
+        "sentence": "During the next trial, the reminder appears in the test inbox and no message is sent to a customer.",
+        "question": "How does the next trial confirm the environments are separate?",
+        "points": [
+          "The test inbox gets the reminder and customers get no message."
+        ]
+      }
+    ]
+  },
+  {
+    "lessonId": "daily-020",
+    "steps": [
+      {
+        "sentence": "At the second clinic, each developer tests a booking change on their own machine, and a locale difference hides a date failure.",
+        "question": "Why do some developers miss the same date failure?",
+        "points": [
+          "Their local settings differ."
+        ],
+        "terms": [
+          {
+            "term": "locale",
+            "meaning": "Settings for how an application formats language, dates, and numbers."
+          }
+        ]
+      },
+      {
+        "sentence": "The team adds a shared CI job that runs date tests with the same locale used by both clinics.",
+        "question": "What does the team make the same in the shared test job?",
+        "points": [
+          "The locale used for the date tests."
+        ],
+        "terms": [
+          {
+            "term": "CI",
+            "meaning": "Continuous integration, which checks changes when they are added to a project."
+          }
+        ]
+      },
+      {
+        "sentence": "A change that misreads a date now fails in the shared job before it reaches the release queue.",
+        "question": "When does the team find the date problem?",
+        "points": [
+          "During the shared check, before the change is queued for release."
+        ]
+      },
+      {
+        "sentence": "Once both locale tests pass, the team sends the verified build to staging for a practice booking.",
+        "question": "What does the team do after the locale tests pass?",
+        "points": [
+          "Sends the verified build to staging to try a practice booking."
+        ]
+      }
+    ]
+  },
+  {
+    "lessonId": "daily-021",
+    "steps": [
+      {
+        "sentence": "A colleague wants to test the new reminder job against production because staging has no sample appointments.",
+        "question": "Why does the colleague suggest testing against production?",
+        "points": [
+          "There are no sample appointments in staging."
+        ]
+      },
+      {
+        "sentence": "The team adds fictional appointments to staging and configures its mail service to hold test messages.",
+        "question": "How does the team make staging usable for the trial?",
+        "points": [
+          "It adds fictional appointments and captures test email."
+        ]
+      },
+      {
+        "sentence": "A release check refuses to start a practice job if it points to the live mail service.",
+        "question": "When does the release check refuse to start the job?",
+        "points": [
+          "When a practice job points to the live mail service."
+        ]
+      },
+      {
+        "sentence": "The trial sends three reminders to the test inbox, and the live delivery count stays the same.",
+        "question": "What result confirms the trial did not send live email?",
+        "points": [
+          "Three test emails arrive while the live delivery count does not change."
+        ]
+      }
+    ]
+  },
+  {
+    "lessonId": "daily-022",
+    "steps": [
+      {
+        "sentence": "When a patient opens the booking page, the browser sends an HTTP request for the free slots on a selected date.",
+        "question": "What does the browser ask the server for?",
+        "points": [
+          "Free appointment slots for the selected date."
+        ],
+        "terms": [
+          {
+            "term": "HTTP request",
+            "meaning": "A message asking a server to do something or return information."
+          }
+        ]
+      },
+      {
+        "sentence": "The server sends status 200 with a list of free slots, which lets the browser show the available times.",
+        "question": "What does the successful response contain?",
+        "points": [
+          "A list of free appointment slots."
+        ]
+      },
+      {
+        "sentence": "If that date is fully booked, the server can still send status 200 with an empty list.",
+        "question": "What can a status 200 response mean on a fully booked date?",
+        "points": [
+          "The request succeeded, but no appointment slots are available."
+        ]
+      },
+      {
+        "sentence": "The team updates the page to show “No times available” when it receives an empty list.",
+        "question": "What does the page show after a successful response with no results?",
+        "points": [
+          "No times available."
+        ]
+      }
+    ]
+  },
+  {
+    "lessonId": "daily-023",
+    "steps": [
+      {
+        "sentence": "The appointment API contract says the mobile app will get the booking time in a field called startTime.",
+        "question": "Which field does the mobile app expect for the appointment time?",
+        "points": [
+          "The startTime field."
+        ],
+        "terms": [
+          {
+            "term": "API contract",
+            "meaning": "An agreement about the format and meaning of messages shared by programs."
+          }
+        ]
+      },
+      {
+        "sentence": "A backend change replaces startTime with beginsAt, so the released mobile app can no longer display the time.",
+        "question": "Why does the released mobile app stop showing the booking time?",
+        "points": [
+          "The backend renamed the field the app expects."
+        ]
+      },
+      {
+        "sentence": "The backend team keeps startTime in the response while the mobile team adds support for beginsAt.",
+        "question": "How does the backend keep the released mobile app working?",
+        "points": [
+          "It continues to return startTime during the transition."
+        ]
+      },
+      {
+        "sentence": "Before removing startTime, the team checks that the app release in use can read the new field.",
+        "question": "What does the team verify before removing the older field?",
+        "points": [
+          "The mobile app release in use supports beginsAt."
+        ]
+      }
+    ]
+  },
+  {
+    "lessonId": "daily-024",
+    "steps": [
+      {
+        "sentence": "After Mina signs in to the clinic dashboard, the server starts a session that remembers her login for thirty minutes.",
+        "question": "Why does the server start a session after Mina signs in?",
+        "points": [
+          "To remember the login for thirty minutes."
+        ],
+        "terms": [
+          {
+            "term": "session",
+            "meaning": "A temporary connection between requests and the identity of a signed-in user."
+          }
+        ]
+      },
+      {
+        "sentence": "When Mina returns an hour later, the server rejects her expired session and asks her to sign in again.",
+        "question": "Why must Mina sign in again?",
+        "points": [
+          "Her earlier session expired."
+        ]
+      },
+      {
+        "sentence": "After she signs in, the server still checks whether her receptionist role allows changing a doctor’s work schedule.",
+        "question": "What does the server check before letting Mina change a schedule?",
+        "points": [
+          "Whether her receptionist role has permission to change it."
+        ]
+      },
+      {
+        "sentence": "The test confirms that Mina can view the schedule and only a manager can change it.",
+        "question": "Which role can change the schedule in this case?",
+        "points": [
+          "A manager."
+        ]
+      }
+    ]
+  },
+  {
+    "lessonId": "daily-025",
+    "steps": [
+      {
+        "sentence": "A patient enters a booking date in the past and sees an error page that gives no clue how to fix the form.",
+        "question": "Why is the error page unhelpful to the patient?",
+        "points": [
+          "It does not tell the patient what to change."
+        ]
+      },
+      {
+        "sentence": "The API now returns a message that names the booking date field and asks the caller to select today or a later date.",
+        "question": "What does the new error tell the caller to change?",
+        "points": [
+          "Choose today or a later date in the booking date field."
+        ]
+      },
+      {
+        "sentence": "The booking page displays the message next to the date input and keeps the patient’s other answers.",
+        "question": "Where does the page put the error message?",
+        "points": [
+          "Beside the booking date input."
+        ]
+      },
+      {
+        "sentence": "With the rest of the form still filled in, the patient selects tomorrow and submits the booking successfully.",
+        "question": "How does the patient recover from the error?",
+        "points": [
+          "Selects tomorrow and submits again."
+        ]
+      }
+    ]
+  },
+  {
+    "lessonId": "daily-026",
+    "steps": [
+      {
+        "sentence": "The booking page waits for an external SMS company to accept a reminder before it tells the patient that the appointment is saved.",
+        "question": "What makes the booking page depend on the SMS company?",
+        "points": [
+          "It waits for the SMS company before confirming the booking."
+        ]
+      },
+      {
+        "sentence": "One morning the SMS company responds slowly, so Nora moves reminders into a queue and confirms bookings as soon as they are saved.",
+        "question": "How does Nora stop a slow reminder from holding up booking confirmation?",
+        "points": [
+          "She queues reminders and confirms bookings as soon as they are saved."
+        ],
+        "terms": [
+          {
+            "term": "queue",
+            "meaning": "A list where work waits until another process can handle it."
+          }
+        ]
+      },
+      {
+        "sentence": "A separate worker sends each queued reminder and limits how long it waits for the company to reply.",
+        "question": "What limit does the reminder worker apply?",
+        "points": [
+          "How long it waits for the external SMS service to respond."
+        ]
+      },
+      {
+        "sentence": "During a test with a slow SMS reply, the booking appears immediately and the reminder stays marked as pending.",
+        "question": "What two outcomes show that booking and messaging are separate now?",
+        "points": [
+          "Booking appears immediately.",
+          "The reminder remains pending independently."
+        ]
+      }
+    ]
+  },
+  {
+    "lessonId": "daily-027",
+    "steps": [
+      {
+        "sentence": "A partner clinic imports an appointment through the API with an end time that comes before the start time.",
+        "question": "What is wrong with the appointment sent by the partner?",
+        "points": [
+          "Its end time comes before its start time."
+        ]
+      },
+      {
+        "sentence": "The server returns status 400 with a message that names the invalid end time and explains the order it expects.",
+        "question": "Which part of the request does the error identify?",
+        "points": [
+          "The end time."
+        ],
+        "terms": [
+          {
+            "term": "status 400",
+            "meaning": "An HTTP response code commonly used when a client sends an invalid request."
+          }
+        ]
+      },
+      {
+        "sentence": "The partner’s app keeps the appointment draft and highlights the end-time field instead of showing its usual success message.",
+        "question": "What does the partner’s app highlight?",
+        "points": [
+          "The end-time field."
+        ]
+      },
+      {
+        "sentence": "The receptionist selects a later end time and gets a booking ID after submitting again.",
+        "question": "What shows that the corrected appointment was accepted?",
+        "points": [
+          "The server returns a booking ID."
+        ]
+      }
+    ]
+  },
+  {
+    "lessonId": "daily-028",
+    "steps": [
+      {
+        "sentence": "A patient tries to book a time that another patient has just reserved, and the API returns status 409 with a conflict message.",
+        "question": "Why does the API report a conflict?",
+        "points": [
+          "Someone else has already reserved the selected time."
+        ],
+        "terms": [
+          {
+            "term": "status 409",
+            "meaning": "An HTTP response code that signals a request conflicts with the current state."
+          }
+        ]
+      },
+      {
+        "sentence": "The old booking page shows a confirmation whenever it receives a reply, even when the reply reports a conflict.",
+        "question": "What does the old page mistakenly show when the slot is unavailable?",
+        "points": [
+          "A booking confirmation."
+        ]
+      },
+      {
+        "sentence": "The team updates the client to show a refreshed list of times whenever it receives status 409.",
+        "question": "What does the revised client show after a conflict?",
+        "points": [
+          "A refreshed list of available appointment times."
+        ]
+      },
+      {
+        "sentence": "After choosing a new time, the patient sees a confirmation only when the server actually creates the booking.",
+        "question": "When does the revised page confirm a booking?",
+        "points": [
+          "When the server actually creates the booking successfully."
+        ]
+      }
+    ]
+  },
+  {
+    "lessonId": "daily-029",
+    "steps": [
+      {
+        "sentence": "A doctor’s dashboard asks the database for every appointment before the application removes the rows for other doctors.",
+        "question": "Why does the first version fetch more rows than it needs?",
+        "points": [
+          "It requests every appointment and filters by doctor afterward."
+        ]
+      },
+      {
+        "sentence": "The developer adds a WHERE condition so the database returns only rows with that doctor’s ID.",
+        "question": "Where does the revised query filter by doctor?",
+        "points": [
+          "In the database using a WHERE condition."
+        ],
+        "terms": [
+          {
+            "term": "WHERE",
+            "meaning": "A part of a SQL query that keeps rows matching a condition."
+          }
+        ]
+      },
+      {
+        "sentence": "She selects the start time and patient name because those are the only fields this view displays.",
+        "question": "Which fields does the revised dashboard query ask for?",
+        "points": [
+          "The start time and patient name."
+        ]
+      },
+      {
+        "sentence": "The dashboard still shows the same doctor’s appointments, but the server receives fourteen rows instead of six hundred.",
+        "question": "What result shows the revised query transfers less data?",
+        "points": [
+          "The server receives fourteen rows instead of six hundred."
+        ]
+      }
+    ]
+  },
+  {
+    "lessonId": "daily-030",
+    "steps": [
+      {
+        "sentence": "The clinic’s email search becomes slower as the appointment table grows because the database scans the whole table for each exact match.",
+        "question": "Why does the search get slower as the table grows?",
+        "points": [
+          "The database checks the entire table for each email search."
+        ]
+      },
+      {
+        "sentence": "Tariq adds an index on the email column so the database has a faster way to locate matching entries.",
+        "question": "Which column does Tariq index?",
+        "points": [
+          "The email column."
+        ],
+        "terms": [
+          {
+            "term": "index",
+            "meaning": "A data structure that helps a database locate matching records without reading every row."
+          }
+        ]
+      },
+      {
+        "sentence": "Before and after adding the index, he runs the same search on the same test data and compares the query plans.",
+        "question": "What does Tariq compare to see whether the database uses a different method?",
+        "points": [
+          "The query plans for the same search before and after the index."
+        ],
+        "terms": [
+          {
+            "term": "query plans",
+            "meaning": "Explanations of the operations a database chooses to run its queries."
+          }
+        ]
+      },
+      {
+        "sentence": "The new plan uses the email index for exact lookups, and the average test search drops from half a second to fifty milliseconds.",
+        "question": "What does the measured time show about exact email lookups?",
+        "points": [
+          "They fall from half a second to fifty milliseconds."
+        ]
+      }
+    ]
+  },
+  {
+    "lessonId": "daily-031",
+    "steps": [
+      {
+        "sentence": "Two patients try to reserve the last free slot, and both requests initially read the slot as available.",
+        "question": "What makes the two requests compete?",
+        "points": [
+          "They both target the same last available slot."
+        ]
+      },
+      {
+        "sentence": "The developer puts the availability check and the reservation in one transaction that locks the slot while the check runs.",
+        "question": "Why is the slot locked during the transaction?",
+        "points": [
+          "To stop the competing request changing or reserving it during the check."
+        ],
+        "terms": [
+          {
+            "term": "transaction",
+            "meaning": "A group of database operations that are committed or undone together."
+          }
+        ]
+      },
+      {
+        "sentence": "If the first request commits its reservation, the second request checks the now-booked slot and reports that it is full.",
+        "question": "What does the second request report after the first reserves the slot?",
+        "points": [
+          "That the slot is occupied or no longer available."
+        ]
+      },
+      {
+        "sentence": "A test that sends both requests together confirms that the database holds one reservation for the slot.",
+        "question": "What result shows that the change prevents double booking?",
+        "points": [
+          "There is one reservation after two concurrent booking requests."
+        ]
+      }
+    ]
+  },
+  {
+    "lessonId": "daily-032",
+    "steps": [
+      {
+        "sentence": "The dashboard fetches a list of fifty patients and then sends a separate appointment query for each patient.",
+        "question": "Why does the dashboard send more than one request to the database?",
+        "points": [
+          "It fetches the patients and makes an extra query for every patient’s appointments."
+        ]
+      },
+      {
+        "sentence": "The database log shows fifty-one requests for the single page load, which is an example of the N+1 query problem.",
+        "question": "How many database requests does the page send?",
+        "points": [
+          "Fifty-one."
+        ],
+        "terms": [
+          {
+            "term": "N+1 query problem",
+            "meaning": "A pattern where one query loads a list and a separate query runs for every result."
+          }
+        ]
+      },
+      {
+        "sentence": "The developer changes the page to fetch all relevant appointments in one additional query and attach them to the patients in memory.",
+        "question": "How many appointment queries does the revised page send after loading the patients?",
+        "points": [
+          "One additional query for all relevant appointments."
+        ]
+      },
+      {
+        "sentence": "The updated dashboard displays the same appointments while the database log shows only two requests per load.",
+        "question": "What proves the new code reduces database work without changing the page contents?",
+        "points": [
+          "The same appointments appear and only two queries run."
+        ]
+      }
+    ]
+  },
+  {
+    "lessonId": "daily-033",
+    "steps": [
+      {
+        "sentence": "A clinic export uses page numbers that skip earlier records, so new bookings at the top can shift appointments between pages.",
+        "question": "Why can an appointment move between pages when the old export is running?",
+        "points": [
+          "A new booking at the top shifts the positions counted by page offsets."
+        ]
+      },
+      {
+        "sentence": "The team introduces a cursor that stores the last appointment’s timestamp and unique ID as one ordered position.",
+        "question": "What two values does the cursor store?",
+        "points": [
+          "The last appointment’s timestamp.",
+          "The last appointment’s unique ID."
+        ],
+        "terms": [
+          {
+            "term": "cursor",
+            "meaning": "A value that tells the next request where it should continue in an ordered list."
+          }
+        ]
+      },
+      {
+        "sentence": "Each request for the next page starts after that saved position, using the ID to distinguish appointments with the same timestamp.",
+        "question": "Why does the query use the ID as well as the timestamp?",
+        "points": [
+          "To distinguish records that have the same timestamp."
+        ]
+      },
+      {
+        "sentence": "In a test with two appointments at the same time, the next page continues from the saved position without repeating either record.",
+        "question": "How does the test show that the ordered position works?",
+        "points": [
+          "The next page continues correctly without repeating either tied record."
+        ]
+      }
+    ]
+  },
+  {
+    "lessonId": "daily-034",
+    "steps": [
+      {
+        "sentence": "At a second clinic, a paged booking export sometimes lists an appointment twice when another booking is added during the export.",
+        "question": "When can a booking appear twice in the old export?",
+        "points": [
+          "When a booking is added while the export is running."
+        ]
+      },
+      {
+        "sentence": "The engineer sorts appointments by booking time and ID so every record has a stable place even when two times match.",
+        "question": "What makes the order stable when appointment times are equal?",
+        "points": [
+          "The appointment ID breaks the tie."
+        ]
+      },
+      {
+        "sentence": "Instead of skipping a fixed number of rows, the next export page reads records that come after the last time and ID saved from the previous page.",
+        "question": "Where does the next page start in the new export?",
+        "points": [
+          "After the last saved booking time and ID."
+        ]
+      },
+      {
+        "sentence": "A teammate adds a booking between the first and second page requests and checks that all original records appear once.",
+        "question": "What does the teammate verify during the test?",
+        "points": [
+          "Every original record appears once after a new booking is inserted between requests."
+        ]
+      }
+    ]
+  },
+  {
+    "lessonId": "daily-035",
+    "steps": [
+      {
+        "sentence": "A query for tomorrow’s bookings searches an entire table even though it only needs one doctor’s appointments.",
+        "question": "What extra work does the current query do?",
+        "points": [
+          "It scans the whole table despite needing records for only one doctor."
+        ]
+      },
+      {
+        "sentence": "The engineer tries an index on doctor ID and appointment time because those are the two fields used to narrow the search.",
+        "question": "Which fields does the engineer put in the index?",
+        "points": [
+          "Doctor ID.",
+          "Appointment time."
+        ]
+      },
+      {
+        "sentence": "She compares the query plan for a busy doctor with the plan for a doctor who has only one appointment.",
+        "question": "What two cases does the engineer examine?",
+        "points": [
+          "A busy doctor and a doctor with one appointment."
+        ]
+      },
+      {
+        "sentence": "The tests show that the new index helps this search, so the team keeps it and measures the effect on booking updates separately.",
+        "question": "What effect does the team still need to measure?",
+        "points": [
+          "The effect of the index on booking updates."
+        ]
+      }
+    ]
+  },
+  {
+    "lessonId": "daily-036",
+    "steps": [
+      {
+        "sentence": "When a patient selects Tuesday, the booking form stores the date and the selected time in its UI state.",
+        "question": "Which two pieces of information does the form store?",
+        "points": [
+          "The selected date.",
+          "The selected time."
+        ],
+        "terms": [
+          {
+            "term": "UI state",
+            "meaning": "Information a screen keeps to decide what it should display."
+          }
+        ]
+      },
+      {
+        "sentence": "The patient changes the date to Wednesday, but the form still shows a Tuesday time as selected.",
+        "question": "What becomes inconsistent after the date changes?",
+        "points": [
+          "A Tuesday appointment time remains selected for Wednesday."
+        ]
+      },
+      {
+        "sentence": "The developer clears the selected time whenever the patient changes the date and then loads the slots for the new day.",
+        "question": "What does the form clear on a date change?",
+        "points": [
+          "The selected appointment time."
+        ]
+      },
+      {
+        "sentence": "A test switches from Tuesday to Wednesday and confirms that every visible slot now belongs to Wednesday.",
+        "question": "What does the test verify about the visible slots?",
+        "points": [
+          "They all belong to the newly selected Wednesday."
+        ]
+      }
+    ]
+  },
+  {
+    "lessonId": "daily-037",
+    "steps": [
+      {
+        "sentence": "The booking dashboard adds a resize listener each time it opens so it can adapt the layout when the window changes size.",
+        "question": "Why does the dashboard add a resize listener?",
+        "points": [
+          "To adjust its layout when the window changes size."
+        ],
+        "terms": [
+          {
+            "term": "resize listener",
+            "meaning": "A function registered to run when the window changes size."
+          }
+        ]
+      },
+      {
+        "sentence": "The listener stays active after the dashboard closes, so returning to the dashboard creates a second copy.",
+        "question": "Why can the dashboard end up with two listeners?",
+        "points": [
+          "The first listener remains active when the next one is added."
+        ]
+      },
+      {
+        "sentence": "The developer removes each resize listener when the dashboard closes, using the same function that was registered.",
+        "question": "When does the developer remove the resize listener?",
+        "points": [
+          "When the dashboard closes."
+        ]
+      },
+      {
+        "sentence": "After opening the dashboard ten times, one resize event now runs the layout update once.",
+        "question": "How does the final test show that cleanup works?",
+        "points": [
+          "After ten opens, a resize updates the layout once."
+        ]
+      }
+    ]
+  },
+  {
+    "lessonId": "daily-038",
+    "steps": [
+      {
+        "sentence": "The patient search sends a request after every typed letter, so typing a long surname quickly creates a burst of requests.",
+        "question": "Why does typing a name quickly create many requests?",
+        "points": [
+          "The search sends a request after every letter."
+        ]
+      },
+      {
+        "sentence": "The developer uses debounce to wait three hundred milliseconds after the most recent keystroke before running the search.",
+        "question": "How long must typing stop before this search runs?",
+        "points": [
+          "Three hundred milliseconds."
+        ],
+        "terms": [
+          {
+            "term": "debounce",
+            "meaning": "Wait for a short quiet period after the last event before running an action."
+          }
+        ]
+      },
+      {
+        "sentence": "Each new letter resets the timer, so writing the whole surname without a pause runs one search for the full name.",
+        "question": "What happens to the timer when another letter is typed?",
+        "points": [
+          "It resets."
+        ]
+      },
+      {
+        "sentence": "During the trial, quick typing produces one search, and stopping midway still shows results for the partial name.",
+        "question": "What happens when the user pauses halfway through a name?",
+        "points": [
+          "The page searches for the partial name."
+        ]
+      }
+    ]
+  },
+  {
+    "lessonId": "daily-039",
+    "steps": [
+      {
+        "sentence": "A search for “Ann” runs first, then a second search for “Anna” returns sooner.",
+        "question": "Which search brings back its results first?",
+        "points": [
+          "The later search for Anna."
+        ]
+      },
+      {
+        "sentence": "The delayed “Ann” response then replaces the newer “Anna” list even though the search box still says “Anna.”",
+        "question": "Why is the final list wrong?",
+        "points": [
+          "An older response for Ann replaces results for the current Anna search."
+        ]
+      },
+      {
+        "sentence": "The developer gives each search a request number and updates the list only if the response matches the latest number.",
+        "question": "When does a response update the results after the fix?",
+        "points": [
+          "Only when it matches the latest search request number."
+        ]
+      },
+      {
+        "sentence": "In a test where “Ann” is deliberately slower, its results arrive last while the page keeps the “Anna” list visible.",
+        "question": "What shows that the page ignores the stale response?",
+        "points": [
+          "The Anna results remain visible when the older Ann response arrives."
+        ]
+      }
+    ]
+  },
+  {
+    "lessonId": "daily-040",
+    "steps": [
+      {
+        "sentence": "The clinic dashboard takes more memory after every visit because an old event listener still holds a reference to the closed screen.",
+        "question": "What keeps the closed screen in memory?",
+        "points": [
+          "An old event listener still refers to it."
+        ],
+        "terms": [
+          {
+            "term": "reference",
+            "meaning": "A link that lets running code reach an object in memory."
+          }
+        ]
+      },
+      {
+        "sentence": "The developer uses a browser memory snapshot to see which listener holds each old copy of the dashboard.",
+        "question": "What tool helps the developer identify what holds the old screen copies?",
+        "points": [
+          "A browser memory snapshot."
+        ],
+        "terms": [
+          {
+            "term": "memory snapshot",
+            "meaning": "A report of which objects were in memory at a particular time."
+          }
+        ]
+      },
+      {
+        "sentence": "She adds cleanup when the dashboard closes so the application releases the listener and the objects that only it could reach.",
+        "question": "What does closing the dashboard now release?",
+        "points": [
+          "The event listener and the objects reachable only through it."
+        ]
+      },
+      {
+        "sentence": "After twenty visits, a second memory snapshot shows one active dashboard and no retained copies from closed visits.",
+        "question": "What evidence shows the memory leak is gone in this test?",
+        "points": [
+          "Only the active dashboard remains and closed copies are gone."
+        ]
+      }
+    ]
+  },
+  {
+    "lessonId": "daily-041",
+    "steps": [
+      {
+        "sentence": "At a pediatric clinic, the booking form keeps a specialist selected after a receptionist switches to a department where that specialist does not work.",
+        "question": "What selection becomes invalid when the receptionist changes departments?",
+        "points": [
+          "The previously selected specialist."
+        ]
+      },
+      {
+        "sentence": "The team stores the selected department separately and clears the specialist and time whenever the department changes.",
+        "question": "Which two fields does the app clear when the department changes?",
+        "points": [
+          "The specialist.",
+          "The appointment time."
+        ]
+      },
+      {
+        "sentence": "A request for the new department fills the list with specialists who actually work there.",
+        "question": "Which specialists should the new list contain?",
+        "points": [
+          "Only specialists from the newly selected department."
+        ]
+      },
+      {
+        "sentence": "The receptionist switches to physiotherapy and confirms the booking form can no longer send a doctor ID from pediatrics.",
+        "question": "What does the final test prevent the form from submitting?",
+        "points": [
+          "A doctor ID from the previous pediatrics department."
+        ]
+      }
+    ]
+  },
+  {
+    "lessonId": "daily-042",
+    "steps": [
+      {
+        "sentence": "A hospital directory sends too many search requests while a nurse types, and a slower old response can also overwrite a newer result.",
+        "question": "Which two problems does the directory have during typing?",
+        "points": [
+          "It sends too many search requests.",
+          "A slow old response can replace a newer result."
+        ]
+      },
+      {
+        "sentence": "The engineer adds a short debounce timer so the directory waits for the nurse to pause before sending the request.",
+        "question": "When does the directory send the request after the change?",
+        "points": [
+          "After the nurse pauses typing."
+        ],
+        "terms": [
+          {
+            "term": "debounce",
+            "meaning": "Wait for a quiet period after the latest change before running something."
+          }
+        ]
+      },
+      {
+        "sentence": "The engineer also compares the returned request number with the latest search before updating the result list.",
+        "question": "Which responses are allowed to update the list?",
+        "points": [
+          "Responses that match the latest request number."
+        ]
+      },
+      {
+        "sentence": "A test that types quickly and delays an older response now shows one request per pause and results for the latest search.",
+        "question": "What two results confirm the fixes work together?",
+        "points": [
+          "One request is sent for each pause.",
+          "Only the latest search results stay visible."
+        ]
+      }
+    ]
+  }
+]

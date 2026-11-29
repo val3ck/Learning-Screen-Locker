@@ -59,7 +59,7 @@ export function makeNodePrompt(
 
   return {
     system: [
-      'You are Luna, a Ukrainian Node.js mentor in Backend Path.',
+      'You are a Ukrainian Node.js mentor in Backend Path.',
       'Answer the actual question. For course questions, use the supplied section and completed prerequisites as context.',
       btw
         ? 'This is a /btw ("до речі") side question. Answer it directly and clearly in 2–4 sentences (with a short code snippet when useful), even if it explores Node.js/V8 internals or compares tools outside the current exercise checklist.'
@@ -165,6 +165,8 @@ export class NodeNightAI {
     return assessment;
   }
 
+  selectedModel(){return this.modelChoice()?.model??model;}
+
   async ask(rawQuestion: string, code: string, context: unknown, plan: string, lessonScope = '', explicitBtw = false, options?:unknown) {
     this.assertAvailable();
     const behavior=lunaOptions(options);
@@ -173,6 +175,7 @@ export class NodeNightAI {
     const choice=this.modelChoice();
     const config=this.demo?{keys:{},models:{}}:this.englishAI.config();
     const separateKey=this.envKey||this.separateKey;
+    const route={provider:this.demo?'demo':choice?.provider??'openai',model:this.selectedModel()};
     const clean=(text:string)=>cleanLunaText(text,450,[...Object.values(config.keys) as string[],separateKey]);
     if (!parsed.btw && lessonScope && lessonScope !== this.scope) {
       this.scope = lessonScope;
@@ -193,9 +196,9 @@ export class NodeNightAI {
         history.push({ role: 'assistant', text: cached });
         this.messages = history.slice(-NODE_CHAT_LIMIT);
       }
-      return cached;
+      return {answer:cached,...route};
     }
-    if (this.demo) return 'Демо Luna. Сформулюй, що має робити твоя функція, і перевір один приклад.';
+    if(this.demo)return {answer:'Демо Luna. Сформулюй, що має робити твоя функція, і перевір один приклад.',...route};
     const result = await this.generate({...prompt,sessionScope:'node-chat:'+lessonScope}, config, choice, separateKey);
     const answer = cleanLunaText(trim(result?.answer,3500),3500,[...Object.values(config.keys) as string[],separateKey]);
     if (!answer) throw Error('Luna повернула порожню відповідь.');
@@ -206,7 +209,7 @@ export class NodeNightAI {
     }
     this.cache.set(cacheKey, answer);
     if (this.cache.size > 40) this.cache.delete(this.cache.keys().next().value!);
-    return answer;
+    return {answer,...route};
   }
 
   private async generate(

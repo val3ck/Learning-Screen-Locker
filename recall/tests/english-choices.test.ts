@@ -17,7 +17,7 @@ test('All 84 lessons have contextual choices and gradual A2 → B1 → B2 practi
     for(const q of questions(lesson)){assert.equal(new Set(q.options).size,q.options.length);assert.ok(q.options[q.correct]);assert.ok(q.options.every(o=>!banned.test(o)));total++;longest+=Number(q.options[q.correct].length>Math.max(...q.options.filter((_,i)=>i!==q.correct).map(o=>o.length)));}
   }
   assert.ok(longest/total<0.7,'the longest answer must not reveal the key');
-  assert.equal(lessons[0].writing.targetWords,'35–60');assert.equal(lessons[83].writing.targetWords,'150–200');assert.ok(lessons[70].reading.text.split(/\s+/).length>lessons[0].reading.text.split(/\s+/).length+100);assert.equal(lessons[0].reading.questions.length,3);assert.equal(lessons[70].reading.questions.length,4);
+  assert.equal(lessons[0].writing.targetWords,'35–60');assert.equal(lessons[83].writing.targetWords,'150–200');assert.ok(lessons.every(lesson=>lesson.reading.steps?.length===4));
 });
 test('Order varies by attempt, has no run of three identical keys and remains reproducible',()=>{
   const patterns=new Set<string>(),counts=[0,0,0];
@@ -41,5 +41,8 @@ test('Updating an old frozen lesson preserves selected meanings, checks, text an
   assert.deepEqual(new EnglishController(migrated.document).document.course.activeSession,current);
 });
 test('Browser and desktop use exactly the same authored curriculum',async()=>{
-  const context={module:{exports:{}},require:(name:string)=>{if(name==='./learning.js')return Learning;assert.equal(name,'./examples.js');return examples;}};vm.runInNewContext(await readFile(new URL('../integration/english-course.cjs',import.meta.url),'utf8'),context);assert.equal(JSON.stringify((context.module.exports as any).lessons),JSON.stringify(lessons));
+  const assets=await Promise.all(['01-42','43-84'].map(async range=>JSON.parse(await readFile(new URL('../integration/english-reading-'+range+'.json',import.meta.url),'utf8'))));
+  const context={EnglishLearning:Learning,EnglishExamples:examples,EnglishReadingStories:assets.flat(),EnglishCourse:null};
+  vm.runInNewContext(await readFile(new URL('../integration/english-course.cjs',import.meta.url),'utf8'),context);
+  assert.equal(JSON.stringify((context.EnglishCourse as any).lessons),JSON.stringify(lessons));
 });

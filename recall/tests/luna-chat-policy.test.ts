@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {cleanLunaText,forLunaModel,lunaModel,lunaOptions,lunaQuestion} from '../../shared/luna-chat';
+import {chatIdentity,chatModelName,cleanLunaText,forLunaModel,lunaModel,lunaOptions,lunaQuestion} from '../../shared/luna-chat';
 
 test('Luna allows five to twenty messages including the new question, with bounded turn text',()=>{
   const history=Array.from({length:30},(_,n)=>({role:'user',text:String(n)+'a'.repeat(1000)}));
@@ -27,4 +27,18 @@ test('Luna applies a selected provider independently and removes configured keys
   assert.equal(baseline.models.groq,'default');
   assert.equal(lunaModel({provider:'unknown',model:'valid-id'}),undefined);
   assert.equal(cleanLunaText('key custom-secret',450,['custom-secret']),'key [secret removed]');
+});
+
+test('Model names and themes follow the routing ID independently of the vendor',()=>{
+  const moon=chatIdentity('gpt-6-luna');
+  const fable=chatIdentity('opencode-go/claude-fable-5');
+  assert.deepEqual(chatIdentity('openai/gpt-6-luna'),moon);
+  assert.equal(moon.name,'Luna');
+  assert.equal(fable.name,'Fable');
+  assert.notEqual(fable.icon,moon.icon);
+  assert.notEqual(fable.hue,moon.hue);
+  assert.equal(chatModelName('google/gemini-3.5-flash'), 'Gemini 3.5 Flash');
+  assert.equal(chatModelName(undefined),'AI');
+  assert.notEqual(chatIdentity('gpt-5.6-luna').hue,moon.hue);
+  assert.notEqual(chatIdentity('gpt-5.6-luna').icon,moon.icon);
 });

@@ -11,8 +11,12 @@ export const SPEAKING_RECAP_KEYS = ['action','reason','verification'] as const;
 export interface LunaMessage { role: 'user' | 'assistant'; text: string }
 export type SpeakingRecap = Partial<Record<typeof SPEAKING_RECAP_KEYS[number],string>>;
 export interface SpeakingCorrection {start:number;end:number;replacement:string;explanation:string}
-export interface SpeakingReview {score:number;reason:string;corrections:SpeakingCorrection[]}
-export interface SpeakingMessage extends LunaMessage {review?:SpeakingReview}
+export interface SpeakingReview {
+  score:number;reason:string;corrections:SpeakingCorrection[];
+  criteria?:{relevance:number;clarity:number;language:number};
+  grading?:{source:'ai'|'demo';provider?:string;model:string;systemPrompt?:string;gradingInput?:string;checkedAt:string};
+}
+export interface SpeakingMessage extends LunaMessage {review?:SpeakingReview;model?:string}
 export interface SpeakingDialogue {
   turn: number;
   clearReplies: number;
@@ -39,7 +43,9 @@ function validReview(review:SpeakingReview,text:string){
   return !!review&&Number.isInteger(review.score)&&review.score>=0&&review.score<=100&&shortText(review.reason,320)&&
     Array.isArray(review.corrections)&&review.corrections.length<=3&&review.corrections.every((fix,index,all)=>
       !!fix&&Number.isInteger(fix.start)&&Number.isInteger(fix.end)&&fix.start>=(all[index-1]?.end??0)&&fix.end>fix.start&&
-      fix.end<=text.length&&typeof fix.replacement==='string'&&fix.replacement.length<=64&&shortText(fix.explanation,280));
+      fix.end<=text.length&&typeof fix.replacement==='string'&&fix.replacement.length<=64&&shortText(fix.explanation,280))&&
+    (review.criteria===undefined||!!review.criteria&&['relevance','clarity','language'].every(key=>Number.isInteger(review.criteria?.[key as keyof typeof review.criteria])&&(review.criteria?.[key as keyof typeof review.criteria] as number)>=0&&(review.criteria?.[key as keyof typeof review.criteria] as number)<=4))&&
+    (review.grading===undefined||!!review.grading&&['ai','demo'].includes(review.grading.source)&&typeof review.grading.model==='string'&&review.grading.model.length<=300&&typeof review.grading.checkedAt==='string'&&Date.parse(review.grading.checkedAt)>0&&(review.grading.provider===undefined||typeof review.grading.provider==='string'&&review.grading.provider.length<=300)&&(review.grading.systemPrompt===undefined||typeof review.grading.systemPrompt==='string'&&review.grading.systemPrompt.length<=50000)&&(review.grading.gradingInput===undefined||typeof review.grading.gradingInput==='string'&&review.grading.gradingInput.length<=200000));
 }
 
 export function isSpeakingDialogue(value: unknown): value is SpeakingDialogue {

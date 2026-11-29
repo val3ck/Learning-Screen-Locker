@@ -38,7 +38,9 @@ function readReview(raw:any,text:string):SpeakingReview {
   }).sort((a:any,b:any)=>a.start-b.start);
   const corrections:SpeakingReview['corrections']=[];
   for(const edit of located)if(edit.start>=(corrections.at(-1)?.end??0))corrections.push(edit);
-  return {score:Math.round(score),reason:raw.reason.trim(),corrections};
+  return {score:Math.round(score),reason:raw.reason.trim(),corrections,criteria:{
+    relevance:raw.scores.relevance,clarity:raw.scores.clarity,language:raw.scores.language,
+  }};
 }
 
 const instructions=[
@@ -68,6 +70,7 @@ export async function speakWithLuna(ai:any,lesson:EnglishLesson,text:string,prev
     user:JSON.stringify({level:lesson.level,case:{facts,goal},readyAllowed:readyAvailable,finalReply,
       recap:previous?.recap??{},question:speakingQuestion(lesson,previous),reply:text}),
     maxOutputTokens:1100,
+    recordGradeProvenance:true,
     sessionScope:'english:speaking:'+attemptId,
   };
   const validate=(raw:any)=>{
@@ -79,14 +82,25 @@ export async function speakWithLuna(ai:any,lesson:EnglishLesson,text:string,prev
       hint:raw.hint.trim(),review:readReview(raw.review,text),recap:updateRecap(raw.recap,previous?.recap,text),
     };
   };
-  const result=demo?validate({
+  const result=demo?{...validate({
     status:readyAvailable?'ready':'continue',
     reply:readyAvailable?'Thanks. I can use that to decide what to do next.':'What evidence would tell you that your proposed check worked?',
     feedback:readyAvailable?'The preview conversation is complete.':'The preview moved on to verification.',
     hint:'Use one observable result to explain how you would verify the change.',
     review:{scores:{relevance:3,clarity:3,language:3},reason:'Sample feedback in the Speaking preview.',corrections:[]},
-  }):await ai.chain(async(id:string,config:any)=>validate(await ai.generate(id,prompt,config)),undefined,'text',
+  }),model:choice?.model??'gpt-6-luna'}:await ai.chain(async(id:string,config:any)=>{
+    const raw=await ai.generate(id,prompt,config);
+    return {...validate(raw),model:config.models?.[id],evidence:ai.gradeEvidence?.(raw,prompt,config,id)};
+  },undefined,'text',
     forLunaModel(ai.requestConfig({area:'speaking'},ai.config()),choice));
+  const grading={
+    source:demo?'demo' as const:'ai' as const,
+    ...(demo?{}:{provider:result.routing?.selected?.provider||result.provider||choice?.provider||'unknown'}),
+    model:result.evidence?.model||result.routing?.selected?.model||result.model||choice?.model||'unknown',
+    ...(!demo?{systemPrompt:result.evidence?.systemPrompt??prompt.system,gradingInput:result.evidence?.gradingInput??prompt.user}:{}),
+    checkedAt:new Date().toISOString(),
+  };
+  const review={...result.review,grading};
   const clearReplies=(previous?.clearReplies??0)+Number(result.status!=='clarify');
   const enough=lesson.id==='daily-004'&&clearReplies>=2&&result.status==='continue'&&!!result.recap.action&&!!result.recap.verification;
   const status=enough?'ready':finalReply&&result.status!=='ready'?'wrapped':result.status;
@@ -95,6 +109,6 @@ export async function speakWithLuna(ai:any,lesson:EnglishLesson,text:string,prev
   return {
     turn,clearReplies,status,feedback:result.feedback,hint:result.hint,recap:result.recap,
     messages:[...(previous?.messages??[{role:'assistant' as const,text:opening}]),
-      {role:'user' as const,text,review:result.review},{role:'assistant' as const,text:reply}].slice(-SPEAKING_HISTORY_LIMIT),
+      {role:'user' as const,text,review},{role:'assistant' as const,text:reply,model:result.model}].slice(-SPEAKING_HISTORY_LIMIT),
   };
 }

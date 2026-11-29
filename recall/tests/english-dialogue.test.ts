@@ -62,7 +62,8 @@ test('Speaking recap carries only confirmed excerpts and the view highlights the
   const attempt=c.document.course.activeSession!;attempt.blockIndex=5;
   const config={};
   const prompts:any[]=[];
-  const ai={config:()=>config,requestConfig:()=>config,chain:(work:any)=>work('openai',config),generate:async(_id:string,prompt:any)=>{
+  let routed='claude-fable-5';
+  const ai={config:()=>config,requestConfig:()=>config,chain:(work:any)=>work('test',{models:{test:routed}}),generate:async(_id:string,prompt:any)=>{
     prompts.push(JSON.parse(prompt.user));
     return {status:'continue',reply:'How would you verify that change?',feedback:'The next step is clear.',
       hint:'Name a measurement you could compare before and after the change.',
@@ -72,13 +73,17 @@ test('Speaking recap carries only confirmed excerpts and the view highlights the
   }};
   const first=await speakWithLuna(ai,attempt.lesson,'We should change the reminder time.');
   c.acceptSpeakingDialogue(first);
+  routed='gpt-6-luna';
   const second=await speakWithLuna(ai,attempt.lesson,'First we changes the schedule.',first);
   c.acceptSpeakingDialogue(second);
   assert.deepEqual(prompts[1].recap,{action:'change the reminder time'});
   assert.doesNotMatch(JSON.stringify(prompts[1]),/We should change the reminder time|the service is faster/);
   const html=renderLiveSpeaking(c.view(),'');
   assert.match(html,/Current question/);
-  assert.match(html,/Luna’s hint/);
+  assert.match(html,/<h2>Talk it through with .*Luna<\/strong><\/h2>/);
+  assert.match(html,/❧<\/span>Fable<\/strong>/);
+  assert.equal(second.messages.at(-1)?.model,'gpt-6-luna');
+  assert.match(html,/Tutor’s hint/);
   assert.match(html,/79\/100/);
   assert.match(html,/<mark class="en-speaking-error"[^>]*>changes<\/mark>/);
   assert.match(html,/Use change after we/);

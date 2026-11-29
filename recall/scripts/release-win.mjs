@@ -88,6 +88,7 @@ async function publish(directory){
   const env={...process.env,RECALL_TEST_EXE:executable};
   delete env.ELECTRON_RUN_AS_NODE;
   await run(['scripts/smoke-desktop.mjs'],env);
+  await run(['scripts/test-english-reading-ui.mjs'],env);
   const [exeFile,asarFile,exeSha256,archiveSha256]=await Promise.all([
     stat(executable),stat(archive),sha256(executable),sha256(archive),
   ]);
@@ -113,7 +114,7 @@ async function release(){
     await ensureDependencies(npm);
     await run([npm,'run','build']);
     await run([path.join(modules,'tsx','dist','cli.mjs'),'--test','--test-concurrency=1',
-      'tests/core.test.ts','tests/daily-focus.test.ts','tests/english*.test.ts','tests/learning-duration.test.ts','tests/track-clock.test.ts',
+      'tests/core.test.ts','tests/daily-focus.test.ts','tests/english*.test.ts','tests/curriculum-quality.test.ts','tests/learning-duration.test.ts','tests/track-clock.test.ts',
       'tests/local-release.test.ts','tests/node-night.test.ts','tests/progress.test.ts','tests/storage.test.ts','tests/folder-courses.test.ts',
     ]);
     directory=await mkdtemp(path.join(root,localPrefix));

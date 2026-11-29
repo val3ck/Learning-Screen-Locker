@@ -2,8 +2,12 @@
 // Generated from integration/english-course.cjs by scripts/sync-english-content.mjs.
 import examples from './examples';
 import * as learning from './learning';
+import earlyReading from '../../../../integration/english-reading-01-42.json';
+import laterReading from '../../../../integration/english-reading-43-84.json';
+const readingStories=[...earlyReading,...laterReading];
   'use strict';
-  const VERSION = '2.0.0';
+  const VERSION = '2.1.0';
+  const readingById=new Map(readingStories.map(story=>[story.lessonId,story.steps]));
   // Wrong choices describe plausible misunderstandings of this particular case.
   // Preserved for legacy choice-validation tests while the UI renders 100% open tasks.
   const CONTRASTS = `Project introductions|The new developer knows the users but not the team's tools.|The new developer does not know who chose the technical tools.|We introduce the tools first and leave the user discussion for later.|We describe the new features before deciding who owns each part.|A feature list explains the user problem once the tools are named.|The introduction should focus on tools before discussing who uses the app.
@@ -372,21 +376,19 @@ Circuit breakers|A circuit breaker temporarily stops calls to a failing dependen
       workflowSituation: 'You are writing a Definition of Ready (DoR) workflow note for Jira tickets showing how Design, Engineering, and QA sign off on requirements with the Feature Owner before sprint development starts.'
     },
     'Agile feedback': {
-      ukBrief: 'Agile — це ітеративна методологія розробки ПЗ, яка проводить кожну фічу через 6 чітких етапів життєвого циклу розробки (SDLC — Software Development Life Cycle): 1) Plan (планування задач спринту та вимог); 2) Design (проєктування архітектури, БД та UI); 3) Code / Implement (написання коду розробником); 4) Test / QA (автотести, перевірка багів та edge cases); 5) Deploy / Release (викочування робочого інкременту реальному замовнику чи користувачам); 6) Feedback & Iterate (збір реального зворотного зв’язку від клієнтів і оновлення плану наступного спринту). На відміну від Waterfall (де всі 6 етапів йдуть один раз лінійно протягом багатьох місяців), в Agile цей цикл із 6 етапів крутиться кожні 1–2 тижні.',
-      summary: 'Agile software development executes the 6 stages of the Software Development Life Cycle (Plan → Design → Code → Test → Deploy to Customer → Feedback & Iterate) in short, repeatable sprints rather than one rigid multi-month pass.',
+      ukBrief: 'Agile — підхід до розробки, де команда робить невеликі робочі зміни, дивиться на результат і коригує наступні кроки. Scrum — один зі способів організувати цю роботу. Планування, тести й документація допомагають команді перевіряти зміни.',
+      summary: 'Agile teams deliver small, working changes and adjust what they build next as they learn from users and from the results.',
       steps: [
-        'Stage 1 — Plan: Define the sprint goal, user stories, and acceptance criteria with stakeholders.',
-        'Stage 2 — Design: Design the UI flow, API contract, and data schema for the current increment.',
-        'Stage 3 — Code (Implement): Write clean, modular code on a feature branch for the planned story.',
-        'Stage 4 — Test (QA): Run unit, integration, and exploratory tests to catch defects early.',
-        'Stage 5 — Deploy to Customer: Release the working software increment to staging/production users.',
-        'Stage 6 — Feedback & Iterate: Measure real customer feedback and adjust the backlog for the next cycle.'
+        'Choose a small improvement that solves a real user problem.',
+        'Build and test enough of it for people to try.',
+        'Find out what works by watching the trial and talking to users.',
+        'Use that evidence to decide what to keep or change next.'
       ],
-      realWorldWhy: 'Users rarely know every requirement upfront; shipping a working increment through all 6 SDLC stages early exposes real friction before months of engineering effort are wasted.',
-      misconception: 'Agile NEVER means coding without a plan, architecture, or documentation; it means planning and documenting iteratively in every sprint cycle and updating the plan based on verified feedback.',
-      mechanism: 'To understand Agile software engineering, you must look at how it organises the six stages of the Software Development Life Cycle (SDLC): 1. Plan, 2. Design, 3. Code, 4. Test, 5. Deploy to the customer, and 6. Collect feedback to iterate. In a traditional Waterfall model, a team spends months planning and designing everything upfront before writing a single line of code or showing anything to users. In Agile, the engineering team runs all six SDLC stages inside a short 1-to-2-week iteration called a sprint, delivering a small working version of the product and using real customer feedback from Stage 6 to refine Stage 1 of the next sprint.',
-      diagContext: 'During a sprint review of the clinic booking MVP (Stage 5 & 6 of the Agile SDLC), analytics show that 65% of patients abandon the form because Stage 2 (Design) included twelve mandatory insurance fields before showing available doctors.',
-      workflowSituation: 'You are writing a Sprint Review & Iteration workflow update explaining how the team completed Stages 1–5 (Plan, Design, Code, Test, Deploy) for the booking form v1 and how customer feedback from Stage 6 will reshape the backlog for Sprint 2.'
+      realWorldWhy: 'Showing a working change early lets a team spot a problem while it is still small and affordable to fix.',
+      misconception: 'Agile still needs a plan, testing and useful documentation. Teams can adapt the plan as they learn, with or without Scrum.',
+      mechanism: 'An Agile team chooses a small, useful change, delivers it and learns from the result. Feedback helps the team decide what to do next. Scrum is one framework a team can use to organise the work.',
+      diagContext: 'In a trial at the clinic, patients leave the booking form because it asks for twelve insurance details before showing a doctor.',
+      workflowSituation: 'Write an update explaining how the team could move the insurance questions later, test the shorter booking form and use the trial to decide on their next change.'
     },
     'Scrum and sprints': {
       ukBrief: 'Scrum — це найпопулярніший фреймворк реалізації Agile, де робота організована у фіксовані часові відрізки — спринти (зазвичай 2 тижні). Процес рухається зліва направо: Product Backlog (повний пріоритезований список фіч продукту) → Sprint Planning (команда оцінює задачі, формулює єдину Sprint Goal і бере реалістичний обсяг у Sprint Backlog) → 2 тижні розробки з щоденним 15-хвилинним синхроном (Daily Scrum) → Sprint Review (демо інкременту замовнику) → Sprint Retrospective (аналіз процесу команди).',
@@ -404,19 +406,19 @@ Circuit breakers|A circuit breaker temporarily stops calls to a failing dependen
       workflowSituation: 'You are drafting a Sprint Planning summary in Jira/Slack that defines the two-week Sprint Goal for appointment reminders, lists the selected Sprint Backlog items, and moves lower-priority requests to the next sprint.'
     },
     'Tasks and blockers': {
-      ukBrief: 'Під час щоденної роботи розробника в Scrum-команді найгірша поведінка — мовчки сидіти над заблокованим таском (blocker) два дні, боячись попросити допомоги. Інженерний стандарт апдейту складається з 3 чітких пунктів: 1) Що конкретно вже зроблено й перевірено; 2) Над яким технічним кроком працюю зараз; 3) Який саме блокер зупиняє рух (наприклад, відсутні тестові API-ключі чи доступи до пісочниці) і від кого потрібна дія для розблокування.',
-      summary: 'Effective engineering status updates surface technical blockers immediately by stating completed progress, the exact current step, the blocking dependency, and the person needed to unblock it.',
+      ukBrief: 'Блокер — це конкретна перешкода, через яку робота зупинилась. У своєму апдейті скажи, що вже зробив, що саме заважає і від кого потрібна дія.',
+      summary: 'A useful status update says what is done, what stops the next step and who can help the team move forward.',
       steps: [
-        'State the concrete technical step you completed and verified.',
-        'Describe the exact integration or task you are working on right now.',
-        'Pinpoint the blocker (e.g., missing sandbox API credentials, failing upstream endpoint, unclear spec).',
-        'Tag the specific service owner or teammate with a direct request to unblock the task.'
+        'Say what you finished and what you checked.',
+        'Name the next step you were about to take.',
+        'Describe what stops you from taking that step.',
+        'Ask the person who can remove the blocker for one specific action.'
       ],
-      realWorldWhy: 'Surfacing a credential or environment blocker within two hours saves days of wasted sprint capacity and keeps dependent QA tasks on schedule.',
-      misconception: 'Saying "everything is fine, still working on it" when you are blocked by missing test credentials is a major engineering anti-pattern that hides delivery risk from the team.',
-      mechanism: 'In daily engineering workflows, tasks move across a board from To Do to In Progress, Blocked, Code Review, QA, and Done. When an external dependency such as an SMTP sandbox key or IAM role is missing, marking the ticket as Blocked and escalating immediately allows the team lead or DevOps owner to provision access.',
-      diagContext: 'A backend developer has finished writing the email reminder service code, but cannot verify SMTP delivery in the staging environment because the DevOps vault credentials have not been granted to their test account.',
-      workflowSituation: 'You are writing a concise stand-up and Jira blocker message tagging the infrastructure owner to request sandbox SMTP credentials so you can run end-to-end reminder tests before opening a pull request.'
+      realWorldWhy: 'An early update gives the team time to arrange help while other work can still move ahead.',
+      misconception: 'Writing the code and checking that it works are two different steps. Mention a blocked test even if the code is ready.',
+      mechanism: 'A blocker is something that stops the next step in a task. Mark the task Blocked and tell the person who can help what you need.',
+      diagContext: 'A developer wrote the email reminder code, but cannot test delivery because their test account cannot use the email service.',
+      workflowSituation: 'Write a short update that says what you finished and asks the owner of the test email service for access.'
     },
     'Containers': {
       ukBrief: 'Docker та контейнеризація вирішують класичну проблему «на моєму ноутбуці все працює, а на сервері падає». Контейнер (Container) пакує застосунок разом із його середовищем виконання (наприклад, Node.js конкретної версії), системними бібліотеками та мінімальним образом ОС (наприклад, легким Alpine Linux) в єдиний незмінний образ (Docker Image). На відміну від важкої віртуальної машини (VM), яка емулює власне ядро ОС і жере гігабайти RAM, Docker-контейнер використовує спільне ядро хост-системи (Linux kernel namespaces & cgroups), запускаючись за мілісекунди на будь-якому девайсі чи сервері.',
@@ -427,11 +429,25 @@ Circuit breakers|A circuit breaker temporarily stops calls to a failing dependen
         'Bundle the application source code and define the startup command (CMD ["node", "server.js"]).',
         'Build an immutable Docker image and run isolated containers sharing the host OS kernel with port mapping (-p 3000:3000) or docker-compose.'
       ],
-      realWorldWhy: 'Building one immutable Docker image eliminates environment drift between a developer laptop (macOS/Windows) and Linux production servers.',
-      misconception: 'A Docker container is NOT a full virtual machine with its own OS kernel; it shares the host kernel and still requires non-root users, port mapping, and externalized environment secrets.',
-      mechanism: 'Under the hood, Docker containerization solves environment drift by bundling an application process with its exact runtime filesystem. When you write a Dockerfile using a lightweight base layer such as Alpine Linux (FROM node:20-alpine), Docker packages the minimal Linux userland, the exact Node.js runtime binary, and your locked node_modules tree into a read-only image. Because every container started from that image shares the host kernel through Linux namespaces and cgroups while running its own isolated Alpine Linux + Node.js filesystem, the program executes identically on any developer laptop or cloud server.',
+       realWorldWhy: 'Building one immutable Docker image eliminates environment drift between a developer laptop (macOS/Windows) and Linux production servers.',
+       misconception: 'A Docker container is NOT a full virtual machine with its own OS kernel; it shares the host kernel and still requires non-root users, port mapping, and externalized environment secrets.',
+       mechanism: 'Under the hood, Docker containerization solves environment drift by bundling an application process with its exact runtime filesystem. When you write a Dockerfile using a lightweight base layer such as Alpine Linux (FROM node:20-alpine), Docker packages the minimal Linux userland, the exact Node.js runtime binary, and your locked node_modules tree into a read-only image. Because every container started from that image shares the host kernel through Linux namespaces and cgroups while running its own isolated Alpine Linux + Node.js filesystem, the program executes identically on any developer laptop or cloud server.',
+       readingConcept:'In general, a container packages an application with its runtime, such as Node.js, and a small filesystem such as Alpine Linux. It shares the host operating-system kernel instead of starting a full virtual machine.',
+       readingTerms:[
+         {term:'Node.js',definition:'A JavaScript runtime used to run server-side applications.',translation:'середовище виконання JavaScript'},
+         {term:'Alpine Linux',definition:'A small Linux distribution often used as a container base image.',translation:'легкий дистрибутив Linux'}
+       ],
       diagContext: 'You started the clinic Node.js container on a staging host using docker run, and the container logs say Server listening on port 3000, yet requests to http://localhost:3000 fail with Connection refused because port mapping (-p 3000:3000) and host binding (0.0.0.0) were not configured.',
-      workflowSituation: 'You are writing an engineering handover note explaining how your docker-compose.yml workflow (docker compose up -d --build) orchestrates the Alpine Linux + Node.js API container alongside a PostgreSQL container with port mapping 3000:3000 and health checks.'
+       workflowSituation: 'You are writing an engineering handover note explaining how your docker-compose.yml workflow (docker compose up -d --build) orchestrates the Alpine Linux + Node.js API container alongside a PostgreSQL container with port mapping 3000:3000 and health checks.'
+    },
+    'Logs metrics and traces': {
+       summary: 'Logs record events, metrics summarize measurements, and traces connect the steps of one request across services.',
+       mechanism: 'A trace follows one request through several services. Each span represents one timed operation; metrics show patterns across many requests, while logs record selected events.',
+       readingCase: 'During the morning booking rush, one request is slow across three services. The logs show total request time. The team cannot tell which service or operation accounts for the delay because the events have no shared request identifier.',
+       readingProblem: 'The team cannot tell which service or operation accounts for the delay because the events have no shared request identifier.',
+       readingAction: 'The engineers add a request ID to the relevant logs and follow one trace across the three services.',
+       readingOutcome: 'They can compare the duration of each span and locate where the request waits. They keep personal data out of the diagnostic fields.',
+       readingBoundary: 'A trace helps locate a delay; it does not prove the cause by itself. The team still needs a specific question and safe data handling.'
     }
   };
 
@@ -776,32 +792,17 @@ Circuit breakers|A circuit breaker temporarily stops calls to a failing dependen
       return {prompt,options,correct:0,explanation,...openExtras};
     };
 
-    const stepSummary = details.steps.join(' -> ');
-    let reading=type==='lesson'
-      ?`${details.mechanism}\n\nHow the lifecycle works step by step: ${stepSummary}.\n\nCase study in our clinic engineering team: ${card.scene} ${card.explanation} During implementation, the team hits a concrete obstacle: ${card.problem} To resolve this systematically, ${card.action}\n\nEngineering boundary & common misconception: ${card.caveat} ${details.realWorldWhy}`
-      :`${type==='simulation'?'You are joining an architecture handover for a partner clinic platform.':'A principal engineer is reviewing a technical design proposal before the next release.'} ${details.mechanism}\n\n${card.scene} ${card.problem} A colleague proposes: ${card.action.replace(/^We /,'we ').replace(/^I /,'I ')}\n\nThe team has limited time and needs a clear architectural breakdown before acting. ${card.explanation} Your job is to connect the underlying mechanism (${stepSummary}) to the observed bottleneck, evaluate the proposed response, and state what must be verified.\n\n${card.caveat} ${previous[0].explanation} Combine both concepts when you evaluate the design. Ask for measurable evidence before assuming that a familiar pattern fits the new workload.`;
+    const story=readingById.get(id);
+    if(!story||story.length!==4)throw Error('Missing four Reading steps for '+id);
+    const readingQuestions=story.map(({question,points},index)=>{
+      const answer=points.join(' '),options=card.contrast.filter(text=>text!==answer).slice(index%3,index%3+2);
+      return choice(question,answer,options,'Use the fact from this sentence.',{
+        id:id+'-reading-question-'+(index+1),openPrompt:question,
+        instruction:'Answer in your own words. One short answer is enough.',
+      });
+    });
 
     const role=['teammate','reviewer','QA engineer','DevOps engineer','product manager','interviewer'][number%6];
-    const discourse=number%2===0?
-      {text:`Although the proposal addresses the immediate concern, the reviewer is not yet convinced that its benefits will last. The phrase "not yet" matters: the reviewer is asking for stronger evidence, rather than rejecting the idea. The team will record the conditions of the next trial so that the result can be compared with what happens now.`,question:choice('What does the reviewer mean by being "not yet convinced"?','The idea remains possible, but the current evidence is not sufficient.',['The idea has been rejected and a replacement has been agreed.','The evidence is accepted, but the implementation has been postponed.'],'Explain in 1–2 sentences why asking for stronger evidence is different from rejecting a technical proposal.',{
-        openPrompt:'What does the reviewer mean by being "not yet convinced", and how should the engineering team respond?',
-        instruction:'Write 1–2 full English sentences in your own words. Explain why the reviewer wants measurable evidence from the next trial.',
-        targetForm:'Although the proposal addresses..., the reviewer wants stronger evidence before...',
-        hint:'Look at the paragraph about "not yet convinced": is the idea rejected, or does it need a measured trial?',
-        example:'The reviewer has not rejected the proposal, but wants measurable evidence from the next trial before making a final decision.'
-      })}:
-      {text:`The reviewer agrees that the immediate concern needs attention. Nevertheless, agreement about the problem should not be taken as agreement about the proposed response. Two approaches may address the same issue while having different costs. The next discussion will therefore compare the recommendation with an alternative, rather than treat the first plausible idea as the final decision.`,question:choice('Why does the writer distinguish agreement about the problem from agreement about the response?','People may recognise the same problem while preferring different solutions.',['The team has changed its description of the original problem.','The reviewer accepts the response but questions whether a problem exists.'],'Explain in 1–2 sentences why recognizing the same bug or bottleneck does not mean every engineer agrees on the fix.',{
-        openPrompt:'Why does the author distinguish agreement about the technical problem from agreement about the proposed solution?',
-        instruction:'Write 1–2 full English sentences in your own words. Mention that two engineering approaches can solve the same issue with different trade-offs.',
-        targetForm:'Engineers may agree on the root problem while preferring different solutions because...',
-        hint:'Two solutions can fix the same bug while having very different operational costs.',
-        example:'Teammates can agree that a bottleneck exists while preferring different architectural fixes because each option has different operational costs.'
-      })};
-
-    if(stage>=1)reading+=`\n\nA colleague also considers another approach: ${card.contrast[2]} The discussion should make clear why the team prefers its proposed response. A useful explanation connects the choice to the situation, rather than simply saying that it is better. If the circumstances change, the team may need to review that choice.`;
-    if(stage>=2)reading+=`\n\n${discourse.text}`;
-    if(stage>=3)reading+=`\n\nWhen presenting the recommendation to another team, acknowledge the strongest argument for the alternative before explaining your own position. Distinguish what has been observed from what is still an assumption. A persuasive recommendation states what would make you reconsider it; it does not need to promise an outcome for every possible situation.`;
-
     const listeningLayer = buildListeningLayer(card, week, day, role, stage);
     const otherTopics=previous.filter(p=>p.title!==card.title).slice((number%2),number%2+2);
 
@@ -857,39 +858,19 @@ Circuit breakers|A circuit breaker temporarily stops calls to a failing dependen
       },
       vocabulary:card.vocabulary.map(v=>({...v,example: type==='lesson'?v.example:`In this handover: ${v.example}`})),newVocabulary:type==='lesson',
       reading:{
-        title:`Layer 1 · Under the Hood: How ${card.title} Works`,
-        genre:type==='lesson'?'Technical Architecture & Mechanism':'Engineering Design Case Study',
-        guide:'Read how the concept works step by step under the hood. Then answer the open comprehension questions below in your own English sentences (no copy-pasting).',
-        text:reading,
-        questions:[
-          choice('What is the main problem in this scenario?',card.problem,card.contrast.slice(0,2),`Find the core technical bottleneck described in the text: ${card.problem}`,{
-            openPrompt:`1. Mechanism & Bottleneck: Based on the text, how does ${card.title.toLowerCase()} work, and what specific technical problem does the team face in this case?`,
-            instruction:'Write 1–2 complete English sentences in your own words. Explain both the concept mechanism and the specific obstacle.',
-            targetForm:`In this system, ${card.title.toLowerCase()} works by..., and the main problem is that...`,
-            hint:`Look at the mechanism paragraph and the obstacle: ${card.problem}`,
-            example:`In this architecture, the team faces a bottleneck because ${card.problem.charAt(0).toLowerCase()+card.problem.slice(1)}`
-          }),
-          choice('Which next step does the team propose?',card.action,card.contrast.slice(2,4),`Proposed engineering action: ${card.action}`,{
-            openPrompt:`2. Engineering Action: What concrete step does the team take to solve this problem, and why does that step work?`,
-            instruction:'Write 1–2 complete English sentences explaining the solution and its technical purpose.',
-            targetForm:'To resolve this issue, the team... so that...',
-            hint:`Focus on how the team responds: ${card.action}`,
-            example:`To resolve this issue, the team decides to act systematically: ${card.action.charAt(0).toLowerCase()+card.action.slice(1)}`
-          }),
-          choice('Which limitation should the team explain?',card.caveat,card.contrast.slice(4,6),`Architectural boundary / misconception: ${card.caveat}`,{
-            openPrompt:`3. Boundary & Common Misconception: What architectural trade-off or misconception must engineers remember when applying ${card.title.toLowerCase()}?`,
-            instruction:'Write 1–2 complete English sentences explaining what this concept does NOT guarantee automatically.',
-            targetForm:'Even when we use..., we must remember that... because...',
-            hint:`Check the final section on boundaries and misconceptions: ${card.caveat}`,
-            example:`Engineers must remember that ${card.caveat.charAt(0).toLowerCase()+card.caveat.slice(1)}`
-          }),
-          ...(stage>=2?[discourse.question]:[])
-        ],
-        retell:stage===0
-          ?`4. Concept Synthesis: In 2–3 sentences, explain how ${card.title.toLowerCase()} works step by step and why engineers use it in real projects. Use your own words.`
-          :stage===1
-          ?`4. Concept Synthesis: In 4–5 connected English sentences, explain the mechanism of ${card.title.toLowerCase()}, why the team chose its solution over the alternative, and what they should verify next.`
-          :`4. Concept Synthesis: Summarise the architectural argument for ${card.title.toLowerCase()} in English. Compare the main proposal with the alternative and state what evidence would change the decision.`
+        version:2,
+        title:'Workplace Reading',
+        guide:'Read the sentence and answer the question below it.',
+        text:story.map(step=>step.sentence).join('\n\n'),
+        questions:readingQuestions,
+        retell:readingQuestions.at(-1).prompt,
+        steps:story.map(({sentence,points,terms=[]},index)=>({
+          id:id+'-reading-step-'+(index+1),
+          kind:['case','concept','application','boundary'][index],
+          title:'Sentence '+(index+1),text:sentence,questionIndex:index,
+          questionId:readingQuestions[index].id,answerKey:'reading-'+index,
+          requiredFacts:points,glossary:terms.map(({term,meaning})=>({term,definition:meaning})),
+        })),
       },
       listening:{
         context:listeningLayer.context,
@@ -979,6 +960,7 @@ Circuit breakers|A circuit breaker temporarily stops calls to a failing dependen
     const checkpoint={...cards[(week+2)%5],scene:`You are covering a colleague's shift on a different project. ${cards[(week+2)%5].scene}`,vocabulary:[...cards[1].vocabulary.slice(0,3),...cards[4].vocabulary.slice(0,3)]};
     lessons.push(definition(sim,week,5,cards,'simulation'),definition(checkpoint,week,6,cards,'checkpoint'));
   });
+  if(readingById.size!==lessons.length)throw Error('The Reading catalogue does not match the lesson catalogue.');
   function getLesson(id){return lessons.find(lesson=>lesson.id===id)||null;}
   function getScenario(lesson, scenarios=[]){return scenarios.find(s=>s.id===lesson.speaking.scenarioId)||null;}
   export {VERSION,BLOCKS,WEEKS,PROGRESSION,lessons,getLesson,getScenario,presentLesson,refreshSession,learning};

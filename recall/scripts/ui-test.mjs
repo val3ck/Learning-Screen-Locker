@@ -40,6 +40,7 @@ try{
   await warning.getByRole('button',{name:'Ні (відкласти на 30 хв)',exact:true}).click();
   await warningClosed;
   const scheduleAfter=(await page.evaluate(()=>window.recall.bootstrap())).schedule;assert.deepEqual(scheduleAfter,scheduleBefore,'Preview must not change the real schedule');
+  await page.evaluate(()=>window.recall.configureLunaModels({postgresql:{provider:'opencode-go',model:'claude-fable-5'}}));
   await page.locator('#min-practice').selectOption('7');
   await page.locator('#save-settings').click();
   await page.getByText('Налаштування збережено.',{exact:true}).waitFor();
@@ -82,10 +83,16 @@ try{
       await page.getByRole('textbox',{name:'Твій SQL'}).fill('SELECT 999 AS wrong;');
       await page.getByRole('button',{name:'Перевірити ↗',exact:true}).click();
       await page.locator('#feedback.incorrect').waitFor({timeout:60000});
-      await page.locator('.sql-chat-launcher').click();
+      const launcher=page.locator('.sql-chat-launcher');
+      assert.match(await launcher.textContent(),/Fable/);
+      assert.equal(await launcher.locator('.chat-model-icon').textContent(),'❧');
+      await launcher.click();
       await page.locator('#sql-chat-question').fill('Підкажи, які колонки перевірити?');
       await page.locator('.sql-chat form button[type=submit]').click();
-      await page.locator('.sql-chat-messages').getByText('Luna · демо',{exact:true}).waitFor();
+      const modelBadge=page.locator('.sql-chat-messages .chat-model-mark');
+      await modelBadge.waitFor();
+      assert.match(await modelBadge.textContent(),/Fable · демо/);
+      assert.equal(await modelBadge.locator('.chat-model-icon').textContent(),'❧');
       await page.locator('.sql-chat-close').click();
     }
     await page.getByRole('textbox',{name:'Твій SQL'}).fill(session.tasks[index].payload.solution);

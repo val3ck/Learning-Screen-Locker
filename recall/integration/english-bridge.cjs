@@ -13,6 +13,11 @@ const grammarCheckers=new Map();
 function validateDocument(value,E){if(value?.version!==2||!Number.isInteger(value.revision)||value.revision<0||!value.days||!Array.isArray(value.runs)||value.runs.length>10000)throw new Conflict('Несумісне збереження English.',400);const next=structuredClone(value);next.course=E.validateImport(next.course);for(const [key,day]of Object.entries(next.days))if(!/^\d{4}-\d{2}-\d{2}$/.test(key)||!Number.isFinite(day.activeMs)||day.activeMs<0||day.activeMs>120*minuteMs||day.targetMinutes!==undefined&&!validMinutes(day.targetMinutes))throw new Conflict('Некоректний час English.',400);return next;}
 function createDefault(E,C){return {version:2,revision:0,course:E.defaultState(),days:{},runs:[],activeRunId:null};}
 function totalMs(course){return [...course.sessions,...(course.activeSession?[course.activeSession]:[])].reduce((n,s)=>n+s.activeMs,0);}
+function mergeGradeJournal(previous={},incoming={}){
+  const prompts={...(incoming.prompts||{}),...(previous.prompts||{})},inputs={...(incoming.inputs||{}),...(previous.inputs||{})},entries=new Map();
+  for(const item of [...(previous.entries||[]),...(incoming.entries||[])])if(item&&typeof item.id==='string'&&!entries.has(item.id))entries.set(item.id,item);
+  return {version:1,prompts,inputs,entries:[...entries.values()].sort((a,b)=>String(a.checkedAt).localeCompare(String(b.checkedAt)))};
+}
 function mergeCourse(previous,incoming){
   const next=structuredClone(previous),sessions=new Map(previous.sessions.map(s=>[s.mode==='course'?s.lessonId:s.id,s]));
   for(const s of incoming.sessions){const key=s.mode==='course'?s.lessonId:s.id,old=sessions.get(key);if(!old||s.attempts.length>old.attempts.length)sessions.set(key,s);}
@@ -22,7 +27,7 @@ function mergeCourse(previous,incoming){
   else if(next.activeSession&&incoming.activeSession&&next.activeSession.id===incoming.activeSession.id&&incoming.activeSession.activeMs>next.activeSession.activeMs)next.activeSession=incoming.activeSession;
   for(const [id,item]of Object.entries(incoming.reviews))if(!next.reviews[id]||(item.lastDay||'')>(next.reviews[id].lastDay||''))next.reviews[id]=item;
   const manual=new Map([...(incoming.migration?.manualAdvances||[]),...(next.migration?.manualAdvances||[])].map(a=>[a.lessonId,a]));if(manual.size){next.migration={...next.migration,manualAdvances:[...manual.values()]};if(next.activeSession&&!next.activeSession.resumedFromArchive&&[...manual.values()].some(a=>a.attempt.id===next.activeSession.id))next.activeSession=null;if(!next.activeSession&&incoming.activeSession&&(incoming.activeSession.resumedFromArchive||![...manual.values()].some(a=>a.attempt.id===incoming.activeSession.id))&&!next.sessions.some(s=>s.mode==='course'&&s.lessonId===incoming.activeSession.lessonId))next.activeSession=incoming.activeSession;}
-  next.legacy={...next.legacy,...incoming.legacy,learnedWords:{...next.legacy.learnedWords,...incoming.legacy.learnedWords}};const words=new Map([...incoming.familiarWords,...next.familiarWords].map(w=>[w.id,w]));next.familiarWords=[...words.values()];return next;
+   next.legacy={...next.legacy,...incoming.legacy,learnedWords:{...next.legacy.learnedWords,...incoming.legacy.learnedWords}};next.gradeJournal=mergeGradeJournal(previous.gradeJournal,incoming.gradeJournal);const words=new Map([...incoming.familiarWords,...next.familiarWords].map(w=>[w.id,w]));next.familiarWords=[...words.values()];return next;
 }
 async function handle(route,method,body,{root,statisticsPath}){
   try{
@@ -60,7 +65,7 @@ async function handle(route,method,body,{root,statisticsPath}){
     const current=repo.read();if(body.revision!==current.revision)throw new Conflict('Є новіший прогрес. Онови стан.');
     const incoming=E.validateImport(body.course),before=totalMs(current.course),wasEmpty=!current.course.sessions.length&&!current.course.activeSession;
     if(body.import){repo.backup(current,'before-import');repo.backup(incoming,'incoming');current.course=mergeCourse(current.course,incoming);}
-    else current.course=incoming;
+    else current.course={...incoming,gradeJournal:mergeGradeJournal(current.course.gradeJournal,incoming.gradeJournal)};
     const today=dayKey(),day=current.days[today]??={activeMs:0,dismissed:false,fulfilled:false,learningComplete:false};
     const importedTime=incoming.sessions.filter(s=>dayKey(new Date(s.endedAt||s.startedAt))===today).reduce((n,s)=>n+s.activeMs,0)+(incoming.activeSession&&dayKey(new Date(incoming.activeSession.startedAt))===today?incoming.activeSession.activeMs:0);
     const activeRun=current.runs.find(run=>run.id===current.activeRunId&&!run.endedAt&&run.dayKey===today&&!run.payload?.extraPractice&&!run.payload?.revisit);
@@ -73,4 +78,4 @@ async function handle(route,method,body,{root,statisticsPath}){
     return {status:200,body:{version:1,revision:saved.revision,course:saved.course,days:saved.days,readonly:false}};
   }catch(error){return {status:error.status||400,body:{message:error.message||'Не вдалося синхронізувати English.'}};}
 }
-module.exports={handle,mergeCourse,dayKey,shutdownCheckers:async()=>{await Promise.all([...grammarCheckers.values()].map(c=>c.stop()));grammarCheckers.clear();}};
+module.exports={handle,mergeCourse,mergeGradeJournal,dayKey,shutdownCheckers:async()=>{await Promise.all([...grammarCheckers.values()].map(c=>c.stop()));grammarCheckers.clear();}};

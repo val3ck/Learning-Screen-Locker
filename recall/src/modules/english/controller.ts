@@ -5,7 +5,7 @@ import * as EngineModule from './vendor/engine';
 import * as Course from './vendor/course';
 import * as Learning from './vendor/learning';
 import {PRACTICE_VERSION,practiceTask,practiceMessage} from './practice';
-import {canWrapSpeaking,isSpeakingDialogue,speakingDone,type SpeakingDialogue} from './dialogue';
+import {canWrapSpeaking,isSpeakingDialogue,speakingBrief,speakingDone,type SpeakingDialogue} from './dialogue';
 import {kyivDayKey} from '../../core/calendar';
 import {envelopeValid,type LearningAction,type LearningController,type LearningEnvelope,type LearningOutcome,type ActivityState} from '../../core/learning';
 import type {EnglishDocument,EnglishCourseState,EnglishDay,EnglishRunPayload,EnglishView,EnglishAttempt,EnglishPractice,EnglishChoice,EnglishLanguageReport,EnglishLesson} from './types';
@@ -63,7 +63,19 @@ export class EnglishController implements LearningController {
     const attempt=this.current(),run=this.snapshot();
     if(!attempt||run?.status!=='active'||run?.payload.phase!=='lesson'||attempt.lesson.blocks[attempt.blockIndex]?.id!=='speaking')throw Error('Open the Speaking block first.');
     if(!isSpeakingDialogue(next)||next.turn!==(attempt.liveSpeaking?.turn??0)+1||speakingDone(attempt.liveSpeaking))throw Error('The conversation changed.');
+    const previousQuestion=attempt.liveSpeaking?.messages.at(-1)?.text||speakingBrief(attempt.lesson).opening;
+    const checked=next.messages.at(-2),review=checked?.review,grading=review?.grading;
     attempt.liveSpeaking=next;
+    if(checked?.role==='user'&&review&&grading?.source==='ai'){
+      const brief=speakingBrief(attempt.lesson);
+      this.engine.recordGrade({attemptId:attempt.id,lesson:attempt.lesson,lessonId:attempt.lessonId,block:'speaking',
+        taskId:`live-speaking-${next.turn}`,task:previousQuestion,context:{facts:brief.facts,goal:brief.goal,question:previousQuestion},
+        checkedAnswer:checked.text,source:'ai',criterion:'speaking-reply-relevance-clarity-language',checkedAt:grading.checkedAt,
+        provider:grading.provider,model:grading.model,systemPrompt:grading.systemPrompt,gradingInput:grading.gradingInput,
+        result:{correct:null,score:review.score},rubric:review.criteria,
+        explanation:{summary:review.reason,corrections:(review.corrections||[]).map((fix:any)=>({original:checked.text.slice(fix.start,fix.end),replacement:fix.replacement,explanation:fix.explanation}))}});
+      delete grading.systemPrompt;delete grading.gradingInput;
+    }
     this.reachBoundary();this.changed();
   }
   private dayFor(key:string){return this.document.days[key]??={activeMs:0,dismissed:false,fulfilled:false,learningComplete:false};}
@@ -199,8 +211,17 @@ export class EnglishController implements LearningController {
     if(/^\[(Локальний аудіозапис|Local audio recording)/.test(text))throw new Error('Your recording is saved. Type what you said to check its wording; audio is not automatically transcribed.');
     return {attemptId:attempt.id,key,text};
   }
-  assessmentBundle(area:string){if(area==='practice'){const p=this.snapshot()?.payload.practice;if(!p?.value.trim())throw new Error('Write your own practice response first.');return {area,answers:[{key:'practice',task:p.prompt,text:p.value}]};}const s=this.current();if(!s)throw new Error('Resume a lesson first.');return (Learning as any).assessmentBundle(s,area);}
-  acceptAI(a:any){if(a.area==='practice'){const p=this.snapshot()!.payload.practice!,bundle=this.assessmentBundle('practice');if(a.snapshot!==JSON.stringify(bundle.answers.map((r:any)=>[r.key,r.text])))throw new Error('Practice draft changed. Submit it again.');(p as any).aiAssessment=a;p.result={correct:a.passed,assisted:p.revealed||p.attempts>0,scope:'ai',at:a.checkedAt,message:a.answers[0].summary};p.attempts++;}else this.engine.acceptAI(a);this.reachBoundary();this.changed();}
+  assessmentBundle(area:string){if(area==='practice'){const p=this.snapshot()?.payload.practice;if(!p?.value.trim())throw new Error('Write your own practice response first.');return {area,answers:[{key:'practice',task:p.prompt,text:p.value,context:p.reference?.text||p.clue||p.hint||p.explanation,taskId:p.id}]};}const s=this.current();if(!s)throw new Error('Resume a lesson first.');return (Learning as any).assessmentBundle(s,area);}
+  acceptAI(a:any){if(a.area==='practice'){
+    const run=this.snapshot()!,p=run.payload.practice!,bundle=this.assessmentBundle('practice');
+    if(a.snapshot!==JSON.stringify(bundle.answers.map((r:any)=>[r.key,r.text])))throw new Error('Practice draft changed. Submit it again.');
+    (p as any).aiAssessment=a;p.result={correct:a.passed,assisted:p.revealed||p.attempts>0,scope:'ai',at:a.checkedAt,message:a.answers[0].summary};
+    const session=this.document.course.sessions.slice().reverse().find(s=>s.lessonId===run.payload.lessonId);
+    this.engine.recordGrade({attemptId:session?.id||run.id,runId:run.id,lesson:session?.lesson||Course.getLesson(run.payload.lessonId),lessonId:run.payload.lessonId,block:'reinforcement',taskId:p.id+'-'+run.payload.practiceIndex,task:p.prompt,context:p.reference?.text||p.clue||p.hint||p.explanation,checkedAnswer:p.value,source:'ai',criterion:'ai-rubric-5x0-4',checkedAt:a.checkedAt,provider:a.answers[0]?.provider||a.provider,model:a.answers[0]?.model||a.model,systemPrompt:a.answers[0]?.systemPrompt||a.systemPrompt,gradingInput:a.answers[0]?.gradingInput||a.gradingInput,result:{passed:!!a.passed,correct:!!a.passed,score:a.answers[0]?.score},rubric:a.answers[0]?.scores,explanation:{summary:a.answers[0]?.summary||'',...(a.answers[0]?.taskFeedback?{taskFeedback:a.answers[0].taskFeedback}:{}),...(a.answers[0]?.nextStep?{nextStep:a.answers[0].nextStep}:{})}});
+    for(const row of a.answers||[]){delete row.systemPrompt;delete row.gradingInput;}
+    delete a.systemPrompt;delete a.gradingInput;
+    p.attempts++;
+  }else this.engine.acceptAI(a);this.reachBoundary();this.changed();}
   acceptLanguageCheck(key:string,report:EnglishLanguageReport){this.engine.acceptLanguageCheck(key,report);this.reachBoundary();this.changed();}
   reviewLanguageFlags(key:string){const s=this.current(),report=s?.languageChecks?.[key];if(!s||!report||report.text!==s.answers[key])throw new Error('Check the current answer first.');report.reviewed=true;report.ignored=true;this.engine.acceptLanguageCheck(key,report);this.reachBoundary();this.changed();}
   private lessonReady(){return !!this.current()&&Course.BLOCKS.every((b:any)=>this.engine.requirements(b.id))&&this.exitQuestions().every(q=>this.current()!.results[q.key]?.correct);}
@@ -231,6 +252,19 @@ export class EnglishController implements LearningController {
       case 'import-personal-review':this.engine.importPersonalReview(action.value||'');break;
       case 'use-transcript':{const t=(s as any).proposedTranscripts?.[key];if(!t?.text?.trim())throw new Error('No usable transcript available. Type your answer or retry ASR.');(s as any).transcriptHistory=[...((s as any).transcriptHistory||[]),{key,text:s.answers[key]||'',at:new Date().toISOString()}].slice(-30);this.engine.setAnswer(key,t.text,'voice');delete (s as any).recordingNeedsTranscript?.[key];t.confirmed=true;break;}
       case 'select-block':{const index=Number(action.value);if(!Number.isInteger(index)||index<0||index>7)throw new Error('Invalid block.');s.blockIndex=index;break;}
+      case 'reading-next':{
+        const steps=s.lesson.reading.steps||[],index=steps.findIndex((step:any)=>step.id===s.readingStepId);
+        if(s.lesson.blocks[s.blockIndex]?.id!=='reading'||s.lesson.reading.version!==2||index<0)throw Error('Reading fragments are unavailable for this saved lesson.');
+        if(!s.answers[steps[index].answerKey]?.trim())throw Error('Answer this question before moving to the next fragment.');
+        if(index<steps.length-1)s.readingStepId=steps[index+1].id;
+        break;
+      }
+      case 'reading-prev':{
+        const steps=s.lesson.reading.steps||[],index=steps.findIndex((step:any)=>step.id===s.readingStepId);
+        if(s.lesson.blocks[s.blockIndex]?.id!=='reading'||s.lesson.reading.version!==2||index<0)throw Error('Reading fragments are unavailable for this saved lesson.');
+        if(index>0)s.readingStepId=steps[index-1].id;
+        break;
+      }
       case 'answer':this.engine.setAnswer(key,action.value||'',action.flag?'voice':'typed');break;
       case 'keep-wording':this.reviewLanguageFlags(key);break;
       case 'hint':this.engine.reveal(key);break;
@@ -239,7 +273,14 @@ export class EnglishController implements LearningController {
         if((Learning as any).findGuidedTask(s.lesson,key))this.engine.checkGuided(key);
         else if(vocab&&s.lesson.vocabulary[Number(vocab[1])])this.engine.checkText(key,s.lesson.vocabulary[Number(vocab[1])].en);
         else if(review&&s.reviews[Number(review[1])])this.engine.checkText(key,s.reviews[Number(review[1])].answer);
-        else if(exit)this.engine.grade(key,exit.kind==='word'?normal(s.answers[key])===normal(exit.answer):s.answers[key]!==undefined&&Number(s.answers[key])===exit.correct);
+        else if(exit){
+          const submitted=s.answers[key]||'';
+          const correct=exit.kind==='word'?normal(submitted)===normal(exit.answer):!!submitted&&Number(submitted)===exit.correct;
+          const checkedAnswer=exit.kind==='choice'&&/^\d+$/.test(submitted)?exit.options?.[Number(submitted)]??submitted:submitted;
+          this.engine.grade(key,correct,{journal:{block:'final-check',taskId:key,task:exit.prompt,
+            context:s.lesson.concept.summary||s.lesson.concept.explanation,
+            criterion:exit.kind==='word'?'normalized-exact-text':'multiple-choice-key',expectedAnswer:exit.answer,checkedAnswer}});
+        }
         else if(q)this.engine.checkChoice(key,q);else throw new Error('You can check this answer against the model.');break;
       }
       case 'self':{
@@ -346,8 +387,11 @@ export class EnglishController implements LearningController {
     if(action.type==='answer'){p.value=(action.value||'').slice(0,20000);delete p.result;delete (p as any).aiAssessment;}
     else if(action.type==='hint')p.revealed=true;
     else if(action.type==='check'||action.type==='self'){
-      if(p.presentationVersion===3)throw new Error('Use AI feedback for your own response.');if(!p.value.trim())throw new Error('Write an answer first.');const correct=p.kind==='choice'?Number(p.value)===p.correct:normal(p.value)===normal(p.answer);
-      p.previousAnswers=[...(p.previousAnswers||[]),p.value].slice(-5);p.result={correct,assisted:p.revealed||p.attempts>0,at:this.now().toISOString(),message:practiceMessage(p,correct)};p.attempts++;
+      if(p.presentationVersion===3)throw new Error('Use AI feedback for your own response.');if(!p.value.trim())throw new Error('Write an answer first.');const correct=p.kind==='choice'?Number(p.value)===p.correct:normal(p.value)===normal(p.answer),assisted=p.revealed||p.attempts>0,checkedAt=this.now().toISOString(),message=practiceMessage(p,correct);
+      p.previousAnswers=[...(p.previousAnswers||[]),p.value].slice(-5);p.result={correct,assisted,at:checkedAt,message};p.attempts++;
+      const lesson=this.document.course.sessions.slice().reverse().find(s=>s.lessonId===run.payload.lessonId);
+      const checkedAnswer=p.kind==='choice'?p.options?.[Number(p.value)]||p.value:p.value;
+      this.engine.recordGrade({attemptId:lesson?.id||run.id,runId:run.id,lesson:lesson?.lesson||Course.getLesson(run.payload.lessonId),lessonId:run.payload.lessonId,block:'reinforcement',taskId:p.id+'-'+run.payload.practiceIndex,task:p.prompt,context:p.reference?.text||p.clue||p.hint||p.explanation,checkedAnswer,source:'local',criterion:p.kind==='choice'?'practice-choice-index':'normalized-exact-match',checkedAt,result:{correct,passed:correct,assisted,expectedAnswer:p.kind==='choice'&&p.options&&p.correct!==undefined?p.options[p.correct]:p.answer,message},explanation:{summary:message}});
       if(!correct){const id=`practice-${p.answer.toLowerCase().replace(/[^a-z]+/g,'-').slice(0,80)}`;this.document.course.reviews[id]={id,kind:p.kind==='word'?'vocabulary':'grammar',prompt:p.prompt,answer:p.answer,explanation:p.explanation,unresolved:true,intervalIndex:0,dueDay:this.tomorrow(),lastDay:kyivDayKey(this.now()),independent:0,assisted:1};}
     }else if(action.type==='practice-next'){if(!p.result?.correct)throw new Error('Check this answer before moving on.');run.payload.practiceHistory=[...(run.payload.practiceHistory||[]),clone(p)].slice(-100);run.payload.practiceIndex++;run.payload.practice=null;if(!run.payload.extraPractice&&run.payload.practiceIndex>=ENGLISH_REVIEW_LIMIT)this.closeRun(run,'completed');else this.ensurePractice();}
     else throw new Error('Unknown review action.');

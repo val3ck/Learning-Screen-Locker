@@ -1,3 +1,4 @@
+import {chatIdentity,type ChatIdentity} from '../../../../shared/luna-chat';
 import {
   canWrapSpeaking,dialogueKey,SPEAKING_INPUT_LIMIT,speakingBrief,speakingDone,speakingQuestion,
   SPEAKING_MAX_REPLIES,SPEAKING_RECAP_KEYS,
@@ -6,6 +7,8 @@ import {
 import type {EnglishView, EnglishAttempt} from './types';
 
 const escape=(value:string)=>value.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
+
+const badge=(identity:ChatIdentity)=>`<strong class="chat-model-mark" style="--chat-hue:${identity.hue}"><span class="chat-model-icon" aria-hidden="true">${escape(identity.icon)}</span>${escape(identity.name)}</strong>`;
 
 function turn(message:SpeakingMessage){
   const review=message.review;
@@ -18,7 +21,7 @@ function turn(message:SpeakingMessage){
   const details=review?.corrections.length?`<ul class="en-speaking-fixes">${review.corrections.map(fix=>
     `<li><del>${escape(message.text.slice(fix.start,fix.end))}</del> → <ins>${fix.replacement?escape(fix.replacement):'Remove this'}</ins><br>${escape(fix.explanation)}</li>`).join('')}</ul>`:'';
   return `<article class="en-dialogue-turn${message.role==='user'?' en-dialogue-user':''}">
-    <header><strong>${message.role==='user'?'You':'Luna'}</strong>${review?`<span class="en-speaking-score" aria-label="Score for this reply">${review.score}/100</span>`:''}</header>
+    <header>${message.role==='user'?'<strong>You</strong>':badge(chatIdentity(message.model,'Tutor'))}${review?`<span class="en-speaking-score" aria-label="Score for this reply">${review.score}/100</span>`:''}</header>
     <p>${segments+escape(message.text.slice(offset))}</p>
     ${review?`<div class="en-speaking-review"><p>${escape(review.reason)}</p>${details}</div>`:''}
   </article>`;
@@ -39,6 +42,9 @@ export function savedDialogue(dialogue:EnglishAttempt['liveSpeaking']){
 
 export function renderLiveSpeaking(view:EnglishView,recordingKey:string){
   const attempt=view.attempt!,dialogue=attempt.liveSpeaking;
+  const lastModel=dialogue?.messages.filter(message=>message.role==='assistant'&&!!message.model).at(-1)?.model;
+  const identity=chatIdentity(lastModel??view.speakingModel,'AI tutor');
+  const name=escape(identity.name);
   const brief=speakingBrief(view.lesson),key=dialogueKey(dialogue);
   const ready=speakingDone(dialogue),wrapped=dialogue?.status==='wrapped';
   const exhausted=!ready&&(dialogue?.turn??0)>=SPEAKING_MAX_REPLIES;
@@ -50,12 +56,12 @@ export function renderLiveSpeaking(view:EnglishView,recordingKey:string){
   const words=view.lesson.id==='daily-004'?'<p><strong>Specify</strong> means say exactly what you mean. An <strong>attendance measure</strong> is something you count to see how many patients showed up.</p>':'';
   const finish='<button class="button secondary" data-en-action="finish-speaking">Finish Speaking</button>';
   return `<section class="en-live-speaking">
-    <h2>Talk it through with Luna</h2>
+    <h2>Talk it through with ${badge(identity)}</h2>
     <div class="en-speaking-layout">
       <aside class="en-speaking-context" aria-label="Conversation context">
         <div class="en-speaking-brief"><h3>Situation</h3><p>${escape(brief.facts)}</p><h3>Your goal</h3><p>${escape(brief.goal)}</p></div>
         ${recap(dialogue)}
-        <div class="en-speaking-hint"><h3>Luna’s hint</h3><p>${escape(guide)}</p>
+        <div class="en-speaking-hint"><h3>Tutor’s hint</h3><p>${escape(guide)}</p>
           ${ready?'':words+`<details><summary>Ways to start your reply</summary><ul>${brief.phrases.map(phrase=>`<li>${escape(phrase)}</li>`).join('')}</ul></details>`}</div>
       </aside>
       <div class="en-speaking-main">
@@ -71,7 +77,7 @@ export function renderLiveSpeaking(view:EnglishView,recordingKey:string){
             <button class="button primary" data-en-action="dialogue">Send reply</button>
             <button class="button secondary" data-en-action="record" data-key="${key}">${recordingKey===key?'Stop recording':'Record reply'}</button>
             <button class="button secondary" data-en-action="dialogue-transcribe" hidden>Transcribe recording</button>
-            <button class="button secondary" data-en-action="luna-say">Listen to Luna</button>
+            <button class="button secondary" data-en-action="luna-say">Listen to ${name}</button>
             ${canWrapSpeaking(dialogue)?finish:''}
           </div>
           <div data-en-audio="${key}"></div>

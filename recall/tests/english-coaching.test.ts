@@ -1,4 +1,5 @@
 import * as Course from '../src/modules/english/vendor/course';
+import * as Learning from '../src/modules/english/vendor/learning';
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
 import AI from '../integration/english-ai.cjs';import P from '../integration/english-ai-prompts.cjs';import Coaching from '../integration/english-coaching.cjs';import Translation from '../integration/english-translation.cjs';
 import {EnglishController,newEnglishDocument} from '../src/modules/english/controller';import {renderAIBlock} from '../src/modules/english/ai-view';import {scorePattern,scoreTone} from '../src/modules/english/answer-enhancements';
@@ -6,7 +7,7 @@ import {sentenceContext} from '../src/modules/english/translator-view';
 const temp=()=>fs.mkdtempSync(path.join(os.tmpdir(),'recall-coaching-'));
 const feedback=(b:any)=>({answers:b.answers.map((a:any)=>({key:a.key,relevance:'on_task',scores:{task:4,grammar:3,vocabulary:3,clarity:3,coherence:3},summary:'The main point is clear.',strengths:['A relevant idea is explained.'],conclusion:{skill:'maintain',focus:'Збережи зрозумілу думку.',rule:'Пояснюй одну ідею за раз.',example:'This change saves time.',practice:'Name one useful change.',solution:'Any relevant change.'},corrections:[],nextStep:'Keep one clear main point.'})),blockOverview:{summary:'Головні думки розділу зрозумілі.',strengths:[{text:'Ти формулюєш власні думки.',answerKeys:b.blockContext.map((a:any)=>a.key)}],weaknesses:[],nextStep:'Спробуй новий контекст.'}});
 test('Tutor receives the actual reading, exact task, latest saved draft and a correctly labelled previous score',()=>{
- const c=new EnglishController(newEnglishDocument());c.start();const s:any=c.document.course.activeSession;s.blockIndex=2;c.dispatch({type:'answer',key:'retell',value:'I think the team should name an owner.'});const raw=P.context(s.lesson,'reading',[{key:'retell',task:s.lesson.reading.retell,text:s.answers.retell}]);s.aiAssessments={reading:{checkedAt:new Date().toISOString(),snapshot:JSON.stringify([['retell','The old draft.']]),answers:[{key:'retell',score:65,passed:true,scores:{grammar:2},summary:'Earlier feedback.',corrections:[],nextStep:'Check agreement.'}]}};
+ const c=new EnglishController(newEnglishDocument());c.start();const s:any=c.document.course.activeSession;s.blockIndex=2;delete s.lesson.reading.version;delete s.lesson.reading.steps;delete s.readingStepId;c.dispatch({type:'answer',key:'retell',value:'I think the team should name an owner.'});const raw=P.context(s.lesson,'reading',[{key:'retell',task:s.lesson.reading.retell,text:s.answers.retell}]);s.aiAssessments={reading:{checkedAt:new Date().toISOString(),snapshot:JSON.stringify([['retell','The old draft.']]),answers:[{key:'retell',score:65,passed:true,scores:{grammar:2},summary:'Earlier feedback.',corrections:[],nextStep:'Check agreement.'}]}};
  const b=Coaching.tutorContext(raw,s,undefined),prompt=JSON.parse(P.helpPrompt(b,'Explain the phrase in this reading.').user);assert.equal(P.locationHelp(b,"What does 'approve requirements' mean in this passage?"),null);assert.equal(prompt.coaching.materials.text,s.lesson.reading.text);assert.equal(prompt.coaching.currentDraft,s.answers.retell);assert.equal(prompt.coaching.feedback.score,65);assert.equal(prompt.coaching.feedback.appliesToCurrentDraft,false);assert.equal(prompt.coaching.lastCheckedDraft,'The old draft.');assert.ok(!JSON.stringify(prompt).includes(s.lesson.writing.model));
  assert.ok(P.validateHint({clarification:'In “I think”, you introduce your opinion.',hint:'Separate your view from the facts in the passage.',nextStep:'Choose one fact to explain.'},b));assert.throws(()=>P.validateHint({clarification:'I would explain the project like this.',hint:'Copy this.',nextStep:'Use it.'},b));assert.throws(()=>Coaching.tutorContext(raw,s,'not-a-task'));
 });
@@ -245,8 +246,42 @@ test('English lesson blocks keep course instructions in English for all 84 lesso
  }
 });
 
-test('Early readings separate story facts from instructions, and frozen active reading stays unchanged',()=>{for(const l of (Course as any).lessons.filter((l:any)=>l.type==='lesson')){assert.ok(!l.reading.text.includes('In our team discussion, we separate'));for(const q of l.reading.questions.slice(0,3))assert.ok(l.reading.text.toLowerCase().includes(q.options[q.correct].toLowerCase()),l.id);}const team=(Course as any).lessons.find((l:any)=>l.concept.title==='Team roles'||l.title==='Team roles');assert.match(team.reading.text,/cannot review every detail/);const c=new EnglishController(newEnglishDocument());c.start();const doc=structuredClone(c.document);doc.course.activeSession!.lesson.reading.text='An earlier frozen passage that the learner has already read.';const restored=new EnglishController(doc);assert.equal(restored.view().attempt!.lesson.reading.text,'An earlier frozen passage that the learner has already read.');});
+test('A pre-update Reading keeps its original question, text and response across restart',()=>{
+ const c=new EnglishController(newEnglishDocument());c.start();
+ const saved=c.document.course.activeSession!;saved.blockIndex=2;
+ delete saved.readingStepId;
+ delete saved.lesson.reading.steps;delete saved.lesson.reading.version;
+ saved.lesson.reading.text='An earlier frozen passage that the learner has already read.';
+ saved.lesson.reading.retell='Explain the problem in the original passage.';
+ c.dispatch({type:'answer',key:'retell',value:'The earlier answer stays here.'});
+ const restarted=new EnglishController(structuredClone(c.document));
+ assert.deepEqual(restarted.view().attempt?.lesson.reading,saved.lesson.reading);
+ assert.equal(restarted.view().attempt?.answers.retell,'The earlier answer stays here.');
+ assert.ok(Learning.areaItems(restarted.view().attempt,'reading').some((a:any)=>a.key==='retell'));
+ assert.equal((Course.getLesson(saved.lessonId) as any).reading.version,2);
+});
 
+test('Reading grading and chat use the question and evidence for the visible sentence',()=>{
+ const c=new EnglishController(newEnglishDocument());c.start();
+ const saved=c.document.course.activeSession!;
+ saved.lesson=structuredClone(Course.getLesson('daily-005')) as typeof saved.lesson;
+ saved.lessonId=saved.lesson.id;
+ const step=saved.lesson.reading.steps![0];
+ const answers=Learning.areaItems(saved,'reading').map((a:any)=>({...a,text:'She cannot use the email test account.'}));
+ const context=P.context(saved.lesson,'reading',answers);
+ const request=P.gradePrompt(context),body=JSON.parse(request.user);
+ assert.equal(body.readingFormat,'sentence-cards');
+ assert.equal(body.readingText,undefined);
+ assert.equal(body.conceptBrief,undefined);
+ assert.equal(body.answers[0].context,step.text);
+ assert.deepEqual(body.answers[0].requiredFacts,step.requiredFacts);
+ assert.match(request.system,/Give task fulfilment 4 for a short answer/);
+ const chat=Coaching.tutorContext(context,saved,step.answerKey);
+ const input=JSON.parse(P.helpPrompt(chat,'What does it ask?').user);
+ assert.equal(input.coaching.materials.text,step.text);
+ assert.equal(input.coaching.materials.questions.length,1);
+ assert.ok(!JSON.stringify(input).includes('requiredFacts'));
+});
 
 test('Final coaching prompt keeps earlier corrected mistakes and all section evidence',()=>{
  const c=new EnglishController(newEnglishDocument());c.start();c.dispatch({type:'answer',key:'writing',value:'The developer check the screen.'});let b:any=c.assessmentBundle('writing');const initial:any=feedback({...b,blockContext:b.answers});initial.answers[0].corrections=[{kind:'error',original:'developer check',replacement:'developer checks',explanation:'A singular subject needs agreement.'}];c.acceptAI({...P.validateGrade(initial,b),provider:'mock',model:'test'});

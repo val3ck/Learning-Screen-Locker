@@ -1,14 +1,15 @@
-import {lunaSendKey} from '../../shared/luna-chat';
+import {chatIdentity,paintChatIdentity,lunaSendKey} from '../../shared/luna-chat';
 import {LUNA_MAX,lunaQuestion} from '../../shared/luna-chat';
 import {localLunaPreferences,lunaControls,showLunaBtw} from './luna-controls';
 import {SQL_CHAT_QUESTION_LIMIT, type SQLChatReply, type SQLChatRequest} from './core/contracts';
 import './sql-chat.css';
+import '../../shared/tutor-luna.css';
 import {chatMarkup} from './chat-markup';
 
 type Message = {question:string}|SQLChatReply;
 type Conversation = {
   sessionId:string;taskId:string;open:boolean;draft:string;pending:string;error:string;messages:Message[];
-  feedback?:string;btw?:{question:string;answer:string};pendingBtw?:boolean;
+  feedback?:string;model?:string;btw?:{question:string;answer:string;model?:string};pendingBtw?:boolean;
 };
 
 export class SQLChatView {
@@ -25,26 +26,26 @@ export class SQLChatView {
     this.update=()=>{};
   }
 
-  mount(sessionId:string,taskId:string,feedback?:string){
+  mount(sessionId:string,taskId:string,feedback?:string,model?:string){
     if(this.conversation?.sessionId!==sessionId||this.conversation.taskId!==taskId){
       this.unmount();
       this.conversation={sessionId,taskId,open:false,draft:'',pending:'',error:'',messages:[]};
     }
     const chat=this.conversation;
     chat.feedback=feedback?.slice(0,1200);
-    if(this.widget)return;
+    if(this.widget){this.update();return;}
 
     const widget=document.createElement('div');
-    widget.className='sql-chat-widget';
-    widget.innerHTML=`<button class="sql-chat-launcher" type="button" aria-expanded="false" aria-controls="sql-chat-panel">Luna</button>
+    widget.className='sql-chat-widget chat-themed';
+    widget.innerHTML=`<button class="sql-chat-launcher" type="button" aria-expanded="false" aria-controls="sql-chat-panel">AI</button>
       <section class="sql-chat" id="sql-chat-panel" aria-labelledby="sql-chat-title" hidden>
         <header class="sql-chat-header">
-          <h2 id="sql-chat-title">Luna <span>Поточна вправа</span></h2>
-          <button class="sql-chat-close" type="button" aria-label="Згорнути чат Luna">×</button>
+          <h2 id="sql-chat-title"><b data-chat-name>AI</b> <span>Поточна вправа</span></h2>
+          <button class="sql-chat-close" type="button" aria-label="Згорнути чат">×</button>
         </header>
         <div class="sql-chat-content">
-          <p class="sql-chat-note">Кожне надіслане запитання рахується як підказка. Luna отримує умову, схему, SQL і результат перевірки.</p>
-          <div class="sql-chat-messages" role="log" aria-label="Діалог з Luna" hidden></div>
+          <p class="sql-chat-note">Кожне надіслане запитання рахується як підказка. До чату надсилаються умова, схема, SQL і результат перевірки.</p>
+          <div class="sql-chat-messages" role="log" aria-label="Діалог із тренером" hidden></div>
           <div class="luna-btw" role="status" hidden></div>
           <form>
             <label for="sql-chat-question">Твоє запитання</label>
@@ -66,7 +67,7 @@ export class SQLChatView {
     const side=panel.querySelector<HTMLElement>('.luna-btw')!;
     form.before(lunaControls(this.prefs,value=>{this.prefs=localLunaPreferences('postgresql',value);this.update();},()=>{
       if(chat.pending)return;
-      chat.messages=[];chat.btw=undefined;chat.draft='';chat.error='';this.update();
+      chat.messages=[];chat.btw=undefined;chat.model=undefined;chat.draft='';chat.error='';this.update();
     },()=>{
       if(chat.pending)return;
       chat.draft='/btw '+chat.draft.replace(/^\/(?:btw|бтв)\s*/iu,'');this.update();question.focus();
@@ -88,6 +89,11 @@ export class SQLChatView {
     question.addEventListener('input',()=>{chat.draft=question.value;button.disabled=!chat.draft.trim()||!!chat.pending;});
     this.update=()=>{
       if(!panel.isConnected)return;
+      const identity=chatIdentity(chat.model??model);
+      widget.style.setProperty('--chat-hue',String(identity.hue));
+      paintChatIdentity(launcher,identity);
+      paintChatIdentity(panel.querySelector<HTMLElement>('[data-chat-name]')!,identity);
+      log.setAttribute('aria-label','Діалог · '+identity.name);
       const messages=(chat.pending&&!chat.pendingBtw?[...chat.messages,{question:chat.pending}]:chat.messages).slice(-this.prefs.limit);
       panel.querySelector<HTMLButtonElement>('[data-luna-clear]')!.disabled=!!chat.pending;
       showLunaBtw(side,chat.pendingBtw?{question:chat.pending,answer:'Чекаємо на відповідь…'}:chat.btw);
@@ -97,7 +103,8 @@ export class SQLChatView {
         const text=document.createElement('div');
         text.className='sql-chat-answer';
         if('question' in message){row.className='sql-chat-user';label.textContent='Ти';text.textContent=message.question;}
-        else{label.textContent=message.provider==='demo'?'Luna · демо':message.provider==='openai'?'Luna':message.model;text.innerHTML=chatMarkup(message.answer);}
+        else{const identity=chatIdentity(message.model);
+          paintChatIdentity(label,identity,identity.name+(message.provider==='demo'?' · демо':''));text.innerHTML=chatMarkup(message.answer);}
         row.append(label,text);
         return row;
       }));
@@ -126,7 +133,8 @@ export class SQLChatView {
       const reply=await window.recall.sqlChat({...request,luna:{...this.prefs,history:parsed.btw?[]:chat.messages.slice(1-this.prefs.limit).map(message=>
         'question' in message?{role:'user',text:message.question}:{role:'assistant',text:message.answer}
       )}});
-      if(parsed.btw)chat.btw={question:parsed.question,answer:reply.answer};
+      chat.model=reply.model;
+      if(parsed.btw)chat.btw={question:parsed.question,answer:reply.answer,model:reply.model};
       else chat.messages=[...chat.messages,{question:parsed.question},reply].slice(-LUNA_MAX);
       chat.draft='';
     } catch(error) {

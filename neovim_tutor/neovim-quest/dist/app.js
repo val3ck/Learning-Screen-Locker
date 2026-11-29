@@ -95,6 +95,7 @@ function recallMenu(){
     <span id="recall-vim-status" role="status"></span>
   </div>`;
 }
+const chatTab=$('[data-tab="luna"]');
 const luna=tutorChat(()=>({
   id:examSession?'exam:'+chapter:sandbox?'sandbox':chapter+':'+step,
   text:JSON.stringify({
@@ -103,15 +104,18 @@ const luna=tutorChat(()=>({
     mode:engine?.mode,
     goal:goal(),
   }),
-}));
-$('[data-tab="luna"]').hidden=!luna;
+}),(identity,paint)=>paint(chatTab,identity));
+chatTab.hidden=!luna;
 
 function localizeChrome() {
   document.documentElement.lang = language;
   $('.console').setAttribute('aria-label',t('console')); $('#editor').setAttribute('aria-label',t('editor'));
   $('#dialogue').setAttribute('aria-label',t('dialogue')); $('#menu-toggle').setAttribute('aria-label',t('menu')); $('#menu-toggle').title = `${t('menu')} · F2`;
   $('.close-menu').setAttribute('aria-label',t('close'));
-  document.querySelectorAll('[data-tab]').forEach(b => b.textContent=b.dataset.tab==='luna'?'Luna':t(b.dataset.tab));
+  document.querySelectorAll('[data-tab]').forEach(b=>{
+    if(b.dataset.tab==='luna'){luna?.paintTab(b);return;}
+    b.textContent=t(b.dataset.tab);
+  });
 }
 function renderSpeechText() {
   if (!currentEntry) return;

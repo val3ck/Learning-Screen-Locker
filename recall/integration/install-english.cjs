@@ -6,10 +6,20 @@ function installEnglish(coursePath,statisticsPath,assetRoot,checkerPath=path.res
   function write(relative,text){const file=path.join(coursePath,relative);let old;try{old=fs.readFileSync(file,'utf8');}catch{}if(old===text)return;fs.mkdirSync(path.dirname(file),{recursive:true});if(old!==undefined&&!fs.existsSync(file+'.before-recall-1.5'))fs.copyFileSync(file,file+'.before-recall-1.5');fs.writeFileSync(file,text,'utf8');}
   let engine=read('js/daily/engine.js'),ui=read('js/daily/ui.js'),server=read('server.js'),index=read('index.html');
   if(!engine.includes("STORAGE_KEY='english_daily_v1'")||!ui.includes('class DailyApp')||!server.includes('function createApp('))throw new Error('Не впізнано English Daily. Файли не змінено.');
-  for(const [source,target]of [['english-translation.cjs','english-translation.cjs'],['english-coaching.cjs','english-coaching.cjs'],['english-correction-policy.cjs','english-correction-policy.cjs'],['english-ai.cjs','english-ai.cjs'],['english-ai-prompts.cjs','english-ai-prompts.cjs'],['english-repository.cjs','english-repository.cjs'],['english-bridge.cjs','english-bridge.cjs'],['english-language.cjs','english-language.cjs'],['english-browser-block.js','js/daily/recall-block.js'],['english-browser-ui.js','js/daily/recall-ui.js'],['english-learning.css','js/daily/recall-learning.css'],['english-sync.js','js/daily/recall-sync.js']])write(target,fs.readFileSync(path.join(assetRoot,source),'utf8'));
+  for(const [source,target]of [['english-translation.cjs','english-translation.cjs'],['english-coaching.cjs','english-coaching.cjs'],['english-correction-policy.cjs','english-correction-policy.cjs'],['english-ai.cjs','english-ai.cjs'],['opencode-go.cjs','opencode-go.cjs'],['english-ai-prompts.cjs','english-ai-prompts.cjs'],['english-repository.cjs','english-repository.cjs'],['english-bridge.cjs','english-bridge.cjs'],['english-language.cjs','english-language.cjs'],['english-browser-block.js','js/daily/recall-block.js'],['english-browser-ui.js','js/daily/recall-ui.js'],['english-learning.css','js/daily/recall-learning.css'],['english-sync.js','js/daily/recall-sync.js']])write(target,fs.readFileSync(path.join(assetRoot,source),'utf8'));
   for(const [source,target]of [['english-learning.cjs','js/daily/learning.js'],['english-course.cjs','js/daily/course.js'],['english-engine.cjs','js/daily/engine.js']]){
     const next=fs.readFileSync(path.join(assetRoot,source),'utf8'),file=path.join(coursePath,target),previous=fs.existsSync(file)?read(target):undefined;
     if(previous!==next&&fs.existsSync(file)&&!fs.existsSync(file+'.before-recall-1.6'))fs.copyFileSync(file,file+'.before-recall-1.6');write(target,next);
+  }
+  const stories=['english-reading-01-42.json','english-reading-43-84.json'].flatMap(name=>{
+    const source=fs.readFileSync(path.join(assetRoot,name),'utf8');
+    write('js/daily/'+name,source);
+    return JSON.parse(source);
+  });
+  write('js/daily/reading-stories.js','globalThis.EnglishReadingStories='+JSON.stringify(stories)+';\n');
+  if(!index.includes('js/daily/reading-stories.js')){
+    index=index.replace('<script src="js/daily/course.js"></script>','<script src="js/daily/reading-stories.js"></script>\n  <script src="js/daily/course.js"></script>');
+    write('index.html',index);
   }
   if(!index.includes('js/daily/recall-ui.js')){index=index.replace('<script src="js/daily/ui.js"></script>','<link rel="stylesheet" href="js/daily/recall-learning.css"><script src="js/daily/recall-block.js"></script><script src="js/daily/recall-ui.js"></script><script src="js/daily/ui.js"></script>');write('index.html',index);}
   engine=read('js/daily/engine.js');

@@ -106,11 +106,12 @@ function nextMission() {
   return course[i + 1] ?? null;
 }
 
+const chatTab=drawer.querySelector('[data-drawer-tab="luna"]');
 const luna = tutorChat(() => ({
   id: view.mission.id,
   text: [view.mission.title,view.mission.description,...(view.mission.goals||[])].join('\n'),
-}));
-drawer.querySelector('[data-drawer-tab="luna"]').hidden = !luna;
+}),(identity,paint)=>paint(chatTab,identity));
+chatTab.hidden = !luna;
 
 function drawMenu() {
   if (!view || !drawer.open) return;

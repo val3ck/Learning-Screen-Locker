@@ -14,12 +14,24 @@ const at=(hour=19,minute=0)=>new Date(Date.UTC(2026,10,14,hour-2,minute));
 function fixture(){let date=at();const c=new EnglishController(newEnglishDocument(date),()=>new Date(date));c.start();return {c,nextDay(){date=new Date(date.getTime()+86400000);}};}
 function answer(c:EnglishController,key:string,value:string){c.dispatch({type:'answer',key,value});}
 function self(c:EnglishController,key:string){c.dispatch({type:'self',key,flag:true});}
-function assess(c:EnglishController,area:string){const s=c.document.course.activeSession!,b=P.context(s.lesson,area,c.assessmentBundle(area).answers),raw={answers:b.answers.map((a:any)=>({key:a.key,relevance:'on_task',scores:{task:3,grammar:3,vocabulary:3,clarity:3,coherence:3},summary:'Test estimate.',strengths:[],corrections:[],nextStep:'Give another reason.'}))};c.acceptAI({...P.validateGrade(raw,b),provider:'mock',model:'test'});}
+function assess(c:EnglishController,area:string){const s=c.document.course.activeSession!,b=P.context(s.lesson,area,c.assessmentBundle(area).answers),raw={answers:b.answers.map((a:any)=>({key:a.key,relevance:'on_task',scores:{task:3,grammar:3,vocabulary:3,clarity:3,coherence:3},summary:'Test estimate.',strengths:[],corrections:[],nextStep:'Give another reason.'}))},assessment:any={...P.validateGrade(raw,b),provider:'mock',model:'test'};assessment.answers=assessment.answers.map((row:any)=>({...row,systemPrompt:'Mock system prompt used by the test grader.'}));c.acceptAI(assessment);}
 
 function completeLesson(c:EnglishController){
   let v=c.view();for(let i=0;i<v.attempt!.reviews.length;i++)answer(c,'review-'+i,'I explain this idea using a situation from my own work.');assess(c,'review');c.dispatch({type:'advance'});
   for(const [i,word]of v.lesson.vocabulary.entries())answer(c,'vocab-'+i,word.example);assess(c,'vocabulary');c.dispatch({type:'advance'});
-  for(const area of ['reading','listening'] as const){for(const [i,q]of v.lesson[area].questions.entries()){answer(c,area+'-'+i,String(q.correct));c.dispatch({type:'check',key:area+'-'+i});}if(area==='reading'){answer(c,'retell','I would explain the problem and propose a change while acknowledging a limitation.');assess(c,'reading');}else c.dispatch({type:'audio-unavailable'});c.dispatch({type:'advance'});}
+  if(v.lesson.reading.version===2){
+    for(const step of v.lesson.reading.steps??[])answer(c,step.answerKey,step.requiredFacts?.join(' ')||step.text);
+  }else{
+    for(const [i,q] of v.lesson.reading.questions.entries()){
+      answer(c,'reading-'+i,String(q.correct));c.dispatch({type:'check',key:'reading-'+i});
+    }
+    answer(c,'retell','I would explain the problem and its proposed change.');
+  }
+  assess(c,'reading');c.dispatch({type:'advance'});
+  for(const [i,q] of v.lesson.listening.questions.entries()){
+    answer(c,'listening-'+i,String(q.correct));c.dispatch({type:'check',key:'listening-'+i});
+  }
+  c.dispatch({type:'audio-unavailable'});c.dispatch({type:'advance'});
   c.dispatch({type:'skip-break'});for(const [i,q]of v.lesson.grammar.exercises.entries()){answer(c,'grammar-'+i,String(q.correct));c.dispatch({type:'check',key:'grammar-'+i});}c.dispatch({type:'advance'});
   for(const key of ['monologue','turn-0','turn-1','turn-2','retry'])answer(c,key,'My view is that understanding the users helps us choose a useful next step.');assess(c,'speaking');c.dispatch({type:'advance'});
   answer(c,'writing','I prefer a clear explanation of the user problem because it gives the work a purpose.');assess(c,'writing');c.dispatch({type:'advance'});
@@ -28,8 +40,11 @@ function completeLesson(c:EnglishController){
 function credit(c:EnglishController,ms:number,active=true){for(let left=ms;left>0;left-=5000)c.tick(Math.min(left,5000),{active});}
 test('English: усі 84 уроки проходять контролер і закріплення без SQL або API',()=>{
   assert.equal(Course.lessons.length,84);
-  for(const lesson of Course.lessons as unknown as EnglishLesson[]){const {c}=fixture();const s=c.document.course.activeSession!;s.lesson=structuredClone(lesson);s.lessonId=s.lesson.id;c.snapshot()!.payload.lessonId=s.lessonId;
-    const hydrated=new EnglishController(c.document,()=>at());completeLesson(hydrated);assert.equal(hydrated.document.course.sessions.length,1);assert.equal(hydrated.document.course.xp,100);assert.equal(hydrated.snapshot()!.payload.phase,'reinforcement');assert.equal(hydrated.document.course.sessions[0].listeningUnavailable,true);
+   for(const lesson of Course.lessons as unknown as EnglishLesson[]){const {c}=fixture();const s=c.document.course.activeSession!;s.lesson=structuredClone(lesson);s.lessonId=s.lesson.id;s.readingStepId=s.lesson.reading.steps?.[0]?.id;c.snapshot()!.payload.lessonId=s.lessonId;
+     const hydrated=new EnglishController(c.document,()=>at());completeLesson(hydrated);assert.equal(hydrated.document.course.sessions.length,1);assert.equal(hydrated.document.course.xp,100);assert.equal(hydrated.snapshot()!.payload.phase,'reinforcement');assert.equal(hydrated.document.course.sessions[0].listeningUnavailable,true);
+     const journal=hydrated.document.course.gradeJournal.entries,aiAreas=new Set(journal.filter(entry=>entry.source==='ai').map(entry=>entry.block)),localAreas=new Set(journal.filter(entry=>entry.source==='local').map(entry=>entry.block));
+     for(const area of ['review','vocabulary','reading','speaking','writing'])assert.ok(aiAreas.has(area),`${lesson.id} missing AI ${area} journal records`);
+     for(const area of ['grammar','listening'])assert.ok(localAreas.has(area),`${lesson.id} missing local ${area} journal records`);
     hydrated.finish('completed');assert.equal(hydrated.snapshot()!.status,'completed');validateEnglishDocument(hydrated.document);
   }
 });

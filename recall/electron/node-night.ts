@@ -406,7 +406,7 @@ export class NodeNight {
     const goal = nightLessonGoal(run, course);
     const section: NightSection = goal.lectureRead ? 'practice' : 'lecture';
     const step = {...start, section, title:goal.lectureRead?'Виконай критерії практики й заверши урок':'Прочитай лекцію'};
-    return {deadline:run.deadline,phase:this.phase,step,...goal,practice:this.timer?.view(this.options.pauseMinutes())};
+    return {deadline:run.deadline,phase:this.phase,step,...goal,chatModel:this.ai.selectedModel(),practice:this.timer?.view(this.options.pauseMinutes())};
   }
 
   private publish() {
@@ -605,7 +605,7 @@ export class NodeNight {
       const lesson = visible === input.lesson ? input.lesson : this.running.steps.at(-1)!.lessonId;
       const context = await this.request('context?lesson=' + encodeURIComponent(lesson) + '&section=' + input.section);
       const plan = this.running.steps.map(step => step.lesson + ': ' + step.title).join(' → ');
-      if (this.preview) return 'Демо Luna. Скористайся підказками до поточного завдання та перевір один приклад.';
+      if(this.preview)return {answer:'Демо Luna. Скористайся підказками до поточного завдання та перевір один приклад.',provider:'demo',model:this.ai.selectedModel()};
       return this.ai.ask(input.question, input.code, context, plan, lesson, input.btw === true, input.luna);
     });
     app.on('before-quit', () => this.closeInvitation());

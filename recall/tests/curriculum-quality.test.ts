@@ -14,7 +14,11 @@ function splitSentences(text: string): string[] {
 test('All 84 lessons follow v2 5-layer progressive structure with enriched concept brief and catch-words', () => {
   assert.equal(Course.lessons.length, 84);
   for (const lesson of Course.lessons as any[]) {
-    assert.equal(lesson.curriculumVersion, 2, `${lesson.id} must be curriculumVersion 2`);
+    assert.equal(lesson.curriculumVersion, 2, `${lesson.id} retains the curriculum schema`);
+    assert.equal(lesson.reading.version, 2, `${lesson.id} must use the paired Reading format`);
+    assert.equal(lesson.reading.steps.length, lesson.reading.questions.length, `${lesson.id} needs one paired step per question`);
+    assert.equal(lesson.reading.steps.length,4,`${lesson.id} needs four short Reading steps`);
+    assert.equal(new Set(lesson.reading.steps.map((step:any)=>step.id)).size,lesson.reading.steps.length,`${lesson.id} Reading step IDs must be stable and unique`);
     assert.ok(lesson.concept.summary && lesson.concept.summary.length > 30, `${lesson.id} missing concept.summary`);
     assert.ok(lesson.concept.ukBrief && /[\u0400-\u04ff]/.test(lesson.concept.ukBrief), `${lesson.id} missing Ukrainian concept.ukBrief`);
     assert.ok(Array.isArray(lesson.concept.steps) && lesson.concept.steps.length >= 4, `${lesson.id} needs >= 4 concept.steps`);
@@ -33,8 +37,18 @@ test('All 84 lessons follow v2 5-layer progressive structure with enriched conce
       assert.ok(dialogueText.includes(cw.word.toLowerCase()), `${lesson.id} catchWord "${cw.word}" must appear in listening.dialogue`);
     }
 
-    for (const q of lesson.reading.questions) {
-      assert.ok(q.openPrompt && q.instruction && q.targetForm && q.hint && q.example, `${lesson.id} reading question missing open task fields`);
+    const sentences=new Intl.Segmenter('en',{granularity:'sentence'});
+    for(const q of lesson.reading.questions)assert.ok(q.openPrompt?.endsWith('?')&&q.instruction,`${lesson.id} needs a direct question`);
+    for(const [index,step] of lesson.reading.steps.entries()){
+      const question=lesson.reading.questions[index];
+      assert.ok(step.text.trim().split(/\s+/).length<=40,`${lesson.id} reading sentence is too long`);
+      assert.equal([...sentences.segment(step.text)].length,1,`${lesson.id} must show one sentence on each step`);
+      assert.equal(step.questionIndex,index,`${lesson.id} fragment must point to its question`);
+      assert.equal(step.answerKey,`reading-${index}`,`${lesson.id} answer key must remain stable`);
+      assert.equal(step.questionId,question.id,`${lesson.id} fragment must retain the stable question ID`);
+      assert.ok(step.requiredFacts?.length>=1&&step.requiredFacts.length<=2,`${lesson.id} needs a short checklist of requested facts`);
+      assert.equal(question.options[question.correct],step.requiredFacts.join(' '));
+      for(const term of step.glossary||[])assert.ok(step.text.toLowerCase().includes(term.term.toLowerCase()),`${lesson.id} glossary term must appear in its first-use fragment`);
     }
     for (const q of lesson.listening.questions) {
       assert.ok(q.openPrompt && q.instruction && q.targetForm && q.hint && q.example, `${lesson.id} listening question missing open task fields`);
@@ -48,19 +62,26 @@ test('All 84 lessons follow v2 5-layer progressive structure with enriched conce
   }
 });
 
-test('Agile feedback (daily-003) covers the 6 SDLC stages and Containers (daily-065) covers Alpine Linux, Node.js, port mapping, and docker-compose', () => {
-  const agile = Course.getLesson('daily-003') as any;
-  assert.ok(agile);
-  assert.equal(agile.concept.steps.length, 6);
-  assert.match(agile.reading.text, /Software Development Life Cycle \(SDLC\)/);
-  assert.match(agile.reading.text, /Waterfall/);
-
-  const docker = Course.getLesson('daily-065') as any;
-  assert.ok(docker);
-  assert.match(docker.reading.text, /Alpine Linux/);
-  assert.match(docker.reading.text, /Node\.js/);
-  assert.match(docker.speaking.scenario.context, /3000:3000/);
-  assert.match(docker.writing.brief.situation, /docker-compose\.yml/);
+test('Reading authors distinct lessons and explains Agile, the blocker, and a B2 diagnostic case',()=>{
+  const catalogue=Course.lessons as any[];
+  const texts=catalogue.flatMap(lesson=>lesson.reading.steps.map((step:any)=>step.text.toLowerCase()));
+  assert.equal(new Set(texts).size,84*4);
+  const agile=Course.getLesson('daily-003') as any;
+  assert.match(agile.reading.steps[0].text,/small working changes.*adapts its plan/i);
+  assert.match(agile.reading.steps[2].text,/moves the insurance questions/i);
+  assert.match(agile.reading.questions[3].prompt,/what does the team measure/i);
+  assert.match(agile.concept.misconception,/with or without Scrum/i);
+  const blocker=Course.getLesson('daily-005') as any;
+  assert.match(blocker.reading.questions[0].prompt,/prevents Myra from sending a test reminder/i);
+  assert.match(blocker.reading.steps[0].text,/needs permission to use the test email service/i);
+  assert.ok(blocker.reading.steps[0].glossary.some((item:any)=>item.term==='test email service'));
+  const diagnostic=Course.getLesson('daily-068') as any;
+  assert.match(diagnostic.level,/B2/);
+  assert.match(diagnostic.reading.steps[1].text,/trace follows one booking across/i);
+  assert.match(diagnostic.reading.steps[3].text,/checks the billing span/i);
+  const docker=Course.getLesson('daily-065') as any;
+  assert.match(docker.reading.steps[1].text,/Alpine Linux/);
+  assert.match(docker.reading.steps[1].text,/Node\.js/);
 });
 
 test('Zero duplicated sentences across Reading, Listening, Speaking, and Writing in every lesson', () => {

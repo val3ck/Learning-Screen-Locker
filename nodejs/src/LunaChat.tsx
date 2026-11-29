@@ -1,6 +1,7 @@
-import {lunaSendKey} from '../../shared/luna-chat';
+import {chatIdentity,lunaSendKey,type ChatIdentity} from '../../shared/luna-chat';
 import {LUNA_MAX,LUNA_MIN,lunaPreferences,lunaQuestion,type LunaOptions,type LunaPreferences} from '../../shared/luna-chat';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import '../../shared/tutor-luna.css';
 import type { Step } from './lib/progress';
 import {chatMarkup} from './chat-markup';
 
@@ -22,6 +23,7 @@ type ConversationState = {
   draft: string;
   code: string;
   btwMode: boolean;
+  model?:string;
   messages: NodeChatEntry[];
   btwCard: BtwExchange | null;
 };
@@ -39,16 +41,24 @@ function detectBtwPrefix(text: string): { hasPrefix: boolean; cleanText: string 
   return {hasPrefix:parsed.btw,cleanText:parsed.question};
 }
 
+export function ChatModelMark({identity,demo=false}:{identity:ChatIdentity;demo?:boolean}){
+  return <span className="chat-model-mark" style={{'--chat-hue':identity.hue} as CSSProperties}>
+    <span className="chat-model-icon" aria-hidden="true">{identity.icon}</span>{identity.name}{demo?' · демо':''}
+  </span>;
+}
+
 export function LunaChat({
   lessonId,
   lessonTitle,
   section,
+  configuredModel,
   externalOpen,
   onToggleOpen,
 }: {
   lessonId: string;
   lessonTitle: string;
   section: Step;
+  configuredModel?:string;
   externalOpen?: boolean;
   onToggleOpen?: (open: boolean) => void;
 }) {
@@ -82,6 +92,7 @@ export function LunaChat({
     conversationsRef.current[scope] = emptyConversation();
   }
   const current = conversationsRef.current[scope];
+  const identity=chatIdentity(current.model??configuredModel,'Luna');
   const updateCurrent = (patch: Partial<ConversationState>) => {
     conversationsRef.current[scope] = { ...conversationsRef.current[scope], ...patch };
     forceRender(n => n + 1);
@@ -127,8 +138,8 @@ export function LunaChat({
 
     try {
       let answer = '';
-      let provider = 'openai';
-      let model = 'Luna';
+      let provider:string|undefined;
+      let model = configuredModel;
 
       const payloadQuestion = btw && !/^\/(?:btw|бтв)(?=\s|$)/iu.test(raw)
         ? `/бтв ${effectiveQuestion}`
@@ -148,10 +159,10 @@ export function LunaChat({
         });
         if (typeof res === 'string') {
           answer = res;
-        } else if (res && typeof (res as any).answer === 'string') {
-          answer = (res as any).answer;
-          provider = (res as any).provider || provider;
-          model = (res as any).model || model;
+        } else {
+          answer = res.answer;
+          provider = res.provider;
+          model = res.model??model;
         }
       } else {
         const response = await fetch('/api/backend-path/chat', {
@@ -176,7 +187,7 @@ export function LunaChat({
           message?: string;
         };
         if (!response.ok || !data.answer) {
-          throw new Error(data.message || 'Luna зараз недоступна.');
+          throw new Error(data.message || 'Чат зараз недоступний.');
         }
         answer = data.answer;
         provider = data.provider || provider;
@@ -188,6 +199,7 @@ export function LunaChat({
         updateCurrent({
           draft: '',
           btwMode: false,
+          model,
           btwCard: { question: effectiveQuestion, answer, provider, model },
         });
       } else {
@@ -199,6 +211,7 @@ export function LunaChat({
         updateCurrent({
           draft: '',
           messages: nextMessages,
+          model,
         });
       }
     } catch (err) {
@@ -222,7 +235,8 @@ export function LunaChat({
 
   return (
     <div
-      className="node-chat-widget"
+      className="node-chat-widget chat-themed"
+      style={{'--chat-hue':identity.hue} as CSSProperties}
       onKeyDown={event => {
         if (event.key === 'Escape' && open) {
           event.preventDefault();
@@ -244,7 +258,7 @@ export function LunaChat({
           if (next) setTimeout(() => textareaRef.current?.focus({ preventScroll: true }), 0);
         }}
       >
-        <span>Luna</span>
+        <ChatModelMark identity={identity} />
         {current.messages.length > 0 && (
           <small className="node-chat-count" aria-label={`Історія: ${Math.min(current.messages.length,prefs.limit)} з ${prefs.limit}`}>
             {Math.min(current.messages.length,prefs.limit)}/{prefs.limit}
@@ -256,7 +270,7 @@ export function LunaChat({
         <section className="node-chat" id="node-chat-panel" aria-labelledby="node-chat-title">
           <header className="node-chat-header">
             <h2 id="node-chat-title">
-              Luna <span>{lessonTitle} · {sectionLabel}</span>
+              <ChatModelMark identity={identity} /> <span>{lessonTitle} · {sectionLabel}</span>
             </h2>
             <div className="node-chat-header-actions">
               <button
@@ -271,7 +285,7 @@ export function LunaChat({
               <button
                 className="node-chat-close"
                 type="button"
-                aria-label="Згорнути чат Luna"
+                aria-label="Згорнути чат"
                 onClick={() => {
                   setOpen(false);
                   launcherRef.current?.focus({ preventScroll: true });
@@ -299,7 +313,7 @@ export function LunaChat({
             </p>
 
             { displayedMessages.length > 0 && (
-              <div ref={logRef} className="node-chat-messages" role="log" aria-label="Діалог з Luna">
+              <div ref={logRef} className="node-chat-messages" role="log" aria-label={'Діалог · '+identity.name}>
                 {displayedMessages.map((message, index) => (
                   <div
                     key={index}
@@ -308,9 +322,7 @@ export function LunaChat({
                     <strong>
                       {message.role === 'user'
                         ? 'Ти'
-                        : message.provider === 'demo'
-                          ? 'Luna · демо'
-                          : 'Luna'}
+                        : <ChatModelMark identity={chatIdentity(message.model,'Luna')} demo={message.provider==='demo'} />}
                     </strong>
                     {message.role === 'user' ? <p>{message.question}</p> : <div className="node-chat-answer" dangerouslySetInnerHTML={{__html:chatMarkup(message.answer)}} />}
                   </div>
@@ -337,9 +349,9 @@ export function LunaChat({
                   <b>Ти:</b> {pendingQuestion && pendingBtw ? pendingQuestion : current.btwCard?.question}
                 </p>
                 {pendingQuestion && pendingBtw ? (
-                  <p className="node-chat-btw-a muted">Luna формулює /бтв-відповідь…</p>
+                  <p className="node-chat-btw-a muted">Чекаємо на відповідь…</p>
                 ) : (
-                  <div className="node-chat-btw-a node-chat-answer" dangerouslySetInnerHTML={{__html:chatMarkup(current.btwCard?.answer || '')}} />
+                  <><strong><ChatModelMark identity={chatIdentity(current.btwCard?.model,identity.name)} /></strong><div className="node-chat-btw-a node-chat-answer" dangerouslySetInnerHTML={{__html:chatMarkup(current.btwCard?.answer || '')}} /></>
                 )}
               </aside>
             )}

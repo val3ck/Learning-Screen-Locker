@@ -1,4 +1,4 @@
-import {LUNA_MAX, LUNA_MIN, lunaPreferences, type LunaPreferences} from '../../shared/luna-chat';
+import {chatIdentity,paintChatIdentity,LUNA_MAX, LUNA_MIN, lunaPreferences, type LunaPreferences} from '../../shared/luna-chat';
 
 export function localLunaPreferences(track: string, value?: LunaPreferences): LunaPreferences {
   const key = 'recall.luna.' + track;
@@ -29,7 +29,7 @@ export function lunaControls(prefs: LunaPreferences, onChange: (value: LunaPrefe
     minimal.setAttribute('aria-pressed', String(active));
     onChange(lunaPreferences({limit: Number(limit.value), minimal: active}));
   });
-  minimal.title = english ? 'Use the concise response style' : 'Стислі відповіді Luna';
+  minimal.title = english ? 'Use the concise response style' : 'Стислі відповіді';
   minimal.setAttribute('aria-pressed', String(prefs.minimal));
   limit.addEventListener('change', () => onChange(lunaPreferences({limit: Number(limit.value), minimal: minimal.getAttribute('aria-pressed') === 'true'})));
   const clear = makeButton(english ? 'Clear chat' : 'Очистити чат', onClear);
@@ -38,7 +38,7 @@ export function lunaControls(prefs: LunaPreferences, onChange: (value: LunaPrefe
   return bar;
 }
 
-export function showLunaBtw(card: HTMLElement, reply: {question:string;answer:string} | undefined) {
+export function showLunaBtw(card: HTMLElement, reply: {question:string;answer:string;model?:string;name?:string} | undefined) {
   card.hidden = !reply;
   card.replaceChildren();
   if (!reply) return;
@@ -46,5 +46,11 @@ export function showLunaBtw(card: HTMLElement, reply: {question:string;answer:st
   heading.textContent = '/btw · ' + reply.question;
   const answer = document.createElement('div');
   answer.textContent = reply.answer;
-  card.append(heading, answer);
+  card.append(heading);
+  if(reply.model||reply.name){
+    const name=document.createElement('b');
+    paintChatIdentity(name,chatIdentity(reply.model,reply.name));
+    card.append(name);
+  }
+  card.append(answer);
 }

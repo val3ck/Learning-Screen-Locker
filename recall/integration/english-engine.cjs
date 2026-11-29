@@ -11,6 +11,110 @@
   function after(day,count){const [y,m,d]=day.split('-').map(Number);return localDay(new Date(y,m-1,d+count,12));}
   const normal=value=>String(value||'').toLowerCase().replace(/[’‘]/g,"'").replace(/[.!?,;:]/g,'').replace(/\s+/g,' ').trim();
   const legacyFields=['xp','learnedWords','customWords','currentIndices','activeNav','completedPractices','aiEvaluations','completedSpeakingTopics','completedMilestones','lessonReminder','voiceGender'];
+  const emptyGradeJournal=()=>({version:1,entries:[],prompts:{},inputs:{}});
+  function redactJournal(text){
+    return String(text??'')
+      .replace(/(\bauthorization\s*:\s*(?:bearer|basic)\s+)[a-z0-9._~+/=-]{8,}/gi,'$1[redacted]')
+      .replace(/\b(?:oc_sk_[\w-]{12,}|gsk_[\w-]{12,}|sk-[\w-]{12,}|AIza[\w-]{20,})\b/g,'[redacted]');
+  }
+  function journalHash(value){
+    let first=0x811c9dc5,second=0x9e3779b9;
+    for(let i=0;i<value.length;i++){const code=value.charCodeAt(i);first=Math.imul(first^code,0x01000193);second=Math.imul(second^code,0x85ebca6b);}
+    return (first>>>0).toString(36).padStart(7,'0')+(second>>>0).toString(36).padStart(7,'0');
+  }
+  function journalText(value,max=20000){return redactJournal(value).slice(0,max);}
+  function journalContext(value,max=50000){
+    if(typeof value==='string')return journalText(value,max);
+    if(value===undefined||value===null)return '';
+    try{return journalText(JSON.stringify(value),max);}catch{return '';}
+  }
+  function validGradeJournal(input){
+    if(input===undefined||input===null)return emptyGradeJournal();
+    if(!input||input.version!==1||!Array.isArray(input.entries)||input.entries.length>100000||
+      !input.prompts||typeof input.prompts!=='object'||Array.isArray(input.prompts)||Object.keys(input.prompts).length>10000)throw Error('Invalid English grade journal.');
+    const prompts={};
+    for(const [id,prompt] of Object.entries(input.prompts)){
+      if(!/^prompt-[a-z0-9]+$/.test(id)||typeof prompt!=='string'||prompt.length>50000)throw Error('Invalid saved grading prompt.');
+      prompts[id]=prompt;
+    }
+    const inputs={};
+    if(input.inputs!==undefined){
+      if(!input.inputs||typeof input.inputs!=='object'||Array.isArray(input.inputs)||Object.keys(input.inputs).length>100000)throw Error('Invalid saved grading contexts.');
+      for(const [id,value] of Object.entries(input.inputs)){
+        if(!/^input-[a-z0-9]+$/.test(id)||typeof value!=='string'||value.length>200000)throw Error('Invalid saved grading context.');
+        inputs[id]=value;
+      }
+    }
+    const ids=new Set();
+    const entries=input.entries.map(entry=>{
+      if(!entry||typeof entry.id!=='string'||!/^grade-[a-z0-9]+$/.test(entry.id)||ids.has(entry.id)||
+        !['attemptId','lessonId','lessonTitle','lessonVersion','block','taskId','task','context','checkedAnswer','checkedAt','criterion'].every(key=>typeof entry[key]==='string')||
+        !['ai','local'].includes(entry.source)||!Number.isFinite(Date.parse(entry.checkedAt))||
+        !entry.result||typeof entry.result!=='object'||Array.isArray(entry.result)||
+        entry.ai!==undefined&&(!entry.ai||typeof entry.ai.provider!=='string'||typeof entry.ai.model!=='string'||entry.ai.systemPromptId!==undefined&&(typeof entry.ai.systemPromptId!=='string'||!Object.hasOwn(prompts,entry.ai.systemPromptId))||entry.ai.inputId!==undefined&&(typeof entry.ai.inputId!=='string'||!Object.hasOwn(inputs,entry.ai.inputId))))throw Error('Invalid grade journal entry.');
+      ids.add(entry.id);
+      if(entry.runId!==undefined&&typeof entry.runId!=='string')throw Error('Invalid grade journal run ID.');
+      for(const [key,max] of Object.entries({attemptId:150,lessonId:200,lessonTitle:300,lessonVersion:100,block:100,taskId:200,task:20000,context:50000,checkedAnswer:20000,criterion:150}))if(entry[key].length>max)throw Error('Grade journal text is too long.');
+      if(entry.result.score!==undefined&&(!Number.isFinite(entry.result.score)||entry.result.score<0||entry.result.score>100))throw Error('Invalid journal score.');
+      if(entry.rubric!==undefined&&(!entry.rubric||typeof entry.rubric!=='object'||Array.isArray(entry.rubric)||Object.values(entry.rubric).some(value=>!Number.isFinite(value)||value<0||value>100)))throw Error('Invalid journal criteria.');
+      if(!entry.explanation||typeof entry.explanation.summary!=='string')throw Error('Invalid journal explanation.');
+      return clone(entry);
+    });
+    return {version:1,entries,prompts,inputs};
+  }
+  function taskForJournal(session,key){
+    const lesson=session.lesson,index=Number(key.split('-').at(-1));
+    if(/^review-\d+$/.test(key)){const item=session.reviews[index];return item?{task:item.prompt,context:item.context||item.explanation,taskId:item.id}:null;}
+    if(/^vocab-\d+$/.test(key)){const item=lesson.vocabulary[index];return item?{task:item.conceptPrompt||item.task?.prompt||('Use '+item.en+' in a sentence.'),context:item.definition||item.uk,taskId:key}:null;}
+    if(/^reading-\d+$/.test(key)){
+      const question=lesson.reading.questions[index],step=lesson.reading.steps?.find(item=>item.answerKey===key||item.questionIndex===index);
+      return question?{task:question.openPrompt||question.prompt,context:step?.text||lesson.reading.text,taskId:step?.id||question.id||key}:null;
+    }
+    if(/^listening-\d+$/.test(key)){const question=lesson.listening.questions[index];return question?{task:question.openPrompt||question.prompt,context:lesson.listening.dialogue.map(turn=>turn.speaker+': '+turn.text).join('\n'),taskId:question.id||key}:null;}
+    if(/^grammar-\d+$/.test(key)){const question=lesson.grammar.exercises[index];return question?{task:question.openPrompt||question.prompt,context:[lesson.grammar.context,lesson.grammar.explanation].filter(Boolean).join('\n'),taskId:question.id||key}:null;}
+    if(key==='retell')return {task:lesson.reading.retell,context:lesson.reading.text,taskId:key};
+    if(key==='monologue'||key==='retry'||/^turn-\d+$/.test(key))return {task:key==='monologue'?lesson.speaking.prompt:key==='retry'?lesson.speaking.retry:lesson.speaking.questions[index],context:lesson.speaking.scenario?.context||lesson.communication?.scene||'',taskId:key};
+    if(key==='writing')return {task:lesson.writing.prompt,context:lesson.writing.brief?.situation||lesson.communication?.scene||'',taskId:key};
+    if(key==='speaking-reflection')return {task:'Self-check the clarity and completion of your Speaking replies.',context:lesson.speaking.scenario?.task||lesson.speaking.prompt,taskId:key};
+    if(/^writing-check-\d+$/.test(key))return {task:lesson.writing.checklist[index]||'Self-check one writing requirement.',context:lesson.writing.brief?.situation||lesson.writing.prompt,taskId:key};
+    if(key==='vocab-example')return {task:'Explain your own situation using at least two of this lesson’s words.',context:lesson.vocabulary.map(word=>word.en+': '+(word.definition||word.uk)).join('\n'),taskId:key};
+    const guided=course.learning.findGuidedTask?.(lesson,key);
+    return guided?{task:guided.prompt,context:guided.context||guided.explanation,taskId:key}:null;
+  }
+  function appendGradeJournal(state,data){
+    const journal=state.gradeJournal??=emptyGradeJournal();
+    const taskId=journalText(data.taskId||data.key||'unknown-task',200),checkedAnswer=journalText(data.checkedAnswer,20000),source=data.source==='ai'?'ai':'local',criterion=journalText(data.criterion||source,150);
+    const lesson=data.lesson||{};
+    const provider=journalText(data.provider,300),model=journalText(data.model,300);
+    const identity=JSON.stringify([data.attemptId,data.runId||'',data.lessonId,data.lessonVersion||lesson.version,data.block,taskId,String(data.checkedAnswer??''),source,criterion,provider,model]);
+    const id='grade-'+journalHash(identity);
+    const existing=journal.entries.find(entry=>entry.id===id);if(existing)return existing;
+    let ai;
+    if(source==='ai'){
+      const systemPrompt=journalText(data.systemPrompt,50000),gradingInput=journalText(data.gradingInput,200000);
+      ai={provider:provider||'unknown',model:model||'unknown'};
+      if(systemPrompt){
+        const systemPromptId='prompt-'+journalHash(systemPrompt);
+        journal.prompts[systemPromptId]=systemPrompt;ai.systemPromptId=systemPromptId;
+      }
+      if(gradingInput){
+        const inputId='input-'+journalHash(gradingInput);
+        (journal.inputs??={})[inputId]=gradingInput;ai.inputId=inputId;
+      }
+    }
+    const entry={
+      id,attemptId:journalText(data.attemptId||'unknown-attempt',150),...(data.runId?{runId:journalText(data.runId,150)}:{}),
+      lessonId:journalText(data.lessonId||lesson.id||'unknown-lesson',200),lessonTitle:journalText(data.lessonTitle||lesson.title||'',300),
+      lessonVersion:journalText(data.lessonVersion||lesson.version||'unknown',100),block:journalText(data.block||'unknown',100),
+      taskId,task:journalText(data.task||taskId),context:journalContext(data.context),checkedAnswer,
+      checkedAt:journalText(data.checkedAt||new Date().toISOString(),100),source,criterion,
+      result:Object.fromEntries(Object.entries(data.result||{}).map(([key,value])=>[key,typeof value==='string'?journalText(value):value])),...(data.rubric?{rubric:data.rubric}:{}),
+      explanation:{summary:journalText(data.explanation?.summary||''),...(data.explanation?.taskFeedback?{taskFeedback:journalText(data.explanation.taskFeedback,3000)}:{}),...(data.explanation?.nextStep?{nextStep:journalText(data.explanation.nextStep,3000)}:{}),...(data.explanation?.corrections?{corrections:data.explanation.corrections.slice(0,6).map(item=>Object.fromEntries(Object.entries(item).map(([key,value])=>[key,typeof value==='string'?journalText(value):value])))}:{})},
+      ...(ai?{ai}:{})
+    };
+    journal.entries.push(entry);
+    return entry;
+  }
   function safeLegacy(input){
     const output={};
     for(const key of legacyFields)if(input&&Object.prototype.hasOwnProperty.call(input,key))output[key]=clone(input[key]);
@@ -21,7 +125,7 @@
   function defaultState(legacy={},now=new Date()){
     const prior=safeLegacy(legacy);
     return {version:1,contentVersion:course.VERSION,createdAt:now.toISOString(),calendarVersion:2,activeSession:null,sessions:[],reviews:{},completedDays:[],xp:0,legacy:prior,
-      familiarWords:Object.keys(prior.learnedWords||{}).map(id=>({id,verified:false})),settings:{reminderTime:prior.lessonReminder?.time||'19:00',reminderEnabled:!!prior.lessonReminder?.enabled},migration:{from:'linguo_app_state_v3',at:now.toISOString()}};
+      familiarWords:Object.keys(prior.learnedWords||{}).map(id=>({id,verified:false})),settings:{reminderTime:prior.lessonReminder?.time||'19:00',reminderEnabled:!!prior.lessonReminder?.enabled},migration:{from:'linguo_app_state_v3',at:now.toISOString()},gradeJournal:emptyGradeJournal()};
   }
   function selectReviews(state,day,limit=8){
     return course.learning.uniqueReviews(Object.values(state.reviews).filter(item=>item.dueDay<=day)
@@ -73,7 +177,7 @@
       reviews=reviews.map(item=>{if(lesson.productionMode==='ai-opinion-v1')return course.learning.openReview(item);const word=course.lessons.flatMap(l=>l.vocabulary).find(w=>normal(w.en)===normal(item.answer));if(item.kind==='vocabulary'&&word){const task=course.learning.wordTask(word);return {...item,prompt:task.prompt,clue:task.clue,instruction:task.instruction,explanation:word.example};}if(!['vocabulary','grammar'].includes(item.kind))return course.learning.prepareReview(item);return {...item,prompt:item.kind==='grammar'?item.prompt:'Explain the saved situation below in English. Write a short reply, then check its wording.',context:item.kind==='grammar'?'':item.answer,instruction:item.kind==='grammar'?'Type the missing word or phrase.':'Use the saved context; you do not need to remember an earlier answer.',explanation:item.kind==='grammar'?'Choose the form that fits the complete sentence.':'The local checker checks wording; it does not grade the meaning of an open reply.'};});
       const recent=this.state.sessions.slice(-2),performance=recent.flatMap(s=>s.attempts.filter(a=>!a.technical));
       const support=performance.length&&performance.filter(a=>a.correct&&!a.assisted).length/performance.length<0.6?'guided':lesson.week>6?'light':'standard';
-      const session={version:1,id:sessionId,choicePresentationVersion:2,lessonId:lesson.id,contentVersion:course.VERSION,mode,dayKey:day,startedAt:this.now().toISOString(),status:'active',blockIndex:0,paused:false,activeMs:0,blockMs:{},lesson,reviews,answers:{},results:{},attempts:[],revealed:{},listens:0,transcriptVisible:false,sources:{},feedback:{},support};
+       const session={version:1,id:sessionId,choicePresentationVersion:2,lessonId:lesson.id,contentVersion:course.VERSION,mode,dayKey:day,startedAt:this.now().toISOString(),status:'active',blockIndex:0,paused:false,activeMs:0,blockMs:{},lesson,reviews,answers:{},results:{},attempts:[],revealed:{},listens:0,transcriptVisible:false,sources:{},feedback:{},support,...(lesson.reading.steps?.length?{readingStepId:lesson.reading.steps[0].id}:{})};
       this.state.activeSession=session;course.learning.refreshSession(session,this.state.sessions,course.lessons);this.save();return session;
     }
     importPersonalReview(raw){const s=this.current();if(!s)throw Error('Open a lesson first.');const items=course.learning.parsePersonalReview(raw,s.lessonId,after(this.calendar(this.now()),1));let added=0;for(const item of items)if(!this.state.reviews[item.id]){item.lastDay=this.calendar(this.now());this.state.reviews[item.id]=item;added++;}this.save();return added;}
@@ -94,19 +198,39 @@
       this.save();
     }
     reveal(key){const s=this.current();s.revealed[key]=true;this.save();}
+    recordGrade(data){const entry=appendGradeJournal(this.state,data);this.save();return entry;}
     grade(key,correct,details={}){
       const s=this.current();if(!s)return;
       if(correct&&s.results[key]?.correct)return s.results[key];
       const earlier=s.attempts.some(a=>a.key===key&&!a.correct);
       const assisted=!!s.revealed[key]||earlier||!!details.assisted;
-      s.results[key]={correct:!!correct,assisted,at:this.now().toISOString()};
-      s.attempts.push({key,answer:(s.answers[key]||'').slice(0,1000),correct:!!correct,assisted,at:this.now().toISOString(),...details});this.save();return s.results[key];
+      const checkedAt=this.now().toISOString();
+      s.results[key]={correct:!!correct,assisted,at:checkedAt};
+      const {journal,...attemptDetails}=details;
+      s.attempts.push({key,answer:(s.answers[key]||'').slice(0,1000),correct:!!correct,assisted,at:checkedAt,...attemptDetails});
+      const inferred=taskForJournal(s,key)||{};
+      const area=journal?.block||journal?.area||(/^review-/.test(key)?'review':/^vocab-/.test(key)?'vocabulary':/^reading-/.test(key)||key==='retell'?'reading':/^listening-/.test(key)?'listening':/^grammar-/.test(key)?'grammar':['monologue','retry','speaking-reflection'].includes(key)||/^turn-/.test(key)?'speaking':key==='writing'||/^writing-check-/.test(key)?'writing':course.BLOCKS[s.blockIndex]?.id||'local');
+      appendGradeJournal(this.state,{attemptId:s.id,lesson:s.lesson,lessonId:s.lessonId,block:area,taskId:journal?.taskId||inferred.taskId||key,task:journal?.task||inferred.task||key,context:journal?.context??inferred.context??'',checkedAnswer:journal?.checkedAnswer??s.answers[key]??'',source:'local',criterion:journal?.criterion||attemptDetails.scope||(attemptDetails.selfReported?'self-report':'local-check'),checkedAt,result:{correct:!!correct,assisted,ungraded:!!attemptDetails.ungraded,...(attemptDetails.message?{message:attemptDetails.message}:{}),...(journal?.expectedAnswer!==undefined?{expectedAnswer:journal.expectedAnswer}:{})},explanation:{summary:journal?.explanation||attemptDetails.message||''}});
+      this.save();return s.results[key];
     }
-    checkText(key,expected){return this.grade(key,normal(this.current().answers[key])===normal(expected));}
-    checkChoice(key,question){return this.grade(key,/^\d+$/.test(String(this.current().answers[key]))&&Number(this.current().answers[key])===question.correct);}
-    checkGuided(key){const s=this.current(),task=course.learning.findGuidedTask(s.lesson,key);if(!task)throw Error('Unknown guided task.');const checked=course.learning.evaluateGuided(task,s.answers[key]);const result=this.grade(key,checked.correct,{scope:'guided',message:checked.message});result.scope='guided';result.message=checked.message;this.save();return result;}
-    acceptAI(a){const s=this.current(),result=course.learning.acceptAssessment(s,a);if(a.cache?.checked!==0)for(const item of course.learning.coachingReviews(a,s,after(this.calendar(this.now()),1))){item.lastDay=this.calendar(this.now());this.state.reviews[item.id]=item;}this.save();return result;}
-    acceptLanguageCheck(key,report){const result=course.learning.acceptLanguageCheck(this.current(),key,report);this.save();return result;}
+    checkText(key,expected){return this.grade(key,normal(this.current().answers[key])===normal(expected),{journal:{criterion:'normalized-exact-text',expectedAnswer:expected}});}
+    checkChoice(key,question){const selected=this.current().answers[key],checkedAnswer=/^\d+$/.test(String(selected))?question.options[Number(selected)]||String(selected):String(selected||'');return this.grade(key,/^\d+$/.test(String(selected))&&Number(selected)===question.correct,{journal:{criterion:'multiple-choice-key',checkedAnswer,expectedAnswer:question.options[question.correct]}});}
+    checkGuided(key){const s=this.current(),task=course.learning.findGuidedTask(s.lesson,key);if(!task)throw Error('Unknown guided task.');const checked=course.learning.evaluateGuided(task,s.answers[key]);const result=this.grade(key,checked.correct,{scope:'guided',message:checked.message,journal:{criterion:'guided-'+task.kind,task:task.prompt,context:task.context||task.explanation,taskId:key,expectedAnswer:task.answer,explanation:checked.message}});result.scope='guided';result.message=checked.message;this.save();return result;}
+    acceptAI(a){
+      const s=this.current(),bundle=course.learning.assessmentBundle(s,a.area),result=course.learning.acceptAssessment(s,a);
+      for(const row of a.answers||[]){const item=bundle.answers.find(answer=>answer.key===row.key);if(!item)continue;
+        appendGradeJournal(this.state,{attemptId:s.id,lesson:s.lesson,lessonId:s.lessonId,block:a.area,taskId:row.taskId||item.taskId||row.key,task:item.task,context:item.context||item.reference||'',checkedAnswer:item.text,source:'ai',criterion:'ai-rubric-5x0-4',checkedAt:a.checkedAt,provider:row.provider||a.provider,model:row.model||a.model,systemPrompt:row.systemPrompt||a.systemPrompt,gradingInput:row.gradingInput||a.gradingInput,result:{passed:!!row.passed,correct:!!row.passed,score:row.score,...(row.cached?{cached:true}:{})},rubric:row.scores,explanation:{summary:row.summary||'',...(row.taskFeedback?{taskFeedback:row.taskFeedback}:{}),...(row.nextStep?{nextStep:row.nextStep}:{}),corrections:row.corrections||[]}});
+      }
+      for(const row of a.answers||[]){delete row.systemPrompt;delete row.gradingInput;}
+      delete a.systemPrompt;delete a.gradingInput;
+      if(a.cache?.checked!==0)for(const item of course.learning.coachingReviews(a,s,after(this.calendar(this.now()),1))){item.lastDay=this.calendar(this.now());this.state.reviews[item.id]=item;}this.save();return result;
+    }
+    acceptLanguageCheck(key,report){
+      const s=this.current(),result=course.learning.acceptLanguageCheck(s,key,report),inferred=taskForJournal(s,key)||{};
+      const area=/^review-/.test(key)?'review':/^vocab-/.test(key)?'vocabulary':/^reading-/.test(key)||key==='retell'?'reading':/^listening-/.test(key)?'listening':/^grammar-/.test(key)?'grammar':['monologue','retry','speaking-reflection'].includes(key)||/^turn-/.test(key)?'speaking':key==='writing'||/^writing-check-/.test(key)?'writing':course.BLOCKS[s.blockIndex]?.id||'local';
+      appendGradeJournal(this.state,{attemptId:s.id,lesson:s.lesson,lessonId:s.lessonId,block:area,taskId:inferred.taskId||key,task:inferred.task||key,context:inferred.context||'',checkedAnswer:report.text,source:'local',criterion:'local-language-rules-v1',checkedAt:report.checkedAt,result:{correct:null,ungraded:true,matchCount:report.matches.length,message:report.taskMessage||'Local wording feedback; meaning and overall English level are not automatically graded.'},explanation:{summary:report.taskMessage||'Local grammar and spelling rules checked this draft.'}});
+      this.save();return result;
+    }
     tick(milliseconds,{visible=true,waiting=false,focused=true}={}){
       const s=this.current();if(!s||s.paused||!visible||!focused||waiting)return;
       const delta=Math.min(Math.max(milliseconds,0),5000);s.activeMs+=delta;
@@ -120,7 +244,7 @@
       switch(block){
         case 'review':return s.reviews.every((_,i)=>passed(`review-${i}`))||(s.blockMs.review>=8*60000&&s.reviews.some((_,i)=>passed(`review-${i}`)));
         case 'vocabulary':return l.vocabulary.every((_,i)=>passed(`vocab-${i}`))&&has('vocab-example')&&passed('vocab-example');
-        case 'reading':return l.reading.questions.every((_,i)=>passed(`reading-${i}`))&&has('retell')&&passed('retell');
+         case 'reading':return l.reading.questions.every((_,i)=>passed(`reading-${i}`))&&(l.reading.version===2||has('retell')&&passed('retell'));
         case 'listening':return (s.listens>=1||s.listeningUnavailable)&&(course.learning.aiPassed(s,'listening')||l.listening.questions.every((_,i)=>passed(`listening-${i}`)));
         case 'grammar':return course.learning.aiPassed(s,'grammar')||l.grammar.exercises.every((_,i)=>passed(`grammar-${i}`));
         case 'speaking':return ['monologue','turn-0','turn-1','turn-2','retry'].every(has)&&!!s.feedback.speaking&&(s.feedback.speaking.source==='local'?['monologue','turn-0','turn-1','turn-2','retry'].every(k=>course.learning.knownReport(s,k)&&passed(k)):passed('speaking-reflection'));
@@ -199,9 +323,22 @@
     const validSession=s=>{
       if(!s||!course.getLesson(s.lessonId)||!s.lesson||s.lesson.id!==s.lessonId||!Array.isArray(s.lesson.blocks)||!Number.isInteger(s.blockIndex)||s.blockIndex<0||s.blockIndex>7||!s.answers||!s.results||!s.sources||!s.revealed||!s.feedback||!Array.isArray(s.reviews)||s.reviews.length>8||!Array.isArray(s.attempts)||!s.blockMs||!Number.isFinite(s.activeMs)||s.activeMs<0||!['course','maintenance'].includes(s.mode)||!['active','completed'].includes(s.status))throw new Error('Invalid lesson session.');
       // Stored content is data only, but validate it before the UI consumes it.
-      if(!Array.isArray(s.lesson.vocabulary)||s.lesson.vocabulary.length!==6||!Array.isArray(s.lesson.reading?.questions)||!Array.isArray(s.lesson.listening?.dialogue)||!Array.isArray(s.lesson.listening?.questions)||!Array.isArray(s.lesson.grammar?.exercises)||!s.lesson.speaking||!s.lesson.writing)throw new Error('Incomplete lesson material.');
-      const l=s.lesson;
-      if((l.learningLanguageVersion===3||l.guidedTasks!==undefined)&&!course.learning.validGuidedTasks(l.guidedTasks))throw new Error('Invalid guided task content.');
+       if(!Array.isArray(s.lesson.vocabulary)||s.lesson.vocabulary.length!==6||!Array.isArray(s.lesson.reading?.questions)||!Array.isArray(s.lesson.listening?.dialogue)||!Array.isArray(s.lesson.listening?.questions)||!Array.isArray(s.lesson.grammar?.exercises)||!s.lesson.speaking||!s.lesson.writing)throw new Error('Incomplete lesson material.');
+       const l=s.lesson;
+       if(l.reading.version!==undefined&&l.reading.version!==2)throw Error('Invalid Reading content version.');
+       if(l.reading.version===2){
+         if(!Array.isArray(l.reading.steps)||l.reading.steps.length!==l.reading.questions.length||l.reading.steps.length<4||l.reading.steps.length>5)throw Error('Invalid Reading step pairs.');
+         const ids=new Set();
+         for(const [index,step]of l.reading.steps.entries()){
+           if(!step||typeof step.id!=='string'||!step.id.startsWith(l.id+'-reading-')||ids.has(step.id)||!['case','concept','application','boundary','discussion'].includes(step.kind)||!text(step.title,200)||!text(step.text,30000)||step.questionIndex!==index||step.answerKey!=='reading-'+index||step.questionId!==l.reading.questions[index]?.id)throw Error('Invalid Reading step pair.');
+           ids.add(step.id);
+           if(step.requiredFacts!==undefined&&(!Array.isArray(step.requiredFacts)||step.requiredFacts.length<1||step.requiredFacts.length>2||!step.requiredFacts.every(fact=>text(fact,400)&&fact.trim())))throw Error('Invalid Reading evidence points.');
+           if(step.glossary!==undefined&&(!Array.isArray(step.glossary)||step.glossary.length>10||!step.glossary.every(item=>item&&text(item.term,200)&&text(item.definition,1000)&&(item.translation===undefined||text(item.translation,500)))))throw Error('Invalid Reading glossary.');
+         }
+         if(s.readingStepId!==undefined&&(!text(s.readingStepId,200)||!ids.has(s.readingStepId)))throw Error('Invalid saved Reading step.');
+         if(!s.readingStepId)s.readingStepId=l.reading.steps.find(step=>!s.answers?.[step.answerKey]?.trim())?.id||l.reading.steps[0].id;
+       }
+       if((l.learningLanguageVersion===3||l.guidedTasks!==undefined)&&!course.learning.validGuidedTasks(l.guidedTasks))throw new Error('Invalid guided task content.');
       if(!text(s.id,150)||!record(s.answers)||!record(s.results)||!record(s.sources)||!record(s.feedback)||!record(s.revealed)||!record(s.blockMs)||typeof s.paused!=='boolean'||!Number.isInteger(s.listens)||s.listens<0)throw new Error('Invalid session state.');
       if(!['title','mission','theme','level'].every(k=>text(l[k]))||!l.concept||!text(l.concept.explanation)||!text(l.concept.caveat)||!Number.isInteger(l.week)||l.week<1||l.week>12||!l.vocabulary.every(v=>v&&['id','en','uk','example'].every(k=>text(v[k])))||!text(l.reading.text)||!text(l.reading.retell)||!choices(l.reading.questions)||!choices(l.listening.questions)||!l.listening.dialogue.every(t=>t&&text(t.speaker)&&text(t.text))||!choices(l.grammar.exercises)||!text(l.grammar.explanation)||!text(l.grammar.title))throw new Error('Invalid learning material.');
       if(!['role','prompt','optionalQuestion','model','retry'].every(k=>text(l.speaking[k]))||!['questions','outline','phrases'].every(k=>Array.isArray(l.speaking[k])&&l.speaking[k].length<=10&&l.speaking[k].every(v=>text(v)))||l.speaking.questions.length!==3||!text(l.writing.prompt)||!text(l.writing.model)||!text(l.writing.targetWords)||!Array.isArray(l.writing.checklist)||l.writing.checklist.length!==3||!l.writing.checklist.every(v=>text(v)))throw new Error('Invalid practice scenario.');
@@ -247,14 +384,15 @@
     if(new Set(input.sessions.map(s=>s.id)).size!==input.sessions.length)throw new Error('Duplicate session IDs.');
     for(const day of input.completedDays)if(!/^\d{4}-\d{2}-\d{2}$/.test(day))throw new Error('Invalid date.');
     for(const [key,item] of Object.entries(input.reviews))if(!item||['__proto__','constructor','prototype'].includes(key)||item.id!==key||typeof item.id!=='string'||typeof item.prompt!=='string'||typeof item.answer!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(item.dueDay)||!/^\d{4}-\d{2}-\d{2}$/.test(item.lastDay)||!Number.isInteger(item.intervalIndex)||item.intervalIndex<0||item.intervalIndex>=INTERVALS.length)throw new Error('Invalid review queue.');
-    const allowed=['calendarVersion','version','contentVersion','createdAt','activeSession','sessions','reviews','completedDays','xp','legacy','familiarWords','settings','migration'];
-    const result={};for(const key of allowed)if(input[key]!==undefined)result[key]=clone(input[key]);
-    if(migration!==input.migration)result.migration=clone(migration);
-    result.legacy=safeLegacy(result.legacy);
+     const allowed=['calendarVersion','version','contentVersion','createdAt','activeSession','sessions','reviews','completedDays','xp','legacy','familiarWords','settings','migration','gradeJournal'];
+     const result={};for(const key of allowed)if(input[key]!==undefined&&key!=='gradeJournal')result[key]=clone(input[key]);
+     if(migration!==input.migration)result.migration=clone(migration);
+     result.legacy=safeLegacy(result.legacy);
+     result.gradeJournal=validGradeJournal(input.gradeJournal);
     if(!Array.isArray(result.familiarWords))result.familiarWords=[];
     if(!result.settings||typeof result.settings!=='object')result.settings={reminderTime:'19:00',reminderEnabled:false};
     if(!result.createdAt)result.createdAt=new Date().toISOString();
     return result;
   }
-  return {Engine,STORAGE_KEY,INTERVALS,localDay,after,normal,defaultState,selectReviews,validateImport};
+  return {Engine,STORAGE_KEY,INTERVALS,localDay,after,normal,defaultState,selectReviews,validateImport,validGradeJournal};
 });

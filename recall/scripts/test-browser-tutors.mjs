@@ -30,7 +30,7 @@ function site(origin,code){
     return target?target.executeJavaScript(code):null;
   },{origin,code});
 }
-async function verifyLuna(origin,menu,tab){
+async function verifyLuna(origin,menu,tab,name,icon){
   await until(()=>site(origin,`(() => {
     const button=document.querySelector(${JSON.stringify(tab)});
     if(!button||button.hidden)return false;
@@ -38,7 +38,15 @@ async function verifyLuna(origin,menu,tab){
     if(!button.getClientRects().length)return false;
     button.click();
     return !!document.querySelector('.tutor-luna textarea');
-  })()`),'Luna tab');
+  })()`),'AI chat tab');
+  const marker=await site(origin,`(() => {
+    const badge=document.querySelector(${JSON.stringify(tab)});
+    const icon=badge.querySelector('.chat-model-icon');
+    return {label:badge.textContent,icon:icon?.textContent,display:icon&&getComputedStyle(icon).display};
+  })()`);
+  assert.equal(marker.label,icon+name);
+  assert.equal(marker.icon,icon);
+  assert.match(marker.display,/^(?:inline-)?grid$/);
   await site(origin,`(() => {
     const form=document.querySelector('.tutor-luna form');
     const limit=form.querySelector('select');
@@ -105,6 +113,9 @@ try{
     const bounds={x:primary.bounds.x+primary.bounds.width,y:primary.bounds.y,width:800,height:600};
     screen.getAllDisplays=()=>[primary,{...primary,id:primary.id+999,bounds,workArea:bounds}];
   });
+  await dashboard.evaluate(()=>window.recall.configureLunaModels({
+    git:{provider:'opencode-go',model:'claude-fable-5'},vim:{provider:'opencode-go',model:'gpt-5.6-luna'},
+  }));
   await dashboard.locator('#start-git').click();
   const git=await endpoint('git'),gitControls=await control();
   await until(()=>site(git.origin,'!document.querySelector("#command")?.disabled && !!window.recallSaveTutor'),'Git editor ready');
@@ -112,7 +123,7 @@ try{
   await verifyLayout(52);
   assert.equal(await site(git.origin,'typeof window.require'), 'undefined');
   assert.equal(await site(git.origin,'typeof window.recallTutor'), 'undefined');
-  await verifyLuna(git.origin,'#menu','[data-drawer-tab="luna"]');
+  await verifyLuna(git.origin,'#menu','[data-drawer-tab="luna"]','Fable','❧');
   const gitApi=async input=>{
     const response=await fetch(git.origin+'/api',{method:'POST',headers:{Origin:git.origin,'Content-Type':'application/json','X-Git-Tutor-Token':git.token},body:JSON.stringify(input)});
     const result=await response.json();assert.equal(response.status,200,result.error);return result;
@@ -141,7 +152,7 @@ try{
   await verifyLayout(0);
   assert.equal(await vimControls.locator('#bar').isVisible(),false);
   assert.equal(await site(vim.origin,'typeof window.require'),'undefined');
-  await verifyLuna(vim.origin,'#menu-toggle','[data-tab="luna"]');
+  await verifyLuna(vim.origin,'#menu-toggle','[data-tab="luna"]','Luna','☽');
   const vimState=JSON.parse(await site(vim.origin,'window.recallVimSession.state().then(JSON.stringify)'));
   assert.equal(vimState.canExit,false);
   await site(vim.origin,'window.recallVimSession.pause(false)');
