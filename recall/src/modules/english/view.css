@@ -333,3 +333,13 @@
 .en-reading-finish{margin:0!important;font-weight:600;color:#31563b}
 @media(max-width:520px){.en-reading-step{padding:12px}.en-reading-excerpt{padding:15px;font-size:17px}.en-reading-navigation{align-items:stretch}.en-reading-navigation .button{flex:1}}
 @media(forced-colors:active){.en-reading-step,.en-reading-excerpt,.en-reading-term[open]>span{border:1px solid CanvasText;background:Canvas;color:CanvasText}.en-reading-step-title,.en-reading-term>summary{color:CanvasText}}
+
+.en-provider-order{max-width:660px;margin:20px 0;padding:12px 16px;border:1px solid #becdb3;border-radius:8px}
+.en-provider-order legend{font-weight:600;padding:0 4px}
+.en-provider-order .ai-provider-order{padding-inline-start:24px;margin:0}
+.en-provider-order li{border-bottom:1px solid #dce5d4;padding:7px 2px}
+.en-provider-order li:last-child{border:0}
+.en-provider-order li strong{display:inline-block;min-width:8em;margin-inline-end:6px}
+.en-provider-order li small{margin-inline-end:12px}
+.en-provider-order li span{display:inline-flex;gap:5px;vertical-align:middle}
+.en-provider-order .button{min-width:36px;padding:5px 8px}

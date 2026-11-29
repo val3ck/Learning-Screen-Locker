@@ -75,6 +75,37 @@ function courseProviders(choice?:LunaModel){
   return LUNA_PROVIDERS.map(p=>`<option value="${p}" ${choice?.provider===p?'selected':''}>${providerName[p]}</option>`).join('');
 }
 
+export function providerOrderRows(order:readonly LunaProvider[],hasKey:(id:LunaProvider)=>boolean,english=false){
+  return order.map((id,index)=>`<li data-provider-order="${id}">
+    <strong>${providerName[id]}</strong><small>${hasKey(id)?(english?'Connected':'Підключено'):(english?'No key':'Без ключа')}</small>
+    <span>
+      <button type="button" class="button secondary" data-order="${id}" data-offset="-1" aria-label="${english?'Move '+providerName[id]+' up':providerName[id]+' вище'}" ${index?'':'disabled'}>↑</button>
+      <button type="button" class="button secondary" data-order="${id}" data-offset="1" aria-label="${english?'Move '+providerName[id]+' down':providerName[id]+' нижче'}" ${index+1<order.length?'':'disabled'}>↓</button>
+    </span>
+  </li>`).join('');
+}
+
+export function bindProviderOrder(list:HTMLOListElement,onChange:(order:LunaProvider[])=>void){
+  list.addEventListener('click',event=>{
+    const button=(event.target as HTMLElement).closest<HTMLButtonElement>('button[data-offset]');
+    const row=button?.closest<HTMLLIElement>('li[data-provider-order]');
+    if(!row||!button||button.disabled)return;
+    const up=button.dataset.offset==='-1';
+    const neighbor=up?row.previousElementSibling:row.nextElementSibling;
+    if(!neighbor)return;
+    if(up)row.after(neighbor);
+    else row.before(neighbor);
+    const rows=[...list.querySelectorAll<HTMLLIElement>('li[data-provider-order]')];
+    for(const [index,item] of rows.entries()){
+      item.querySelector<HTMLButtonElement>('[data-offset="-1"]')!.disabled=index===0;
+      item.querySelector<HTMLButtonElement>('[data-offset="1"]')!.disabled=index===rows.length-1;
+    }
+    onChange(rows.map(item=>item.dataset.providerOrder as LunaProvider));
+    if(button.disabled)row.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
+    else button.focus();
+  });
+}
+
 export function lunaSettings(boot:Bootstrap){
   return `<section class="panel settings-panel go-settings ai-settings" id="ai-settings" aria-labelledby="ai-settings-title">
     <h2 id="ai-settings-title">Налаштування ШІ</h2>
@@ -156,27 +187,9 @@ export function bindLunaSettings(boot:Bootstrap,updateKey:(config:AISettings)=>v
     setOptions();
     status.textContent=item?.configured?'Ключ підключено.':'Ключ ще не додано.';
   };
-  const paintOrder=(focus?:{id:LunaProvider;offset:number})=>{
-    orderList.innerHTML=order.map((id,index)=>`<li><strong>${providerName[id]}</strong><small>${saved(id)?.configured?'Підключено':'Без ключа'}</small><span>
-      <button type="button" class="button secondary" data-order="${id}" data-offset="-1" aria-label="${providerName[id]} вище" ${index?'':'disabled'}>↑</button>
-      <button type="button" class="button secondary" data-order="${id}" data-offset="1" aria-label="${providerName[id]} нижче" ${index+1<order.length?'':'disabled'}>↓</button>
-    </span></li>`).join('');
-    if(focus){
-      const next=orderList.querySelector<HTMLButtonElement>(`[data-order="${focus.id}"][data-offset="${focus.offset}"]:not(:disabled)`)
-        ??orderList.querySelector<HTMLButtonElement>(`[data-order="${focus.id}"]:not(:disabled)`);
-      next?.focus();
-    }
-  };
+  const paintOrder=()=>{orderList.innerHTML=providerOrderRows(order,id=>!!saved(id)?.configured);};
   const accept=(config:AISettings)=>{settings=config;updateKey(config);paintOrder();};
-  ordering.onclick=event=>{
-    const button=(event.target as HTMLElement).closest<HTMLButtonElement>('button[data-order]');
-    if(!button)return;
-    const id=button.dataset.order as LunaProvider,offset=Number(button.dataset.offset),index=order.indexOf(id),target=index+offset;
-    if(target<0||target>=order.length)return;
-    [order[index],order[target]]=[order[target],order[index]];
-    orderStatus.textContent='';
-    paintOrder({id,offset});
-  };
+  bindProviderOrder(orderList,next=>{order=next;orderStatus.textContent='';});
   element('ai-reset-order').onclick=()=>{order=[...LUNA_PROVIDERS];paintOrder();orderStatus.textContent='Типова черга готова до збереження.';};
   ordering.onsubmit=async event=>{
     event.preventDefault();
