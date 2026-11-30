@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { lessons } from '../src/content/catalog';
@@ -77,6 +77,59 @@ test('code review uses the starter and criteria, caches across bridge instances,
   assert.equal(calls, 1);
 });
 
+test('the browser tutor uses the chosen OpenCode Go model and keeps the provider fallback order',async t=>{
+  const root=await mkdtemp(join(tmpdir(),'backend-path-go-'));
+  const appData=join(root,'app-data');
+  const settingsDir=join(appData,'SQL Recall','statistics');
+  const configPath=join(root,'ai-config.json');
+  const dataDir=join(root,'course-data');
+  await mkdir(settingsDir,{recursive:true});
+  await writeFile(configPath,JSON.stringify({
+    keys:{'opencode-go':'fixture-opencode-key',openai:'fixture-openai-key'},
+    models:{'opencode-go':'gpt-6-luna'},order:['openai','opencode-go'],automaticFallback:true,
+  }));
+  await writeFile(join(settingsDir,'settings.json'),JSON.stringify({
+    lunaModels:{nodejs:{provider:'opencode-go',model:'gpt-6-luna',effort:'high',maxOutputTokens:4800}},
+  }));
+  const oldAppData=process.env.LOCALAPPDATA,oldConfig=process.env.BACKEND_PATH_AI_CONFIG;
+  process.env.LOCALAPPDATA=appData;
+  process.env.BACKEND_PATH_AI_CONFIG=configPath;
+  t.after(()=>{
+    if(oldAppData===undefined)delete process.env.LOCALAPPDATA;else process.env.LOCALAPPDATA=oldAppData;
+    if(oldConfig===undefined)delete process.env.BACKEND_PATH_AI_CONFIG;else process.env.BACKEND_PATH_AI_CONFIG=oldConfig;
+  });
+  const request=globalThis.fetch, sent:{url:string;body:any}[]=[];
+  let goUnavailable=false;
+  t.mock.method(globalThis,'fetch',async(input:RequestInfo|URL,options?:RequestInit)=>{
+    const url=String(input);
+    if(url.startsWith('http://127.0.0.1:'))return request(input,options);
+    sent.push({url,body:JSON.parse(String(options?.body))});
+    assert.equal(new Headers(options?.headers).get('authorization'),
+      url.includes('opencode.ai')?'Bearer fixture-opencode-key':'Bearer fixture-openai-key');
+    if(goUnavailable&&url.includes('opencode.ai'))return Response.json({}, {status:503});
+    return Response.json({status:'completed',output:[{type:'message',content:[{type:'output_text',text:'{"answer":"Check the first branch."}'}]}]});
+  });
+  const bridge=createCourseBridge(join(root,'nodejs'),dataDir);
+  const server=createServer((req,res)=>bridge(req,res,()=>res.writeHead(404).end()));
+  await new Promise<void>(resolve=>server.listen(0,'127.0.0.1',resolve));
+  t.after(()=>new Promise<void>(resolve=>server.close(()=>resolve())));
+  const address=server.address();
+  assert.ok(address&&typeof address==='object');
+  const origin='http://127.0.0.1:'+address.port;
+  const ask=async()=>request(origin+'/api/backend-path/chat',{
+    method:'POST',headers:{origin,'Content-Type':'application/json','X-Backend-Path':'1'},
+    body:JSON.stringify({lesson:lessons[0].id,question:'What should I check first?',section:'practice'}),
+  }).then(async response=>{assert.equal(response.status,200);return response.json();});
+  assert.equal((await ask()).provider,'opencode-go');
+  assert.equal(sent[0].url,'https://opencode.ai/inference/go/openai/v1/responses');
+  assert.equal(sent[0].body.model,'gpt-6-luna');
+  assert.deepEqual(sent[0].body.reasoning,{effort:'high'});
+  assert.equal(sent[0].body.max_output_tokens,4800);
+  goUnavailable=true;
+  assert.equal((await ask()).provider,'openai');
+  assert.deepEqual(sent.slice(1).map(row=>new URL(row.url).hostname),['opencode.ai','api.openai.com']);
+});
+ 
 test('night stages use read, actual practice criteria, and the regular lesson completion', () => {
   const first = lessons[0];
   let state = freshProgress();

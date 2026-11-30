@@ -208,31 +208,50 @@
     "lessonId": "daily-006",
     "steps": [
       {
-        "sentence": "At a second clinic, the new booking app will help reception staff find appointments for patients who walk in.",
-        "question": "Who will use the app at the second clinic?",
+        "sentence": "The QA team is testing online booking at River Clinic before the next release.",
+        "question": "What feature is the QA team testing?",
         "points": [
-          "Reception staff who help walk-in patients."
+          "The team is testing online booking."
+        ],
+        "terms": [
+          {
+            "term": "release",
+            "meaning": "A new version made available to users."
+          }
         ]
       },
       {
-        "sentence": "The reception team needs a way to find the next free doctor when a patient has no appointment.",
-        "question": "What does the reception team need to find?",
+        "sentence": "Mira can sign in with her test account, but she cannot create an appointment.",
+        "question": "What can Mira do, and what can't she do?",
         "points": [
-          "The next available doctor for a walk-in patient."
+          "She can sign in.",
+          "She cannot create an appointment."
+        ],
+        "terms": [
+          {
+            "term": "test account",
+            "meaning": "An account used for trying a feature."
+          }
         ]
       },
       {
-        "sentence": "After watching the desk for an hour, the project team replaces its plan for a monthly calendar with a simple “Next free time” button.",
-        "question": "How does observing the reception desk change the plan?",
+        "sentence": "Mira adds the time of the failed request to the ticket so the morning team can find the right log entry.",
+        "question": "Why does Mira add the time of the failed request?",
         "points": [
-          "The team replaces the monthly calendar with a next-free-time button."
+          "So the morning team can find the right log entry."
+        ],
+        "terms": [
+          {
+            "term": "log entry",
+            "meaning": "A single record of what happened in a system."
+          }
         ]
       },
       {
-        "sentence": "A receptionist uses the button to find a free doctor in twenty seconds during the first trial.",
-        "question": "What does the first trial show about finding a free doctor?",
+        "sentence": "The ticket asks the morning team to agree on one check before they make any changes.",
+        "question": "What does the ticket ask the morning team to do first?",
         "points": [
-          "A receptionist finds one in twenty seconds."
+          "Agree on one check before making changes."
         ]
       }
     ]

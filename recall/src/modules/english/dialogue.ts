@@ -18,6 +18,7 @@ export interface SpeakingReview {
 }
 export interface SpeakingMessage extends LunaMessage {review?:SpeakingReview;model?:string}
 export interface SpeakingDialogue {
+  pilot?: true;
   turn: number;
   clearReplies: number;
   status: 'clarify' | 'continue' | 'ready' | 'wrapped';
@@ -52,7 +53,8 @@ export function isSpeakingDialogue(value: unknown): value is SpeakingDialogue {
   const d = value as SpeakingDialogue;
   return !!d && Number.isSafeInteger(d.turn) && d.turn > 0 && Number.isSafeInteger(d.clearReplies) &&
     d.clearReplies >= 0 && d.clearReplies <= d.turn && ['clarify', 'continue', 'ready','wrapped'].includes(d.status) &&
-    (d.status !== 'ready' || d.clearReplies >= 2) && (d.status!=='wrapped'||d.turn>=SPEAKING_FINISH_AVAILABLE) &&
+    (d.status !== 'ready' || d.clearReplies >= 2) && (d.pilot===undefined||d.pilot===true&&d.turn<=2)&&
+    (d.status!=='wrapped'||d.turn>=(d.pilot?2:SPEAKING_FINISH_AVAILABLE)) &&
     Array.isArray(d.messages)&&d.messages.length<=SPEAKING_HISTORY_LIMIT&&
     d.messages.every(m=>m&&['user','assistant'].includes(m.role)&&shortText(m.text,m.role==='user'?SPEAKING_INPUT_LIMIT:LUNA_INPUT_LIMIT)&&
       (m.review===undefined||m.role==='user'&&validReview(m.review,m.text)))&&
@@ -76,6 +78,10 @@ export function speakingQuestion(lesson:EnglishLesson,state?:SpeakingDialogue) {
 }
 
 export function speakingBrief(lesson: EnglishLesson) {
+  if(lesson.connectedPilot){
+    const {opening,goal,facts}=lesson.connectedPilot;
+    return {opening,goal,facts,phrases:['The log shows…','It might be…','I’d check whether…']};
+  }
   if (lesson.id === 'daily-004') return {
     opening: 'The team cannot finish every reminder request in one sprint. What would you change first, and why?',
     goal: 'Pick one change to the appointment reminders. Say what you would count before and after the change to see if it helped.',

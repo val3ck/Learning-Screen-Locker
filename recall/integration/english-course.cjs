@@ -643,6 +643,68 @@ Circuit breakers|A circuit breaker temporarily stops calls to a failing dependen
     return {title,explanation,scene,problem,action,caveat,vocabulary,contrast:contrast.slice(1),scenarioId:SCENARIOS[title]||null,code:CODE[title]||null};
   }
 
+  function applyBookingPilot(lesson){
+    const facts='In a test at River Clinic, the booking request returned 403 (refused), while the health check returned 200 (OK). The reason for the refusal is still unknown.';
+    const opening='Can you give me a quick update on the booking ticket? Say what we know, one possible cause, and what you would check next.';
+    const goal='Give one fact, one possible cause, and one practical next check.';
+    const frames=[
+      {label:'Observation',phrase:'The log shows that…',uk:'У журналі видно, що…',example:'The log shows that the import stopped at 09:00.'},
+      {label:'Possibility',phrase:'It might be…',uk:'Можливо, це…',example:'It might be a problem with the file format.'},
+      {label:'Next check',phrase:'I’d check whether…',uk:'Я б перевірив, чи…',example:'I’d check whether the exported file opens on another computer.'}
+    ];
+    lesson.version='2.2.1';
+    lesson.connectedPilot={kind:'booking-handover',facts,opening,goal};
+    lesson.mission='Follow one booking ticket from the first report to a short handover.';
+    lesson.reading.title='Booking ticket';
+    lesson.listening.gistHelpTurns=[1,4];
+    lesson.concept={
+      caseStudy:{scene:'The clinic team is handing over a booking ticket.',problem:'A tester can sign in but cannot create an appointment.'},
+      summary:'A clear handover names the observed problem, identifies what is still uncertain, and proposes one useful check.',
+      explanation:'Use the ticket and the call to tell a colleague what the team saw and what the next person should check.',
+      steps:['Read the report.','Tell the team what the evidence shows.','Mark a possible cause as a guess.','Agree on one next check.'],
+      realWorldWhy:'A clear handover helps the next person continue the investigation.',
+      misconception:'One successful health check does not explain why an individual request was refused.',
+      ukBrief:'Відділи те, що команда бачила, від можливої причини й запропонуй наступну перевірку.',
+      uk:'Read the ticket, then use your own words.',
+      caveat:'Treat a possible cause as a hypothesis until you have checked it.',
+    };
+    lesson.vocabulary=lesson.vocabulary.map(word=>({...word,conceptPrompt:'Use “'+word.en+'” in one sentence about a team handling a booking ticket.'}));
+    lesson.grammar={
+      productionVersion:1,title:'A possible cause',
+      explanation:'Use might, may or could plus the base verb when one explanation is possible. Use a simple statement for evidence you have already seen.',
+      context:'A test booking was refused. The health check answered. The team is still looking for the reason.',
+      nativePatterns:frames,
+      exercises:[{
+        id:lesson.id+'-g0',prompt:'The test account ___ be missing a permission.',
+        options:['might','does','was'],correct:0,
+        explanation:'Might marks a possible explanation.',
+        openPrompt:'Suggest one possible reason why the test booking was refused.',
+        targetForm:'Subject + might, may or could + base verb',
+        example:'A slow import might mean the file is too large.',
+        responseKind:'sentence',instruction:'Write one complete sentence. Show that you are making a guess.',
+      }],
+    };
+    lesson.speaking={
+      ...lesson.speaking,role:'colleague',code:null,frames,phrases:frames.map(frame=>frame.phrase),
+      scenario:{layerTitle:'Booking ticket handover',context:facts,task:opening,pointsToCover:[goal]},
+      prompt:opening,outline:[goal],questions:[
+        'What do the logs show about the booking request?',
+        'What would you ask the service owner to check?',
+        'What result would you add to the ticket after checking?',
+      ],
+      optionalQuestion:'What fact would you include in the ticket?',model:facts,
+      retry:'Give one clear next check in a short reply.',
+    };
+    const writingGoal='Tell the colleague which request was refused and ask them to check one specific thing.';
+    lesson.writing={
+      ...lesson.writing,frames,prompt:writingGoal,minWords:10,targetWords:'15–35',
+      checklist:['Name the refused booking request.','Ask for one check.','Leave the cause open until you have evidence.'],model:'The test booking returned 403. Could you check whether this account can create appointments?',
+      brief:{layerTitle:'Request help on the ticket',format:'short ticket comment',recipient:'the service owner',
+        purpose:'Give the service owner enough information to take one action.',situation:'The service owner missed the call and needs a short comment on the booking ticket. Use the refused test booking as context for your request.',requirements:[writingGoal]},
+    };
+    lesson.communication={version:1,scene:facts,problem:'The test booking was refused.',allowOwnScenario:false};
+  }
+
   function definition(card, week, day, previous, type='lesson') {
     const number=week*7+day+1, id=`daily-${String(number).padStart(3,'0')}`;
     const grammar=GRAMMAR[week];
@@ -790,7 +852,9 @@ Circuit breakers|A circuit breaker temporarily stops calls to a failing dependen
         model:`Context & Workflow: ${details.workflowSituation} Implementation Step: ${card.action} Engineering Rationale: ${details.realWorldWhy} Verification & Next Check: ${details.misconception}${stage>=2?' As opposed to '+card.contrast[2].charAt(0).toLowerCase()+card.contrast[2].slice(1)+', this workflow keeps our system predictable under real load, provided that we monitor the outcome after deployment.':''}`
       }
     };
-    return presentLesson(learning.englishLesson(lesson),'catalog:'+id);
+    const authored=learning.englishLesson(lesson);
+    if(id==='daily-006')applyBookingPilot(authored);
+    return presentLesson(authored,'catalog:'+id);
   }
 
   const lessons=[];

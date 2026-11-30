@@ -11,7 +11,7 @@ const lessons:EnglishLesson[]=Course.lessons;
 test('All 84 English lessons give one answer format, a form and a separate example for every grammar card',()=>{
   assert.equal(lessons.length,84);
   for(const lesson of lessons){
-    assert.equal(lesson.grammar.exercises.length,4,lesson.id);
+    assert.equal(lesson.grammar.exercises.length,lesson.connectedPilot?1:4,lesson.id);
     assert.ok(lesson.grammar.context,lesson.id);
     for(const task of lesson.grammar.exercises){
       assert.ok(task.instruction&&task.openPrompt&&task.targetForm&&task.example,lesson.id);

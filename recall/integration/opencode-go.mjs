@@ -1,5 +1,5 @@
 'use strict';
-const {createHmac}=require('node:crypto');
+import {createHmac} from 'node:crypto';
 const BASE='https://opencode.ai/inference/go';
 const DEFAULT_MODEL='gpt-6-luna';
 const EFFORTS=['none','minimal','low','medium','high','xhigh','max'];
@@ -39,4 +39,4 @@ function request(prompt,config,installation){
   }};
 }
 
-module.exports={BASE,DEFAULT_MODEL,catalog,modelId,request};
+export {BASE,DEFAULT_MODEL,catalog,modelId,request};

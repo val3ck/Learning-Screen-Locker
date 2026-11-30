@@ -24,7 +24,7 @@ export function validateEnglishDocument(value:unknown):EnglishDocument {
   }
   if(d.primaryAttemptId!==undefined&&!d.parkedAttempts?.some(a=>a.id===d.primaryAttemptId))throw Error('Invalid English lesson bookmark.');
   for(const attempt of [d.course.activeSession,...d.course.sessions,...d.parkedAttempts??[]]){
-    if(attempt?.liveSpeaking!==undefined&&!isSpeakingDialogue(attempt.liveSpeaking))throw Error('Invalid saved conversation.');
+    if(attempt?.liveSpeaking!==undefined&&(!isSpeakingDialogue(attempt.liveSpeaking)||!!attempt.liveSpeaking.pilot!==!!attempt.lesson.connectedPilot))throw Error('Invalid saved conversation.');
   }
   for(const [day,item] of Object.entries(d.days))if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!item||!Number.isFinite(item.activeMs)||item.activeMs<0||item.activeMs>120*minuteMs||item.targetMinutes!==undefined&&!validDuration('english',item.targetMinutes)||['dismissed','fulfilled','learningComplete'].some(k=>typeof item[k as keyof EnglishDay]!=='boolean'))throw new Error('Invalid daily English progress.');
   for(const run of d.runs)if(!envelopeValid(run)||run.moduleId!=='english'||!run.payload||!['lesson','break','reinforcement'].includes(run.payload.phase)||!Number.isFinite(run.payload.breakRemainingMs)||run.payload.breakRemainingMs<0||run.payload.breakRemainingMs>300000||!Number.isInteger(run.payload.practiceIndex)||run.payload.practiceIndex<0)throw new Error('Invalid English session.');
@@ -62,7 +62,7 @@ export class EnglishController implements LearningController {
   acceptSpeakingDialogue(next:SpeakingDialogue){
     const attempt=this.current(),run=this.snapshot();
     if(!attempt||run?.status!=='active'||run?.payload.phase!=='lesson'||attempt.lesson.blocks[attempt.blockIndex]?.id!=='speaking')throw Error('Open the Speaking block first.');
-    if(!isSpeakingDialogue(next)||next.turn!==(attempt.liveSpeaking?.turn??0)+1||speakingDone(attempt.liveSpeaking))throw Error('The conversation changed.');
+    if(!isSpeakingDialogue(next)||!!next.pilot!==!!attempt.lesson.connectedPilot||next.turn!==(attempt.liveSpeaking?.turn??0)+1||speakingDone(attempt.liveSpeaking))throw Error('The conversation changed.');
     const previousQuestion=attempt.liveSpeaking?.messages.at(-1)?.text||speakingBrief(attempt.lesson).opening;
     const checked=next.messages.at(-2),review=checked?.review,grading=review?.grading;
     attempt.liveSpeaking=next;
@@ -298,6 +298,10 @@ export class EnglishController implements LearningController {
         const corrections=s.answers['correction-original']?.trim()&&s.answers['correction-improved']?.trim()?[{original:s.answers['correction-original'],improved:s.answers['correction-improved'],explanation:'Your revision after comparing it with the model.'}]:[];
         s.feedback[area]={source:'self',summary:'You checked your meaning against the model. Grammar and pronunciation were not graded.',corrections,rewrite:'',skills:null};this.engine.save();break;
       }
+      case 'pilot-listening-help':
+      case 'pilot-listening-retry':
+        Learning.pilotGistHelp(s,action.type==='pilot-listening-help');
+        break;
       case 'listen-complete':s.listens++;this.engine.save();break;
       case 'transcript':s.transcriptVisible=true;this.engine.save();break;
       case 'audio-unavailable':s.listeningUnavailable=true;s.transcriptVisible=true;this.engine.save();break;

@@ -1,4 +1,5 @@
-import {forLunaModel,lunaModel,lunaOptions,lunaQuestion} from '../../shared/luna-chat';
+import {cleanLunaText,forLunaModel,LUNA_EFFORTS,lunaModel,lunaOptions,lunaQuestion,type LunaEffort} from '../../shared/luna-chat';
+import * as Go from '../../recall/integration/opencode-go.mjs';
 import {isReviewCode, makeCodeReviewPrompt, readCodeAssessment} from '../../shared/node-code-review';
 import {backendPathDataDir, CodeReviewCache} from '../../shared/node-code-review-cache';
 import { constants, mkdirSync, readFileSync, writeFileSync, renameSync, copyFileSync } from 'node:fs';
@@ -21,21 +22,14 @@ export type NodeChatReply = { answer: string; provider: string; model: string; b
 const empty = (): Saved => ({ version: 1, revision: 0, progress: null });
 
 const DEFAULT_MODELS: Record<string, string> = {
+  'opencode-go': Go.DEFAULT_MODEL,
   openai: 'gpt-6-luna',
   groq: 'openai/gpt-oss-120b',
   gemini: 'gemini-3.5-flash-lite',
   openrouter: 'openrouter/free',
 };
-const PROVIDERS = ['openai', 'groq', 'gemini', 'openrouter'] as const;
+const PROVIDERS = ['opencode-go', 'openai', 'groq', 'gemini', 'openrouter'] as const;
 
-function safeText(value: string, limit: number, keys: string[] = []) {
-  let text = String(value || '');
-  for (const key of keys) if (key) text = text.split(key).join('[ключ прибрано]');
-  return text
-    .replace(/\b(?:sk-[\w-]{12,}|gsk_[\w-]{12,}|AIza[\w-]{20,})\b|\bBearer\s+[^\s,;]+/gi, '[ключ прибрано]')
-    .trim()
-    .slice(0, limit);
-}
 
 function parseJsonAnswer(raw: unknown): unknown {
   const cleaned = String(raw || '').trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
@@ -47,20 +41,29 @@ function loadSharedAIConfig(root: string) {
   const configFile = process.env.BACKEND_PATH_AI_CONFIG || join(localAppData, 'SQL Recall', 'private', 'english-ai.json');
   let keys: Record<string, string> = {};
   let models: Record<string, string> = { ...DEFAULT_MODELS };
-  let automaticFallback = true;
+  let automaticFallback=true;
+  let disabledKeys:string[]=[];
+  let order:string[]=[...PROVIDERS];
+  const efforts:Partial<Record<(typeof PROVIDERS)[number],LunaEffort>>={};
   try {
     const data = JSON.parse(readFileSync(configFile, 'utf8'));
     if (data?.keys && typeof data.keys === 'object') keys = { ...data.keys };
     if (data?.models && typeof data.models === 'object') models = { ...models, ...data.models };
-    if (Array.isArray(data?.disabledKeys)) {
-      for (const id of data.disabledKeys) delete keys[id];
+    if (Array.isArray(data?.disabledKeys)) disabledKeys=data.disabledKeys;
+    if (Array.isArray(data?.order)) {
+      order=[...new Set([...data.order.filter((id:unknown)=>PROVIDERS.some(provider=>id===provider)),...PROVIDERS])];
+    }
+    for(const id of PROVIDERS){
+      const effort=data.efforts?.[id];
+      if(LUNA_EFFORTS.includes(effort))efforts[id]=effort;
     }
     if (typeof data?.automaticFallback === 'boolean') automaticFallback = data.automaticFallback;
   } catch {}
   const env = readAiEnv(join(root, '..'));
   for (const id of PROVIDERS) {
-    const envKey = env[id.toUpperCase() + '_API_KEY'];
-    if (envKey) keys[id] = envKey;
+    if(disabledKeys.includes(id)){delete keys[id];continue;}
+    const envKey=env[id==='opencode-go'?'OPENCODE_API_KEY':id.toUpperCase()+'_API_KEY'];
+    if(envKey&&!keys[id])keys[id]=envKey;
   }
   if (env.NODE_OPENAI_API_KEY) keys.openai = env.NODE_OPENAI_API_KEY;
   models.openai = 'gpt-6-luna';
@@ -69,8 +72,9 @@ function loadSharedAIConfig(root: string) {
     const settings=JSON.parse(readFileSync(join(localAppData,'SQL Recall','statistics','settings.json'),'utf8'));
     choice=lunaModel(settings.lunaModels?.nodejs);
   } catch {}
-  const config=forLunaModel({keys,models,automaticFallback},choice);
-  return {...config,choice};
+  return {...forLunaModel({
+    keys,models,order,efforts,outputLimits:{} as Record<string,number|undefined>,automaticFallback,
+  },choice),installation:root};
 }
 
 async function callProvider(provider: string, system: string, user: string, key: string, model: string, outputTokens = 550): Promise<unknown> {
@@ -143,20 +147,35 @@ async function callProvider(provider: string, system: string, user: string, key:
 type AIConfig = ReturnType<typeof loadSharedAIConfig>;
 
 function providerRoutes(config: AIConfig) {
-  const routes = config.choice ? [config.choice.provider] : config.automaticFallback ? PROVIDERS : PROVIDERS.slice(0, 1);
-  return routes.filter(id => !!config.keys[id]);
+  const routes=config.order.filter(id=>PROVIDERS.some(provider=>id===provider)&&!!config.keys[id]);
+  return config.automaticFallback?routes:routes.slice(0,1);
 }
 
 async function generate<T>(
   config: AIConfig,
-  prompt: { system: string; user: string; maxOutputTokens?: number },
+  prompt: { system: string; user: string; maxOutputTokens?: number; sessionScope?:string },
   read: (value: unknown) => T,
 ) {
   let lastError: unknown;
   for (const provider of providerRoutes(config)) {
     const model = config.models[provider] || DEFAULT_MODELS[provider];
     try {
-      const output = await callProvider(provider, prompt.system, prompt.user, config.keys[provider], model, prompt.maxOutputTokens);
+      let output:unknown;
+      if(provider==='opencode-go'){
+        const {url,options}=Go.request(prompt,{
+          keys:config.keys,models:config.models,reasoningEffort:config.efforts[provider],maxOutputTokens:config.outputLimits[provider],
+        },config.installation);
+        const response=await fetch(url,options);
+        if(!response.ok)throw Error('OpenCode Go HTTP '+response.status);
+        const data=await response.json();
+        if(data.status&&data.status!=='completed')throw Error('OpenCode Go returned an incomplete response.');
+        const text=data.output?.filter((item:any)=>item.type==='message')
+          .flatMap((item:any)=>item.content||[]).filter((part:any)=>part.type==='output_text')
+          .map((part:any)=>part.text||'').join('');
+        output=parseJsonAnswer(text);
+      }else{
+        output=await callProvider(provider,prompt.system,prompt.user,config.keys[provider],model,prompt.maxOutputTokens);
+      }
       return { result: read(output), provider, model };
     } catch (error) {
       lastError = error;
@@ -338,14 +357,14 @@ export function createCourseBridge(
           }
           chatPending = true;
           try {
-            const routes = providerRoutes(config).map(id => [id, config.models[id] || DEFAULT_MODELS[id]]);
+            const routes = providerRoutes(config).map(id => [id,config.models[id],id==='opencode-go'?config.efforts[id]:undefined,config.outputLimits[id]]);
             const key = reviewCache.key(prompt, customGenerator ? 'test' : routes);
             const cached = await reviewCache.read(key);
             if (cached) { send(200, cached); return; }
             const readReview = (raw: unknown) => readCodeAssessment(raw, code, keys);
             const result = customGenerator
               ? readReview((await customGenerator({ ...prompt, btw: false })).assessment)
-              : (await generate(config, prompt, readReview)).result;
+              : (await generate(config,{...prompt,sessionScope:'node-browser-review:'+lesson.id},readReview)).result;
             await reviewCache.save(key, result);
             send(200, result);
           } catch {
@@ -377,7 +396,7 @@ export function createCourseBridge(
 
         const config = loadSharedAIConfig(root);
         const keys = Object.values(config.keys);
-        const clean = (text: string, limit: number) => safeText(text, limit, keys);
+        const clean = (text: string, limit: number) => cleanLunaText(text, limit, keys);
         const progress = read().progress ?? freshProgress();
         let lectureText: string | undefined;
         try {
@@ -429,7 +448,7 @@ export function createCourseBridge(
               send(503, { message: 'Підключи AI-ключ у SQL Recall → Налаштування, щоб запитувати Luna.' });
               return;
             }
-            const {result: answer, provider, model} = await generate(config, {system, user}, raw => {
+            const {result: answer, provider, model} = await generate(config,{system,user,sessionScope:'node-browser:'+lesson.id},raw=>{
               const text = (raw as { answer?: unknown } | null)?.answer;
               const answer = typeof text === 'string' ? clean(text, 3500) : '';
               if (!answer) throw Error('Порожня відповідь.');

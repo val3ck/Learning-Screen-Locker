@@ -1,3 +1,6 @@
+import {speakWithLuna} from '../electron/english-dialogue';
+import {isSpeakingDialogue} from '../src/modules/english/dialogue';
+import {renderAIBlock} from '../src/modules/english/ai-view';
 import {englishStudyTime} from '../src/core/study-statistics';
 import * as Learning from '../src/modules/english/vendor/learning';
 import P from '../integration/english-ai-prompts.cjs';
@@ -133,6 +136,122 @@ test('Saved Tasks and blockers questions stay within what its original dialogue 
   assert.equal(bundle.answers[0].requiredFacts.length,2);
   assert.match(P.gradePrompt(bundle).system,/Never require those details, exact keywords/);
   assert.deepEqual(new EnglishController(restored.document,()=>at()).document.course.activeSession,saved);
+});
+function pilotFixture(){
+  const {c,nextDay}=fixture(),session=c.document.course.activeSession!;
+  session.lesson=structuredClone(Course.getLesson('daily-006')) as EnglishLesson;
+  session.lessonId=session.lesson.id;
+  session.readingStepId=session.lesson.reading.steps?.[0]?.id;
+  c.snapshot()!.payload.lessonId=session.lessonId;
+  return {c,session,nextDay};
+}
+
+test('The booking pilot is one connected lesson and queues one fresh review for the following lesson',()=>{
+  const {c,session,nextDay}=pilotFixture();
+  assert.deepEqual(Course.lessons.filter((lesson:any)=>lesson.connectedPilot).map((lesson:any)=>lesson.id),['daily-006']);
+  assert.equal(session.lesson.type,'simulation');
+  assert.match(session.lesson.reading.text,/cannot create an appointment/);
+  assert.match(session.lesson.listening.dialogue[1].text,/returned 200/);
+  assert.match(session.lesson.grammar.exercises[0].targetForm!,/might/);
+  assert.match(session.lesson.connectedPilot!.goal,/practical next check/);
+  completeLesson(c);
+  assert.equal(c.document.course.sessions.length,1);
+  assert.equal(c.document.course.sessions[0].lessonId,'daily-006');
+  c.finish('completed');
+  nextDay();
+  const legacy='2026-11-01';
+  const review=c.document.course.reviews['booking-handover-transfer'];
+  for(let i=0;i<10;i++)c.document.course.reviews['old-'+i]={...review,id:'old-'+i,kind:'coaching',prompt:'Explain old example '+i,unresolved:true,dueDay:legacy,lastDay:legacy};
+  c.start('daily');
+  const fresh=c.document.course.activeSession!;
+  assert.equal(fresh.lessonId,'daily-001');
+  assert.equal(fresh.reviews[0].id,'booking-handover-transfer');
+  assert.match(fresh.reviews[0].prompt,/slow search/);
+  assert.equal((fresh.reviews[0] as any).sourceReference,undefined);
+});
+
+test('Only distinct low gist results reveal the pilot clue; a fresh summary earns 3/4 independently of grammar',()=>{
+  const {c,session}=pilotFixture();
+  const issue='The servers are down.';
+  session.blockIndex=3;
+  c.dispatch({type:'listen-complete'});
+  assert.throws(()=>c.dispatch({type:'pilot-listening-help'}),/unavailable/);
+  function grade(task:number){
+    const bundle=P.context(session.lesson,'listening',c.assessmentBundle('listening').answers);
+    assert.equal(bundle.answers.length,1);
+    c.acceptAI({...P.validateGrade({answers:[{
+      key:'listening-0',relevance:'on_task',scores:{task,grammar:0,vocabulary:1,clarity:1,coherence:1},
+      summary:'Review the speakers’ decision.',nextStep:'Listen again.',strengths:[],corrections:[],
+    }]},bundle),provider:'fixture',model:'test'});
+  }
+  answer(c,'listening-0',issue);
+  // Constructing a request that fails at the provider leaves the draft and count intact.
+  c.assessmentBundle('listening');
+  assert.equal(session.answers['listening-0'],issue);
+  assert.equal(Boolean(session.pilotListening),false);
+  grade(2);
+  answer(c,'listening-0','THE SERVERS ARE DOWN!');
+  grade(2);
+  assert.equal(session.pilotListening?.failedDrafts.length,1);
+  answer(c,'listening-0','The service crashed after the update.');
+  grade(2);
+  assert.equal(session.pilotListening?.helpOpen,true);
+  assert.match(renderAIBlock(c.view(),''),/Try on my own/);
+  assert.doesNotMatch(renderAIBlock(c.view(),''),/data-en-answer="listening-1"/);
+  assert.throws(()=>c.assessmentBundle('listening'),/Close the clue/);
+  const restored=new EnglishController(c.document,()=>at());
+  assert.equal(restored.document.course.activeSession!.pilotListening?.helpOpen,true);
+  c.dispatch({type:'pilot-listening-retry'});
+  assert.throws(()=>c.assessmentBundle('listening'),/fresh summary/);
+  assert.doesNotMatch(renderAIBlock(c.view(),''),/Try on my own/);
+  answer(c,'listening-0','The test booking was refused. They will check what the account can do.');
+  grade(3);
+  assert.equal(Learning.listeningGistPassed(session),true);
+  assert.match(renderAIBlock(c.view(),''),/data-en-answer="listening-1"/);
+  assert.equal(c.view().canAdvance,false);
+});
+
+test('A started lesson six keeps its stored content even when its old Listening was untouched',()=>{
+  const {c,session}=pilotFixture();
+  delete session.lesson.connectedPilot;
+  delete session.lesson.listening.version;
+  session.lesson.listening.dialogue=[{speaker:'Developer',text:'An earlier saved dialogue.'}];
+  answer(c,'reading-0','Saved response.');
+  const reopened=new EnglishController(c.document,()=>at()).document.course.activeSession!;
+  assert.equal(reopened.lesson.connectedPilot,undefined);
+  assert.equal(reopened.lesson.listening.dialogue[0].text,'An earlier saved dialogue.');
+  assert.equal(reopened.answers['reading-0'],'Saved response.');
+});
+
+test('The pilot asks one follow-up and closes after the second reply, including when clarification was needed',async()=>{
+  for(const good of [true,false]){
+    const {c,session}=pilotFixture();
+    session.blockIndex=5;
+    const prompts:any[]=[];
+    const ai={
+      config:()=>({}),
+      requestConfig:()=>({}),
+      chain:(run:any)=>run('fixture',{models:{fixture:'test'}}),
+      generate:(_provider:string,prompt:any)=>{
+        prompts.push(prompt);
+        return {status:prompts.length===1?(good?'continue':'clarify'):(good?'ready':'continue'),
+          reply:'What would you ask the service owner to check?',feedback:'You have feedback on this handover.',hint:'Give one next check.',
+          review:{scores:{relevance:3,clarity:3,language:2},reason:'The request is understandable.',corrections:[]},
+        };
+      },
+    };
+    for(const text of ['The test account could not book.','I would ask the owner to check permissions.']){
+      const next=await speakWithLuna(ai,session.lesson,text,session.liveSpeaking);
+      assert.ok(isSpeakingDialogue(next));
+      c.acceptSpeakingDialogue(next);
+    }
+    assert.equal(JSON.parse(prompts[0].user).finalReply,false);
+    assert.equal(JSON.parse(prompts[1].user).finalReply,true);
+    assert.equal(session.liveSpeaking?.turn,2);
+    assert.equal(session.liveSpeaking?.status,good?'ready':'wrapped');
+    assert.doesNotMatch(session.liveSpeaking!.messages.at(-1)!.text,/\?/);
+    assert.equal(c.view().canAdvance,true);
+  }
 });
 test('English: own answers require AI assessment; self-report cannot bypass it',()=>{const {c}=fixture();c.document.course.activeSession!.blockIndex=6;answer(c,'writing','My own reasoned opinion.');assert.throws(()=>c.dispatch({type:'advance'}));assert.throws(()=>self(c,'writing-check-0'));assess(c,'writing');assert.equal(c.view().canAdvance,true);answer(c,'writing','Edited opinion.');assert.equal(c.view().canAdvance,false);});
 

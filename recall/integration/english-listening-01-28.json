@@ -196,42 +196,42 @@
   },
   {
     "lessonId": "daily-006",
+    "gist": "A test account's booking request was refused. The team plans to ask the booking service owner to check what the account is allowed to do.",
     "dialogue": [
       {
-        "speaker": "Ken",
-        "text": "We showed the public bike map to six riders. Four thought the grey icon meant the station was closed."
+        "speaker": "Mira",
+        "text": "I found the failed booking request in the logs. It got a 403, which means the service refused that request."
       },
       {
-        "speaker": "Bella",
-        "text": "Let's make the number of free bikes visible next to the icon. Could you include that in this sprint?"
+        "speaker": "Leo",
+        "text": "The health check returned 200 at the same time. The service answered that check, but we still don't know why the booking failed."
       },
       {
-        "speaker": "Ken",
-        "text": "Yes. The extra photo for each station can wait. Do you still want to work on the colours?"
+        "speaker": "Mira",
+        "text": "Maybe the test account is missing a permission. The log doesn't show which rule refused the request."
       },
       {
-        "speaker": "Bella",
-        "text": "I'll do the text first. Then, at the review, let's watch a rider choose a station without any help."
+        "speaker": "Leo",
+        "text": "Let's ask the booking service owner to check what the test account is allowed to do. I'll send them the request time."
       }
     ],
     "questions": [
       {
-        "question": "What did four riders think the grey icon meant?",
-        "answer": "They thought the station was closed.",
+        "question": "Which request was refused, and what response did it get?",
+        "answer": "The booking request was refused with a 403 response.",
         "turn": 1
       },
       {
-        "question": "What will the next version show by each icon?",
-        "answer": "The number of free bikes.",
+        "question": "What did the health check return at the same time?",
+        "answer": "The health check returned 200.",
         "turn": 2
       },
       {
-        "question": "What will the team observe at the review?",
-        "answer": "Whether a rider can choose a station without help.",
+        "question": "What will Leo ask the booking service owner to check?",
+        "answer": "What the test account is allowed to do.",
         "turn": 4
       }
-    ],
-    "gist": "Riders misread the bike map icon, so the team will show availability directly and test it with a rider."
+    ]
   },
   {
     "lessonId": "daily-007",

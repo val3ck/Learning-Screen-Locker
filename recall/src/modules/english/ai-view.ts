@@ -91,7 +91,7 @@ export function renderAIBlock(v:EnglishView,recordingKey:string){const s=v.attem
     :`<p class="en-topic-connection">${e(topicConnection(l))}</p><aside class="en-reading-guide"><strong>${e(l.reading.title||'Layer 1 · How the Concept Works Under the Hood')}${l.reading.genre?' · '+e(l.reading.genre):''}</strong><p>${e(l.reading.guide||'Read how this mechanism works inside a real system, then answer each question below in your own words using the text inputs.')}</p></aside><div class="en-reading">${l.reading.text.split('\n\n').map(p=>'<p>'+e(p)+'</p>').join('')}</div>`+l.reading.questions.map((q,i)=>taskCard(v,'reading-'+i,q.openPrompt||q.prompt,q.hint||q.explanation,'Your answer in English',{number:i+1,contextLabel:q.targetForm?'Target form / concept clue: '+q.targetForm:'Concept clue from the passage',length:'1–2 sentences',instruction:q.instruction||'Answer in your own words using facts from the passage above.',example:q.example})).join('')+taskCard(v,'retell',l.reading.retell,l.concept.summary||l.concept.explanation,'Your synthesis of Layer 1',{number:l.reading.questions.length+1,contextLabel:'Core concept reminder',length:'2–4 sentences',instruction:'Connect the core mechanism and why it matters in your own words.',reference:{kind:'lesson-material',title:l.title,task:l.reading.retell,text:l.reading.text}});
  if(area==='listening'){
    const listening=l.listening;
-   const controls=`<div class="en-listening-controls"><label class="en-listening-speed">Playback speed<select data-en-listening-rate>${[0.75,0.85,1].map(rate=>`<option value="${rate}" ${rate===getListeningRate()?'selected':''}>${rate===1?'1× · normal':rate+'× · slower'}</option>`).join('')}</select><small>Cached audio</small></label>${button('listen','▶ Listen to the dialogue')}${button('stop-speech','■ Stop')}${button('audio-unavailable','Use text alternative')}<span class="en-listen-count">Completed listens: <strong>${s.listens} / 1 required</strong></span>${(s.listens>=1||s.listeningUnavailable)?button('transcript','Show transcript'):''}</div>`+(s.transcriptVisible?`<div class="en-reading">${l.listening.dialogue.map(t=>'<p><strong>'+e(t.speaker)+':</strong> '+e(t.text)+'</p>').join('')}</div>`:'')+(s.listeningUnavailable?'<p>Text alternative active: you can read the dialogue transcript above.</p>':'');
+   const controls=`<div class="en-listening-controls"><label class="en-listening-speed">Playback speed<select data-en-listening-rate>${[0.75,0.85,1].map(rate=>`<option value="${rate}" ${rate===getListeningRate()?'selected':''}>${rate===1?'1× · normal':rate+'× · slower'}</option>`).join('')}</select><small>Cached audio</small></label>${button('listen','▶ Listen to the dialogue')}${button('stop-speech','■ Stop')}${button('audio-unavailable','Use text alternative')}<span class="en-listen-count">Completed listens: <strong>${s.listens} / 1 required</strong></span>${(s.listens>=1||s.listeningUnavailable)&&(!l.connectedPilot||s.listeningUnavailable||Learning.listeningGistPassed(s))?button('transcript','Show transcript'):''}</div>`+(s.transcriptVisible?`<div class="en-reading">${l.listening.dialogue.map(t=>'<p><strong>'+e(t.speaker)+':</strong> '+e(t.text)+'</p>').join('')}</div>`:'')+(s.listeningUnavailable?'<p>Text alternative active: you can read the dialogue transcript above.</p>':'');
    if(listening.version===2){
      const gist=listening.questions[0];
      const ready=Learning.listeningGistPassed(s);
@@ -100,6 +100,15 @@ export function renderAIBlock(v:EnglishView,recordingKey:string){const s=v.attem
      const reportMatches=saved?.snapshot===JSON.stringify([['listening-0',s.answers['listening-0']||'']]);
      html=`<aside class="en-reading-guide"><strong>Listen for the main idea</strong><p>Sum up what happens after your first listen. You can replay the dialogue for details.</p></aside>`
        +controls+(listening.catchWords?.length?`<details class="en-optional"><summary>Words from the dialogue</summary>${catchWordsBox(listening.catchWords,false)}</details>`:'');
+     const help=l.connectedPilot?s.pilotListening:undefined;
+     if(help?.helpOpen){
+       const turns=(listening.gistHelpTurns??[]).map(turn=>listening.dialogue[turn-1]).filter(Boolean);
+       return html+`<aside class="en-reading-guide">
+         <h3>Listen for these two points</h3><p>What went wrong with booking? What does the team plan to check?</p>
+         ${turns.map(turn=>`<blockquote><strong>${e(turn.speaker)}</strong> ${e(turn.text)}</blockquote>`).join('')}
+         ${button('pilot-listening-retry','Try on my own')}
+       </aside>`;
+     }
      const mainIdea=taskCard(v,'listening-0',gist.openPrompt||gist.prompt,'','Your short summary',{
        contextLabel:'',length:'1–2 short sentences',instruction:'In your own words, say what the speakers are dealing with and what they decide to do.'
      });
@@ -107,7 +116,9 @@ export function renderAIBlock(v:EnglishView,recordingKey:string){const s=v.attem
        const feedback=row&&reportMatches
          ?`<p class="en-pass-rule" role="status"><strong>Understanding ${e(row.scores.task)}/4.</strong> ${e(row.taskFeedback||row.summary)}</p>`
          :'';
-       return html+mainIdea+`<section class="en-section-results"><p>Get at least 3/4 for understanding to open the detail cards.</p>${feedback}${button('ai-grade','Check my summary',`data-area="listening" ${s.listens||s.listeningUnavailable?'':'disabled'}`)}</section>`;
+       const clue=help?.failedDrafts.length===2?button('pilot-listening-help','Review the dialogue clue'):'';
+       const retryNote=help?.helpedDraft!==undefined?'<p>Write a fresh summary with the clue closed. You can replay the dialogue.</p>':'';
+       return html+mainIdea+`<section class="en-section-results"><p>Get at least 3/4 for understanding to open the detail cards.</p>${retryNote}${feedback}${clue}${button('ai-grade','Check my summary',`data-area="listening" ${s.listens||s.listeningUnavailable?'':'disabled'}`)}</section>`;
      }
      html+=`<details class="en-optional"><summary>✓ Main idea · Understanding ${e(row.scores.task)}/4</summary>${mainIdea}</details>`
        +listening.questions.slice(1).map((q,i)=>taskCard(v,'listening-'+(i+1),q.openPrompt||q.prompt,'','Your answer',{

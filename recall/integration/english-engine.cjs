@@ -127,9 +127,10 @@
     return {version:1,contentVersion:course.VERSION,createdAt:now.toISOString(),calendarVersion:2,activeSession:null,sessions:[],reviews:{},completedDays:[],xp:0,legacy:prior,
       familiarWords:Object.keys(prior.learnedWords||{}).map(id=>({id,verified:false})),settings:{reminderTime:prior.lessonReminder?.time||'19:00',reminderEnabled:!!prior.lessonReminder?.enabled},migration:{from:'linguo_app_state_v3',at:now.toISOString()},gradeJournal:emptyGradeJournal()};
   }
+  const pilotTransferId="booking-handover-transfer";
   function selectReviews(state,day,limit=8){
     return course.learning.uniqueReviews(Object.values(state.reviews).filter(item=>item.dueDay<=day)
-      .sort((a,b)=>Number(b.unresolved)-Number(a.unresolved)||a.dueDay.localeCompare(b.dueDay)||a.id.localeCompare(b.id))).slice(0,limit).map(clone);
+      .sort((a,b)=>Number(b.id===pilotTransferId&&b.independent===undefined)-Number(a.id===pilotTransferId&&a.independent===undefined)||Number(b.unresolved)-Number(a.unresolved)||a.dueDay.localeCompare(b.dueDay)||a.id.localeCompare(b.id))).slice(0,limit).map(clone);
   }
   function seedReviews(lesson){
     return lesson.vocabulary.slice(0,3).map((word,i)=>{const task=course.learning.wordTask(word);return {id:`warmup-${lesson.id}-${i}`,kind:'vocabulary',prompt:task.prompt,answer:word.en,explanation:word.example,clue:task.clue,instruction:task.instruction};});
@@ -281,6 +282,17 @@
       }
       if(s.lesson.guidedTasks?.version===1)for(const area of ['vocabulary','reading','speaking','writing'])for(const t of s.lesson.guidedTasks[area]){const r=s.results[t.key];if(r?.correct&&r.assisted)schedule({id:'guided-'+s.lessonId+'-'+t.key,kind:t.kind==='gap'?'grammar':'reconstruction',prompt:t.prompt,answer:t.answer,explanation:t.explanation,lessonId:s.lessonId,sourceKey:t.key},false);}
       for(const issue of s.languageHistory||[])if(issue.improved)schedule({id:`wording-${s.lessonId}-${issue.ruleId}-${normal(issue.original).replace(/[^a-z]+/g,'-').slice(0,30)}`,kind:'grammar',prompt:`Replace the incorrect wording: “${issue.original}”. ${issue.message}`,answer:issue.improved,explanation:issue.message,lessonId:s.lessonId,sourceKey:issue.key},false);
+      if(s.lesson.connectedPilot&&!this.state.reviews[pilotTransferId]){
+        this.state.reviews[pilotTransferId]={
+          id:pilotTransferId,kind:'coaching',lessonId:s.lessonId,pilotTransfer:true,
+          prompt:'Suggest one possible cause of the slow search and say what you would check. Write one or two sentences.',
+          context:'The search query worked yesterday. Today it takes two seconds. No one has inspected the query plan yet.',
+          answer:'The query might be scanning too many rows. I would inspect the query plan.',
+          explanation:'Present the cause as a possibility and name a practical check.',
+          instruction:'Write in your own words. Show that the cause still needs checking.',
+          intervalIndex:0,dueDay:after(day,1),lastDay:day,unresolved:true,
+        };
+      }
       this.state.sessions.push(s);this.state.activeSession=null;
       if(!this.state.completedDays.includes(day))this.state.completedDays.push(day);
       this.state.xp+=100;this.save();return s;
@@ -344,6 +356,14 @@
       if(!['role','prompt','optionalQuestion','model','retry'].every(k=>text(l.speaking[k]))||!['questions','outline','phrases'].every(k=>Array.isArray(l.speaking[k])&&l.speaking[k].length<=10&&l.speaking[k].every(v=>text(v)))||l.speaking.questions.length!==3||!text(l.writing.prompt)||!text(l.writing.model)||!text(l.writing.targetWords)||!Array.isArray(l.writing.checklist)||l.writing.checklist.length!==3||!l.writing.checklist.every(v=>text(v)))throw new Error('Invalid practice scenario.');
       if(!Object.values(s.answers).every(v=>text(v,20000))||!Object.values(s.results).every(r=>r&&typeof r.correct==='boolean'&&typeof r.assisted==='boolean')||!s.reviews.every(r=>r&&text(r.id)&&text(r.kind)&&text(r.prompt)&&text(r.answer)&&text(r.explanation)))throw new Error('Invalid saved answers or reviews.');
       if(s.aiAssessments!==undefined&&(!record(s.aiAssessments)||!Object.values(s.aiAssessments).every(course.learning.validAssessment)))throw Error('Invalid saved AI assessment.');
+      if(s.pilotListening!==undefined){
+        const q=s.pilotListening;
+        if(!s.lesson.connectedPilot||!q||!Array.isArray(q.failedDrafts)||q.failedDrafts.length>2||
+          new Set(q.failedDrafts).size!==q.failedDrafts.length||q.failedDrafts.some(value=>!text(value,20000))||
+          typeof q.helpOpen!=='boolean'||q.helpOpen&&q.failedDrafts.length!==2||
+          q.helpedDraft!==undefined&&(typeof q.helpedDraft!=='string'||q.helpedDraft.length>20000))
+          throw Error('Invalid saved listening clue.');
+      }
       if(s.listeningGist!==undefined&&(!course.learning.validAssessment(s.listeningGist)||s.listeningGist.area!=='listening'||s.listeningGist.answers.length!==1||s.listeningGist.answers[0].key!=='listening-0'))throw Error('Invalid saved listening summary.');
       if(s.priorLearning!==undefined&&(!Array.isArray(s.priorLearning)||s.priorLearning.length>8||!s.priorLearning.every(c=>c&&['area','skill','focus','rule'].every(k=>text(c[k],900)))))throw Error('Invalid learning memory.');
       if(s.coachingHistory!==undefined&&(!Array.isArray(s.coachingHistory)||s.coachingHistory.length>20||!s.coachingHistory.every(c=>c&&text(c.area,100)&&text(c.at,100)&&(c.conclusion===undefined||course.learning.validBlockConclusion(c.conclusion))&&Array.isArray(c.answers)&&c.answers.length<=10&&c.answers.every(a=>a&&text(a.key,150)&&text(a.summary,1400)&&(a.conclusion===undefined||course.learning.validConclusion(a.conclusion))))))throw Error('Invalid coaching history.');

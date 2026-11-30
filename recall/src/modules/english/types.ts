@@ -20,6 +20,7 @@ export interface EnglishGradeJournalEntry {
 export interface EnglishGradeJournal {version:1;entries:EnglishGradeJournalEntry[];prompts:Record<string,string>;inputs:Record<string,string>}
 export interface EnglishLesson {
  productionMode?:'ai-opinion-v1';
+ connectedPilot?:{kind:'booking-handover';facts:string;opening:string;goal:string};
  curriculumVersion?:number;
   guidedTasks?:{version:1;vocabulary:EnglishGuidedTask[];reading:EnglishGuidedTask[];speaking:EnglishGuidedTask[];writing:EnglishGuidedTask[]};
   id:string;version:string;number:number;week:number;day:number;type:'lesson'|'simulation'|'checkpoint';title:string;theme:string;mission:string;level:string;minutes:number;newVocabulary:boolean;
@@ -27,7 +28,7 @@ export interface EnglishLesson {
   concept:{explanation:string;uk:string;caveat:string;summary?:string;steps?:string[];realWorldWhy?:string;misconception?:string;ukBrief?:string;caseStudy?:{scene:string;problem:string}};
   vocabulary:EnglishWord[];
    reading:{version?:number;steps?:EnglishReadingStep[];title?:string;genre?:string;guide?:string;text:string;questions:EnglishChoice[];retell:string};
-  listening:{version?:number;sourceBound?:boolean;context?:string;catchWords?:EnglishCatchWord[];dialogue:{speaker:string;text:string}[];questions:EnglishChoice[]};
+  listening:{version?:number;sourceBound?:boolean;gistHelpTurns?:number[];context?:string;catchWords?:EnglishCatchWord[];dialogue:{speaker:string;text:string}[];questions:EnglishChoice[]};
   grammar:{title:string;explanation:string;context?:string;nativePatterns?:EnglishFrame[];exercises:EnglishChoice[]};
   speaking:{role:string;prompt:string;outline:string[];phrases:string[];questions:string[];optionalQuestion:string;model:string;retry:string;code:string|null;scenario?:{layerTitle:string;context:string;task:string;pointsToCover:string[]};frames?:EnglishFrame[]};
   writing:{prompt:string;minWords:number;targetWords:string;checklist:string[];model:string;brief?:{layerTitle?:string;format:string;recipient:string;purpose:string;situation:string;requirements:string[]};frames?:EnglishFrame[]};
@@ -40,6 +41,7 @@ export interface EnglishFeedback {source:'self'|'ai'|'local';summary:string;corr
 export interface EnglishAttempt {
   liveSpeaking?:SpeakingDialogue;
   readingStepId?:string;
+  pilotListening?:{failedDrafts:string[];helpOpen:boolean;helpedDraft?:string};
   id:string;lessonId:string;dayKey:string;startedAt:string;endedAt?:string;status:'active'|'completed';paused:boolean;activeMs:number;blockIndex:number;blockMs:Record<string,number>;lesson:EnglishLesson;reviews:EnglishReview[];answers:Record<string,string>;sources:Record<string,string>;results:Record<string,EnglishResult>;attempts:({key:string;correct:boolean;assisted:boolean;at:string;selfReported?:boolean;technical?:boolean;scope?:string;ungraded?:boolean;answer?:string})[];revealed:Record<string,boolean>;listens:number;transcriptVisible:boolean;listeningUnavailable?:boolean;feedback:Record<string,EnglishFeedback>;support:string;languageChecks?:Record<string,EnglishLanguageReport>;[key:string]:unknown;
 }
 export interface EnglishCourseState {version:1;contentVersion:string;createdAt:string;activeSession:EnglishAttempt|null;sessions:EnglishAttempt[];reviews:Record<string,EnglishReview>;completedDays:string[];xp:number;legacy:Record<string,unknown>;gradeJournal:EnglishGradeJournal;familiarWords:{id:string;verified:false}[];settings:{reminderTime:string;reminderEnabled:boolean};migration:unknown}

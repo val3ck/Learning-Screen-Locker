@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),P=require('./english-ai-prompts.cjs'),Coaching=require('./english-coaching.cjs');
-const Go=require('./opencode-go.cjs');
+const Go=require('./opencode-go.mjs');
 const IDS=['opencode-go','openai','gemini','openrouter','xai','groq'];
 const EFFORTS=['none','minimal','low','medium','high','xhigh','max'];
 const DEFAULTS={'opencode-go':Go.DEFAULT_MODEL,openai:'gpt-6-luna',groq:'openai/gpt-oss-120b',gemini:'gemini-3.5-flash-lite',openrouter:'openrouter/free',xai:'grok-4.3'};
