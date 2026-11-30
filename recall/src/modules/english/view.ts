@@ -2,7 +2,7 @@ import type {LunaOptions} from '../../../../shared/luna-chat';
 import {installContextTranslator,renderTranslatorTools} from './translator-view';
 import {enhanceEnglishAnswers} from './answer-enhancements';
 import {EnglishLunaChat} from './luna-chat';
-import type {EnglishView,EnglishChoice,EnglishSpeechRequest,EnglishLanguageReport} from './types';
+import type {EnglishView,EnglishChoice,EnglishSpeechRequest,EnglishSpeechAudio,EnglishLanguageReport} from './types';
 import {waitForEnglishVoice} from './speech-voices';
 import {bindEnglishReasoning,renderAISettings,getListeningRate,providerSwitchMessage} from './ai-view';
 import {renderEnglishScreen,reviewGroups} from './lesson-view';
@@ -84,6 +84,8 @@ export class EnglishScreen {
       const field=this.root.querySelector<HTMLTextAreaElement>('#en-live-reply');
       if(field)field.readOnly=true;
       await this.stopRecording();this.stopSpeech();this.heartbeat('waiting');
+      let replyAudio:EnglishSpeechAudio|null=null;
+      this.message(type==='dialogue'?'Preparing the tutor’s reply and audio…':'Transcribing your recording…');
       try{
         const result=await window.recall.englishAI({action:type});
         if(type==='dialogue-transcribe'){
@@ -91,10 +93,15 @@ export class EnglishScreen {
           await this.send({type:'answer',key:result.key,value:result.text,flag:true});
           this.message(result.truncated?'Transcript was shortened to fit. Review the visible text before sending.':'Transcript added. Read and edit it before sending.');
         }else{
+          replyAudio=result.audio;
           this.state=result.view;this.onUpdate(this.state);this.render();
           this.root.querySelector<HTMLTextAreaElement>('#en-live-reply')?.focus({preventScroll:true});
         }
       }finally{button.disabled=false;if(field)field.readOnly=false;this.stopHeartbeat();}
+      if(type==='dialogue'){
+        if(replyAudio)await this.speak({kind:'luna-reply'},[],undefined,replyAudio);
+        else this.message('The reply is saved. Audio is unavailable. Use “Listen” to retry.');
+      }
       return;
     }
     if(type.startsWith('ai-')){this.aiPending=true;for(const b of this.root.querySelectorAll<HTMLButtonElement>('[data-en-action^="ai-"]'))b.disabled=true;this.message('Working with your configured providers… Your draft is saved.');try{await this.stopRecording();this.stopSpeech();this.heartbeat('waiting');
@@ -148,12 +155,13 @@ export class EnglishScreen {
   clock(activeMs:number,active:boolean,breakRemainingMs?:number){const now=Date.now(),delta=Math.min(1500,now-this.lastClock);this.lastClock=now;const run=this.state.run;const timed=this.root.querySelector('#en-timed-break-clock');if(timed&&run?.payload.pauseUntil!==undefined)timed.textContent=duration(Math.ceil(Math.max(0,run.payload.pauseUntil-now)/1000)*1000);if(run?.payload.extraPractice||run?.payload.revisit)run.activeMs=activeMs;else this.state.day.activeMs=activeMs;const n=this.root.querySelector('#en-clock');if(n)n.textContent=`${duration(activeMs)} / ${run?.payload.extraPractice||run?.payload.revisit?'30:00':duration(this.state.targetMs)}`;const surrender=this.root.querySelector<HTMLButtonElement>('#en-surrender');if(surrender)surrender.hidden=activeMs<15*60000;const exit=this.root.querySelector<HTMLElement>('[data-en-action="pause-extension"], .en-surrender [data-en-action="save-and-exit"]');if(exit&&(run?.payload.extraPractice||run?.payload.revisit)&&run.payload.phase==='lesson')exit.hidden=activeMs<15*60000;if(this.state.run?.payload.phase==='break'&&active){if(breakRemainingMs!==undefined)this.state.run.payload.breakRemainingMs=breakRemainingMs;const b=this.root.querySelector('#en-break-clock');if(b)b.textContent=duration(this.state.run.payload.breakRemainingMs);}}
   private heartbeat(kind:'playback'|'recording'|'waiting'){if(this.mediaTimer)clearInterval(this.mediaTimer);if(kind!=='waiting')void window.recall.activity('interaction');void window.recall.activity(kind);this.mediaTimer=setInterval(()=>void window.recall.activity(kind),5000);}
   private stopHeartbeat(){if(this.mediaTimer)clearInterval(this.mediaTimer);this.mediaTimer=null;void window.recall.activity('idle');}
-  private async speak(request:EnglishSpeechRequest,turns:string[],onEnd?:()=>void){
+  private async speak(request:EnglishSpeechRequest,turns:string[],onEnd?:()=>void,prepared?:EnglishSpeechAudio){
     this.stopSpeech();const token={};this.speechToken=token;this.heartbeat('waiting');
     const done=()=>{if(this.speechToken!==token)return;this.stopSpeech();onEnd?.();};
     const failed=(text:string)=>{if(this.speechToken!==token)return;this.stopSpeech();this.message(text);};
     try{
-      this.message('Preparing listening audio…');const audio=await window.recall.englishSpeech(request);if(this.speechToken!==token)return;
+      if(!prepared)this.message('Preparing audio…');
+      const audio=prepared??await window.recall.englishSpeech(request);if(this.speechToken!==token)return;
       const bytes=Uint8Array.from(atob(audio.base64),c=>c.charCodeAt(0));this.nativeSpeechUrl=URL.createObjectURL(new Blob([bytes],{type:audio.mime}));const player=new Audio(this.nativeSpeechUrl);this.nativeSpeechAudio=player;player.preservesPitch=true;player.playbackRate=request.kind==='dialogue'?getListeningRate():1;
       player.onended=done;player.onerror=()=>failed('Local audio could not be played. Try again or use the text alternative.');player.onplaying=()=>{if(this.speechToken===token)this.heartbeat('playback');};player.onwaiting=()=>{if(this.speechToken===token)this.heartbeat('waiting');};
       await player.play();if(this.speechToken===token)this.message(providerSwitchMessage(audio)||(audio.fallbackReason?audio.fallbackReason+' ':'')+(audio.provider&&audio.provider!=='local'?'Cloud voice · ':'Local fallback · ')+audio.voice);

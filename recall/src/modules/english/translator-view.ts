@@ -1,5 +1,5 @@
 type Selection = {text:string;context:string};
-type Provider = 'complimentary'|'openrouter'|'groq';
+type Provider = 'auto';
 const CEFR_LEVELS = ['A1','A2','B1','B2','C1','C2'] as const;
 type CefrLevel = typeof CEFR_LEVELS[number];
 type HelpRequest = Selection & (
@@ -112,18 +112,17 @@ async function lookup(request:Request,selection:Selection){
   const body=bodyOf(panel);
   function render(result:any){
     const entry=result.entry;
-    body.innerHTML=(entry?translationEntry(entry)+'<p class="en-dictionary-saved">✓ Saved in My dictionary'+(result.cached?' · cached':'')+'</p>':'<blockquote class="en-selected-text">'+escape(selection.text)+'</blockquote><p>No local entry. Choose an available provider for a contextual translation.</p>')
+    body.innerHTML=(entry?translationEntry(entry)+'<p class="en-dictionary-saved">✓ Saved in My dictionary'+(result.cached?' · cached':'')+'</p>':'<blockquote class="en-selected-text">'+escape(selection.text)+'</blockquote><p>No local entry. Use AI for a contextual translation.</p>')
       +'<div class="en-dict-buttons">'
-      +(result.status.complimentary?'<button type="button" data-dict-provider="complimentary">Translate with Luna</button>':'')
-      +(result.status.groqFree?'<button type="button" data-dict-provider="groq">Translate with Groq Free</button>':'')
-      +(result.status.openrouter?'<button type="button" data-dict-provider="openrouter">Translate with OpenRouter $0</button>':'')
+      +(result.status.canTranslate?'<button type="button" data-dict-translate>Translate with AI</button>':'')
       +'<button type="button" data-dict-list>My dictionary</button></div>';
     body.querySelector<HTMLButtonElement>('[data-dict-list]')!.onclick=()=>void dictionary(request);
-    for(const button of body.querySelectorAll<HTMLButtonElement>('[data-dict-provider]'))button.onclick=async()=>{
+    const translate=body.querySelector<HTMLButtonElement>('[data-dict-translate]');
+    if(translate)translate.onclick=async()=>{
       for(const control of body.querySelectorAll<HTMLButtonElement>('button'))control.disabled=true;
       body.insertAdjacentHTML('beforeend','<p role="status">Translating…</p>');
       try{
-        const next=await request({action:'translate',provider:button.dataset.dictProvider as Provider,...selection});
+        const next=await request({action:'translate',provider:'auto',...selection});
         if(popup===panel)render(next);
       }catch(error){if(popup===panel){render(result);showError(panel,error);}}
     };

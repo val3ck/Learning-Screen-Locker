@@ -48,9 +48,9 @@ export async function configureCourseStorage(module:LearningModule,coursePath:st
   if(old!==content){if(old!==undefined)try{await access(target+'.before-1.4');}catch{await copyFile(target,target+'.before-1.4');}await writeFile(target,content,'utf8');}
 }
 
-export async function resolveBrowserTutorPath(projectRoot:string,packaged:boolean,id:'git'|'vim'){
+export async function resolveBrowserTutorPath(projectRoot:string,packaged:boolean,id:'git'|'vim'|'linux'){
   const suiteRoot=path.resolve(installationRoot(projectRoot,packaged),'..');
-  const relative=id==='git'?'git_tutor':path.join('neovim_tutor','neovim-quest');
+  const relative=id==='git'?'git_tutor':id==='linux'?'linux_tutor':path.join('neovim_tutor','neovim-quest');
   const candidates=[path.join(suiteRoot,relative),path.resolve(suiteRoot,'../PGM',relative)];
   for(const folder of candidates)try{await access(path.join(folder,'server.mjs'));return folder;}catch{}
   return null;

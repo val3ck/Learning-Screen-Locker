@@ -33,7 +33,7 @@ export interface LearningModule {
   presentation:{language:string; answerLabel:string; contextLabel:string};
 }
 export interface ModuleState {version:1; moduleId:string; progress:Progress|null; history:Record<string,TopicHistory>; learnedTopicIds?:string[]}
-export interface Settings {version:1; setupComplete:boolean; autoStart:boolean; statisticsPath:string; coursePath:string; activeModuleId:string; minPracticeMinutes:number; durationMinutes?:TrackDurations; startTimes?:TrackStarts; disabledTracks?:TrackId[]; lunaModels?:Partial<Record<TrackId,LunaModel>>; tutorLunaPreferences?:Partial<Record<'git'|'vim',LunaPreferences>>; dailyEnabledAfterDay:string; englishEnabled?:boolean;englishPauseMinutes?:number;englishEnabledAfterDay?:string;englishStartHour?:number;englishCoursePath?:string;sqlAIEnabled?:boolean;sqlLearningBonus?:boolean;sqlAIFallback?:boolean;sqlWarnAfter16?:boolean}
+export interface Settings {version:1; setupComplete:boolean; autoStart:boolean; statisticsPath:string; coursePath:string; activeModuleId:string; minPracticeMinutes:number; durationMinutes?:TrackDurations; startTimes?:TrackStarts; disabledTracks?:TrackId[]; lunaModels?:Partial<Record<TrackId,LunaModel>>; tutorLunaPreferences?:Partial<Record<'git'|'vim'|'linux',LunaPreferences>>; dailyEnabledAfterDay:string; englishEnabled?:boolean;englishPauseMinutes?:number;englishEnabledAfterDay?:string;englishStartHour?:number;englishCoursePath?:string;sqlAIEnabled?:boolean;sqlLearningBonus?:boolean;sqlAIFallback?:boolean;sqlWarnAfter16?:boolean}
 export interface ScheduleState {version:1; dayKey:string; eligible:boolean; delayMs:number; activeMs:number; warned:boolean; triggered:boolean; finished:boolean; lastTick:number; snoozedUntil?:number; warningRemainingMs?:number}
 export interface WarningStatus {remainingSeconds:number; shortcutAvailable:boolean; pausedSession:boolean}
 export interface SQLAIStatus {enabled:boolean;lunaConfigured:boolean;fallbackEnabled:boolean;fallbackConfigured:boolean;cached:number;busy:boolean;message:string}
@@ -53,7 +53,7 @@ export interface DesktopAPI {
   configureTracks(settings:{durationMinutes:TrackDurations;startTimes:TrackStarts;englishPauseMinutes?:number}):Promise<void>;
   setTrackEnabled(id:TrackId,enabled:boolean):Promise<TrackId[]>;
   nodePractice():Promise<void>;
-  browserPractice(id:'git'|'vim'):Promise<void>;
+  browserPractice(id:'git'|'vim'|'linux'):Promise<void>;
   trackProgress():Promise<TrackProgress>;
   openCourse():Promise<{ok:boolean; message:string}>;
   importProgress():Promise<{ok:boolean; message:string}>;

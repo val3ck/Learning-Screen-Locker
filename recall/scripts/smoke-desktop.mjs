@@ -10,8 +10,8 @@ const child=app.process();
 try{
   const page=await app.firstWindow();await page.getByText('Зробимо повторення звичкою?',{exact:true}).waitFor();
   const boot=await page.evaluate(()=>window.recall.bootstrap());assert.ok(boot.settings.statisticsPath.includes('sql-recall-smoke-'));assert.equal(boot.settings.setupComplete,false);
-  assert.deepEqual(Object.keys(boot.tracks),['postgresql','english','nodejs','git','vim']);
-  assert.equal(await page.locator('#sidebar-tracks li').count(),5);
+  assert.deepEqual(Object.keys(boot.tracks),['postgresql','english','nodejs','git','vim','linux']);
+  assert.equal(await page.locator('#sidebar-tracks li').count(),6);
   await page.getByRole('button',{name:'Курси',exact:true}).click();
   await page.getByRole('heading',{name:'Курси',exact:true}).waitFor();
   const pilot=(await page.evaluate(()=>window.recall.folderCourses())).courses.find(course=>course.id==='docker-compose');
@@ -28,15 +28,111 @@ try{
   await page.locator('#nav-stats').click();
   await page.getByRole('heading',{name:'Навчальна статистика',exact:true}).waitFor();
   const stats=await page.evaluate(()=>window.recall.studyStatistics());
-  assert.deepEqual(stats.subjects.slice(0,5).map(subject=>subject.id),['postgresql','english','nodejs','git','vim']);
+  assert.deepEqual(stats.subjects.slice(0,6).map(subject=>subject.id),['postgresql','english','nodejs','git','vim','linux']);
   assert.equal(stats.activeMs,stats.subjects.reduce((sum,subject)=>sum+subject.activeMs,0));
   await page.locator('[data-study-subject="vim"]').waitFor();
   if(pilot)await page.locator('[data-study-subject="folder:docker-compose"]').waitFor();
+  await page.locator('[data-study-subject="linux"]').waitFor();
+  assert.deepEqual(boot.tracks.linux,{done:0,total:20});
+  await page.evaluate(()=>window.recall.browserPractice('linux'));
+  const linuxView=async script=>app.evaluate(({webContents},source)=>{
+    const site=webContents.getAllWebContents().find(item=>item.getURL().startsWith('http://127.0.0.1:')&&item.getURL().includes('/#'));
+    if(!site)throw Error('Linux course page was not opened.');
+    return site.executeJavaScript(source);
+  },script);
+  await linuxView(`new Promise((resolve,reject)=>{
+    const until=Date.now()+5000;
+    const timer=setInterval(()=>{
+      if(document.querySelector('#find-distros')){clearInterval(timer);resolve();}
+      else if(Date.now()>until){clearInterval(timer);reject(Error('Linux setup did not open.'));}
+    },50);
+  })`);
+  assert.equal(await linuxView(`!!document.querySelector('#lesson')`),false);
+  await linuxView(`(async()=>{
+    const rpc=window.fetch.bind(window);
+    const state=await (await rpc('/api',{method:'POST',headers:{'Content-Type':'application/json',
+      'X-Git-Tutor-Token':location.hash.slice(1)},body:'{"action":"state"}'})).json();
+    let scans=0,installs=0;
+    const result={passed:false,stage:'control',source:'echo example',
+      checks:[{name:'first mismatch',passed:false,expected:'one',actual:'two'},{name:'second test',passed:false,expected:'three',actual:'four'}]};
+    window.fetch=async(url,options)=>{
+      if(url!=='/api')return rpc(url,options);
+      const body=JSON.parse(options.body);
+      if(body.action==='distros')return Response.json({distros:++scans===1?[]:['archlinux']});
+      if(body.action==='install'){
+        if(++installs===1)return Response.json({error:'Demo installation error'},{status:400});
+        state.distro=body.distro;
+        return Response.json(state);
+      }
+      if(body.action==='test')return Response.json({view:state,report:result});
+      if(body.action==='import')return Response.json({view:state,report:{technical:true,message:'Demo WSL error'}});
+      if(body.action==='submit'){
+        const lesson=state.lessons.find(lesson=>lesson.id===body.id);
+        lesson.passed=true;
+        state.available=1;
+        lesson.report={passed:true,stage:'control',source:'echo example',checks:[]};
+        return Response.json({view:state,report:lesson.report});
+      }
+      return Response.json(null);
+    };
+  })()`);
+  const click=async(selector,expected)=>linuxView(`new Promise((resolve,reject)=>{
+    document.querySelector(${JSON.stringify(selector)}).click();
+    const until=Date.now()+5500;
+    const timer=setInterval(()=>{
+      if((${expected})){clearInterval(timer);resolve();}
+      else if(Date.now()>until){clearInterval(timer);reject(Error('Expected state after '+${JSON.stringify(selector)}));}
+    },30);
+  })`);
+  await click('#find-distros',"document.querySelector('#notice').textContent.includes('не знайдено')");
+  await click('#find-distros',"!document.querySelector('#install-cli').disabled");
+  await click('#install-cli',"document.querySelector('#notice').textContent.includes('Demo installation error')");
+  await click('#install-cli',"document.querySelector('#lesson')?.length===20");
+  await linuxView(`document.querySelector('#solution').value='echo example'; document.querySelector('#solution').dispatchEvent(new Event('input'))`);
+  await click('#test',"document.querySelector('#report-title')?.textContent.includes('Спробуй ще раз')");
+  assert.equal(await linuxView(`document.querySelector('#report-area details').open`),false);
+  assert.equal(await linuxView(`document.querySelector('#solution').value`),'echo example');
+  await click('#import',"document.querySelector('#report-area').textContent.includes('Demo WSL error')");
+  await click('#submit',"!!document.querySelector('#next-lesson')");
+  const opening=app.waitForEvent('window');
+  await linuxView(`document.querySelector('#tutor-toggle').click()`);
+  const chat=await opening;
+  await chat.waitForURL(/\/chat$/);
+  assert.ok(chat,'Linux Luna popup is available');
+  await chat.locator('.tutor-luna textarea').fill('Draft for the first exercise');
+  const popup=await app.browserWindow(chat);
+  assert.equal(await popup.evaluate(win=>win.isAlwaysOnTop()),true);
+  assert.ok((await chat.locator('.chat-shell').evaluate(el=>getComputedStyle(el).backgroundColor)).includes('0.89'));
+  await chat.getByRole('button',{name:'Закрити Luna'}).click();
+  await click('#next-lesson',"document.querySelector('#lesson').selectedIndex===1");
+  await linuxView(`document.querySelector('#tutor-toggle').click()`);
+  await chat.waitForFunction(()=>document.querySelector('.tutor-luna textarea').value==='');
+  await chat.locator('.tutor-luna textarea').fill('Draft for the second exercise');
+  await linuxView(`const menu=document.querySelector('#lesson');menu.selectedIndex=0;menu.dispatchEvent(new Event('change'))`);
+  await chat.waitForFunction(()=>document.querySelector('.tutor-luna textarea').value==='Draft for the first exercise');
+  await chat.getByRole('button',{name:'Закрити Luna'}).click();
+  const chatClosed=chat.waitForEvent('close',{timeout:8000});
+  const checkLinux=await app.evaluate(async({BrowserWindow,webContents})=>{
+    const win=BrowserWindow.getAllWindows().find(win=>win.webContents.getURL()==='recall://app/browser-tutor.html');
+    const site=webContents.getAllWebContents().find(item=>item.getURL().startsWith('http://127.0.0.1:')&&item.getURL().includes('/#'));
+    win.setSize(620,700);
+    site.setZoomFactor(2);
+    const ok=await site.executeJavaScript(`new Promise(resolve=>requestAnimationFrame(()=>resolve(document.documentElement.scrollWidth<=innerWidth+1)))`);
+    const fullscreen=win.isFullScreen()||win.isKiosk();
+    const light=await win.webContents.executeJavaScript("document.body.classList.contains('linux-theme')");
+    const earlyExitHidden=await win.webContents.executeJavaScript('document.querySelector("#finish").hidden');
+    win.destroy();
+    return {ok,fullscreen,light,earlyExitHidden};
+  });
+  assert.deepEqual(checkLinux,{ok:true,fullscreen:false,light:true,earlyExitHidden:true});
+  await chatClosed;
+  assert.equal(await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().some(win=>win.webContents.getURL().endsWith('/chat'))),false);
+  console.log('PASS Linux setup retries, checking, separate Luna drafts, 200% zoom and session window cleanup.');
   console.log('PASS aggregate study statistics show built-in courses, folder courses and a consistent total.');
   await page.locator('#nav-settings').click();
   await page.getByRole('heading',{name:'Налаштування ШІ',exact:true}).waitFor();
 
-  const schedule={postgresql:'08:17',english:'19:23',nodejs:'22:33',git:'16:41',vim:'17:53'};
+  const schedule={postgresql:'08:17',english:'19:23',nodejs:'22:33',git:'16:41',vim:'17:53',linux:'18:27'};
   await page.evaluate(startTimes=>window.recall.configureTracks({startTimes,durationMinutes:{}}),schedule);
   await page.evaluate(()=>window.recall.previewWarning());
   const countWindows=()=>app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().length);
@@ -58,7 +154,7 @@ try{
   await assert.rejects(page.evaluate(()=>window.recall.start('practice')),/Курс вимкнено/);
   await assert.rejects(page.evaluate(()=>window.recall.englishStart()),/Курс вимкнено/);
   await assert.rejects(page.evaluate(()=>window.recall.nodePractice()),/вимкнено/);
-  for(const id of ['git','vim'])await assert.rejects(page.evaluate(id=>window.recall.browserPractice(id),id),/вимкнено/);
+  for(const id of ['git','vim','linux'])await assert.rejects(page.evaluate(id=>window.recall.browserPractice(id),id),/вимкнено/);
   await page.locator('#nav-home').click();
   await page.getByRole('heading',{name:'Усі курси вимкнено'}).waitFor();
   assert.equal(await page.locator('.practice-card').count(),0);
@@ -69,7 +165,7 @@ try{
   }
   assert.deepEqual((await getSettings()).disabledTracks,[]);
   assert.deepEqual((await page.evaluate(()=>window.recall.bootstrap())).startTimes,schedule);
-  assert.equal(await page.locator('#sidebar-tracks li').count(),5);
+  assert.equal(await page.locator('#sidebar-tracks li').count(),6);
   assert.equal(await page.locator('#nav-english').isVisible(),true);
   console.log('PASS track switches persist, cancel SQL invitations, hide courses and restore schedules in one click.');
 
@@ -90,7 +186,8 @@ try{
   await keyForm.getByRole('button',{name:'Зберегти ключ',exact:true}).click();
   await status.getByText('Ключ підключено.',{exact:true}).waitFor();
   assert.equal(await keyForm.locator('#go-api-key').inputValue(),'');
-  assert.equal(await modelForm.locator('fieldset').count(),5);
+  assert.equal(await modelForm.locator('fieldset').count(),6);
+  await modelForm.locator('#luna-provider-linux').selectOption('opencode-go');
   await modelForm.locator('#luna-provider-vim').selectOption('opencode-go');
   assert.equal(await modelForm.locator('#luna-model-vim').inputValue(),'gpt-6-luna');
   const vimEffort=modelForm.locator('#luna-effort-vim');
@@ -102,6 +199,7 @@ try{
   await page.getByText('Моделі Luna збережено.',{exact:true}).waitFor();
   assert.deepEqual((await page.evaluate(()=>window.recall.bootstrap())).settings.lunaModels,{
     vim:{provider:'opencode-go',model:'gpt-6-luna',effort:'medium',maxOutputTokens:3600},
+    linux:{provider:'opencode-go',model:'gpt-6-luna'},
   });
   assert.equal(await modelForm.locator('#luna-effort-vim').getAttribute('aria-valuetext'),'Середній');
   await keyForm.getByRole('button',{name:'Видалити ключ',exact:true}).click();

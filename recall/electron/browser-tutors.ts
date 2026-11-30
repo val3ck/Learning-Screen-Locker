@@ -6,18 +6,21 @@ import {readFile} from 'node:fs/promises';
 import path from 'node:path';
 import {setTimeout as wait} from 'node:timers/promises';
 import {FocusGuard} from './focus-guard';
+import {LinuxTerminalFocus} from './linux-terminal-focus';
 import type {Store} from './store';
 import {clockDue,kyivDayKey,type ClockTime} from '../src/core/calendar';
 import {SNOOZE_MS} from '../src/core/scheduler';
 
-export const BROWSER_TUTORS=['git','vim'] as const;
+export const BROWSER_TUTORS=['git','vim','linux'] as const;
 export type BrowserTutorId=typeof BROWSER_TUTORS[number];
 type Tutor={id:BrowserTutorId;title:string;root:string;data:string;initialTotal:number};
 type Progress={done:number;total:number};
 type Endpoint={version:1;id:BrowserTutorId;pid:number;origin:string;token?:string};
 type Offer={day:string;offered:boolean;snoozedUntil?:number};
 type Schedule={version:1;offers:Partial<Record<BrowserTutorId,Offer>>};
-type Session={tutor:Tutor;window:BrowserWindow;site:WebContentsView;timer:PracticeTimer;closing:boolean;ready:boolean};
+type ChatContext={id:string;text:string};
+type LinuxChat={origin:string;window?:BrowserWindow;context?:ChatContext;loading?:Promise<void>};
+type Session={tutor:Tutor;window:BrowserWindow;site:WebContentsView;timer:PracticeTimer;closing:boolean;ready:boolean;terminal?:LinuxTerminalFocus;linuxChat?:LinuxChat};
 const file='schedules/browser-tutors.json';
 const page='recall://app/browser-tutor.html';
 const validOffer=(o:Offer)=>o&&/^\d{4}-\d{2}-\d{2}$/.test(o.day)&&typeof o.offered==='boolean'&&
@@ -53,7 +56,7 @@ export class BrowserTutors {
     });
     ipcMain.handle('recall:tutor-chat',async(event,value:unknown)=>{
       const run=this.session;
-      if(!run||event.sender!==run.site.webContents||event.senderFrame!==run.site.webContents.mainFrame||!run.ready||run.closing)
+      if(!run||!this.isTutorSender(run,event)||!run.ready||run.closing)
         throw Error('Відкрий активну вправу в Recall.');
       if(this.asking.has(run))throw Error('Дочекайся попередньої відповіді Luna.');
       this.asking.add(run);
@@ -62,9 +65,36 @@ export class BrowserTutors {
     });
     ipcMain.handle('recall:tutor-chat-preferences',async(event,value:unknown)=>{
       const run=this.session;
-      if(!run||event.sender!==run.site.webContents||event.senderFrame!==run.site.webContents.mainFrame||run.closing)
+      if(!run||!this.isTutorSender(run,event)||run.closing)
         throw Error('Відкрий тренажер у Recall.');
       return this.options.chatPreferences(run.tutor.id,value);
+    });
+    ipcMain.handle('recall:linux-chat',async(event,action:unknown,value?:unknown,review?:unknown)=>{
+      const run=this.session;
+      const chat=run?.linuxChat;
+      if(!run||!chat||!this.isTutorSender(run,event)||!run.ready||run.closing)
+        throw Error('Спершу відкрий заняття Linux і Bash.');
+      if(event.sender===chat.window?.webContents){
+        if(action==='state')return chat.context;
+        if(action==='hide'){chat.window.hide();return;}
+      }else if(action==='context'||action==='open'){
+        const payload=value as Partial<ChatContext>|undefined;
+        if(typeof payload?.id!=='string'||!/^[a-z0-9][a-z0-9-]{0,80}$/.test(payload.id)||
+           typeof payload.text!=='string'||payload.text.length>5000)throw Error('Некоректний контекст вправи.');
+        chat.context={id:payload.id,text:payload.text};
+        if(action==='open')await this.showLinuxChat(run,chat,review===true);
+        else this.publishChatContext(chat,false);
+        return;
+      }
+      throw Error('Невідома дія чату Linux.');
+    });
+    ipcMain.handle('recall:linux-window',(event,action:unknown)=>{
+      const run=this.session;
+      if(!run?.terminal||!run.ready||run.closing||event.sender!==run.site.webContents||event.senderFrame!==run.site.webContents.mainFrame)
+        throw Error('Відкрий активне заняття Linux і Bash.');
+      if(action==='choose')run.terminal.choose();
+      else if(action!=='state')throw Error('Невідома дія термінала.');
+      return run.terminal.state();
     });
     ipcMain.handle('recall:vim-session',async(event,action:unknown)=>{
       const run=this.session;
@@ -78,9 +108,9 @@ export class BrowserTutors {
     });
     ipcMain.handle('recall:tutor-state',event=>{
       if(event.sender===this.session?.window.webContents)return {
-        mode:'session',title:this.session.tutor.title,...this.session.timer.view(this.options.pauseMinutes()),showBar:this.session.tutor.id!=='vim',
+        mode:'session',title:this.session.tutor.title,light:this.session.tutor.id==='linux',...this.session.timer.view(this.options.pauseMinutes()),showBar:this.session.tutor.id!=='vim',
       };
-      if(event.sender===this.invitation?.window.webContents)return {mode:'invite',title:this.invitation.tutor.title};
+      if(event.sender===this.invitation?.window.webContents)return {mode:'invite',title:this.invitation.tutor.title,light:this.invitation.tutor.id==='linux'};
       throw Error('Невідоме вікно тренажера.');
     });
     ipcMain.handle('recall:tutor-action',async(event,action:unknown)=>{
@@ -107,7 +137,7 @@ export class BrowserTutors {
     try{
       const value=JSON.parse(await readFile(path.join(tutor.data,'recall-endpoint.json'),'utf8')) as Endpoint;
       if(value.version!==1||value.id!==tutor.id||!Number.isSafeInteger(value.pid)||value.pid<=0||
-          !/^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(value.origin)||tutor.id==='git'&&!/^[a-f0-9]{48}$/.test(value.token||''))return null;
+          !/^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(value.origin)||tutor.id!=='vim'&&!/^[a-f0-9]{48}$/.test(value.token||''))return null;
       const response=await fetch(value.origin+'/api/recall/status',{redirect:'error',signal:AbortSignal.timeout(600),
         headers:value.token?{'X-Git-Tutor-Token':value.token}:{}});
       const status=await response.json() as {version:number;id:string};
@@ -118,14 +148,15 @@ export class BrowserTutors {
   private async ensureEndpoint(tutor:Tutor){
     const existing=await this.endpoint(tutor);
     if(existing)return existing;
-    const env={...process.env,...(tutor.id==='git'?{GIT_TUTOR_DATA_DIR:tutor.data}:{VIM_TUTOR_DATA_DIR:tutor.data}),
+    const env={...process.env,...(tutor.id==='git'?{GIT_TUTOR_DATA_DIR:tutor.data}:tutor.id==='linux'?{LINUX_TUTOR_DATA_DIR:tutor.data}:{VIM_TUTOR_DATA_DIR:tutor.data}),
       ...(this.options.isolated&&tutor.id==='vim'?{VIM_TUTOR_EPHEMERAL:'1'}:{})};
+    const owned=this.options.isolated||tutor.id==='linux';
     const server=spawn('node',[path.join(tutor.root,'server.mjs')],{
-      cwd:tutor.root,env,windowsHide:true,detached:!this.options.isolated,stdio:'ignore',
+      cwd:tutor.root,env,windowsHide:true,detached:!owned,stdio:'ignore',
     });
     let failed=false;
     server.on('error',()=>{failed=true;});
-    if(this.options.isolated){
+    if(owned){
       this.testServers.add(server);
       server.once('exit',()=>this.testServers.delete(server));
     }
@@ -141,13 +172,16 @@ export class BrowserTutors {
   async progress(id:BrowserTutorId):Promise<Progress|null>{
     const tutor=this.tutors[id];
     if(!tutor)return null;
-    const name=path.join(tutor.data,id==='git'?'progress.json':'progress-v1.json');
+    const name=path.join(tutor.data,id==='vim'?'progress-v1.json':'progress.json');
     let damaged=false;
     for(const suffix of ['', '.bak'])try{
       const value=JSON.parse(await readFile(name+suffix,'utf8'));
       if(value.version===1){
         if(id==='git'&&value.missions&&typeof value.missions==='object'&&!Array.isArray(value.missions)){
           return {done:Math.min(tutor.initialTotal,Object.values(value.missions).filter(row=>(row as {completed?:boolean})?.completed===true).length),total:tutor.initialTotal};
+        }
+        if(id==='linux'&&value.completed&&typeof value.completed==='object'&&!Array.isArray(value.completed)){
+          return {done:Math.min(tutor.initialTotal,Object.values(value.completed).filter(value=>typeof value==='string'&&Number.isFinite(Date.parse(value))).length),total:tutor.initialTotal};
         }
         const s=value.summary;
         if(id==='vim'&&Number.isInteger(s?.done)&&Number.isInteger(s.total)&&s.done>=0&&s.done<=s.total&&s.total>0)return s;
@@ -160,7 +194,7 @@ export class BrowserTutors {
   async tick(now:Date,active:boolean){
     const run=this.session;
     if(run?.ready&&!run.closing){
-      this.options.studyTime.add(run.tutor.id,run.timer.tick(now.getTime(),active&&run.window.isFocused()));
+      this.options.studyTime.add(run.tutor.id,run.timer.tick(now.getTime(),active&&(run.window.isFocused()||!!run.terminal?.active||!!run.linuxChat?.window?.isFocused())));
       if(this.guard.active&&run.timer.expired)this.release();
     }
     const day=kyivDayKey(now);
@@ -231,12 +265,15 @@ export class BrowserTutors {
       if(!this.options.enabled(id))return;
       if(!this.options.isAvailable())throw Error('Інша сесія вже почалася.');
       this.options.beforeStart();
-      const fullscreen=!this.options.isolated||this.options.testGuard;
-      const geometry=fullscreen?screen.getPrimaryDisplay().bounds:{width:1280,height:850};
-      const win=this.trusted({...geometry,frame:false,minWidth:560,minHeight:480,title:tutor.title});
+      const fullscreen=id!=='linux'&&(!this.options.isolated||this.options.testGuard);
+      const area=screen.getPrimaryDisplay().workArea;
+      const geometry=fullscreen?screen.getPrimaryDisplay().bounds:id==='linux'
+        ?{width:Math.max(560,Math.min(880,Math.floor(area.width*.55))),height:Math.min(850,area.height)}
+        :{width:1280,height:850};
+      const win=this.trusted({...geometry,frame:false,minWidth:560,minHeight:480,title:tutor.title,...(id==='linux'?{backgroundColor:'#f4f8f4'}:{})});
       const site=new WebContentsView({webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false,
         preload:path.join(this.options.preloadRoot,'browser-tutor-site-preload.cjs'),partition:this.options.isolated?'tutor-test-'+id:'persist:recall-tutor-'+id}});
-      const run:Session={tutor,window:win,site,timer:new PracticeTimer(this.options.duration(id)),closing:false,ready:false};
+      const run:Session={tutor,window:win,site,timer:new PracticeTimer(this.options.duration(id)),closing:false,ready:false,...(id==='linux'?{terminal:new LinuxTerminalFocus(),linuxChat:{origin:endpoint.origin}}:{})};
       this.session=run;
       win.contentView.addChildView(site);
       const layout=()=>{
@@ -289,6 +326,50 @@ export class BrowserTutors {
     const run=this.session;
     if(!run||run.window.isDestroyed())return;
     run.window.show();run.window.focus();run.site.webContents.focus();
+  }
+
+  private isTutorSender(run:Session,event:Electron.IpcMainInvokeEvent){
+    const popup=run.linuxChat?.window;
+    const sender=event.sender;
+    if(event.senderFrame!==sender.mainFrame)return false;
+    return sender===run.site.webContents||!!popup&&!popup.isDestroyed()&&sender===popup.webContents;
+  }
+
+  private publishChatContext(chat:LinuxChat,review:boolean){
+    const win=chat.window;
+    if(win&&!win.isDestroyed()&&!chat.loading)win.webContents.send('recall:linux-chat-context',chat.context,review);
+  }
+
+  private async showLinuxChat(run:Session,chat:LinuxChat,review:boolean){
+    if(!chat.window||chat.window.isDestroyed()){
+      const work=screen.getDisplayMatching(run.window.getBounds()).workArea;
+      const lesson=run.window.getBounds();
+      const width=Math.min(422,work.width);
+      const height=Math.min(550,work.height);
+      const preferredX=lesson.x+lesson.width+8<=work.x+work.width-width
+        ?lesson.x+lesson.width+8:work.x+work.width-width-12;
+      const win=new BrowserWindow({width,height,show:false,frame:false,resizable:false,
+        transparent:true,backgroundColor:'#00000000',alwaysOnTop:true,skipTaskbar:true,
+        x:Math.max(work.x,preferredX),y:Math.max(work.y,Math.min(lesson.y+42,work.y+work.height-height)),
+        webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false,
+          preload:path.join(this.options.preloadRoot,'browser-tutor-site-preload.cjs')}});
+      chat.window=win;
+      win.setMenu(null);
+      win.webContents.setWindowOpenHandler(()=>({action:'deny'}));
+      win.webContents.on('will-navigate',event=>event.preventDefault());
+      win.webContents.on('will-redirect',event=>event.preventDefault());
+      win.on('close',event=>{event.preventDefault();win.hide();});
+      win.on('closed',()=>{if(chat.window===win)chat.window=undefined;});
+      chat.loading=win.loadURL(chat.origin+'/chat').catch(error=>{
+        if(!win.isDestroyed())win.destroy();
+        throw error;
+      }).finally(()=>{chat.loading=undefined;});
+    }
+    await chat.loading;
+    const win=chat.window;
+    if(this.session!==run||!win||win.isDestroyed())return;
+    win.show();
+    this.publishChatContext(chat,review);
   }
 
   private async flush(run:Session){
@@ -348,6 +429,8 @@ export class BrowserTutors {
     const run=this.session;
     this.release();this.session=null;
     if(run){
+      run.terminal?.close();
+      run.linuxChat?.window?.destroy();
       if(!run.site.webContents.isDestroyed())run.site.webContents.close();
       if(!run.window.isDestroyed())run.window.destroy();
     }

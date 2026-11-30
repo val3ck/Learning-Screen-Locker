@@ -10,6 +10,7 @@ async function send(action,button){
   }finally{button.disabled=false;}
 }
 void api.state().then(state=>{
+  document.body.classList.toggle('linux-theme',state.light===true);
   if(state.mode==='invite'){
     $('invite-title').textContent=state.title;
     $('invite').hidden=false;

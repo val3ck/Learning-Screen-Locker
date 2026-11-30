@@ -145,7 +145,7 @@ function home(){
   $('choose-tracks')?.addEventListener('click',()=>navigate('settings'));
   $('open-english')?.addEventListener('click',()=>navigate('english'));$('postpone-home')?.addEventListener('click',()=>void postpone());
   $('start-node')?.addEventListener('click',()=>void action(()=>window.recall.nodePractice()));
-  for(const id of ['git','vim'] as const)$('start-'+id)?.addEventListener('click',()=>void action(()=>window.recall.browserPractice(id)));
+  for(const id of ['git','vim','linux'] as const)$('start-'+id)?.addEventListener('click',()=>void action(()=>window.recall.browserPractice(id)));
   $('start-practice')?.addEventListener('click',()=>void start());bindCourse();bindImport();
   $('finish-setup')?.addEventListener('click',()=>void action(async()=>{await window.recall.configure({autoStart:$<HTMLInputElement>('setup-autostart')!.checked});await refresh();notice='Готово. Розклад працюватиме після підключення прогресу.';render();}));
 }
@@ -158,6 +158,7 @@ const cardContent={
   english:{symbol:'En',description:'Зрозумій технічну тему англійською й потренуйся пояснювати її своїми словами.',unit:'уроків',action:'open-english',button:'Open English'},
   nodejs:{symbol:'JS',description:'Прочитай одну лекцію з поточного модуля й підтвердь два виконані критерії практики.',unit:'модулів',action:'start-node',button:'Почати урок'},
   git:{symbol:'git',description:'Відпрацюй команди Git у навчальному репозиторії та перевір результат.',unit:'вправ',action:'start-git',button:'Потренуватися'},
+  linux:{symbol:'$_',description:'Працюй у своєму WSL, перевіряй Bash-рішення та віднови навчальний сервіс.',unit:'уроків',action:'start-linux',button:'Почати урок'},
   vim:{symbol:'vim',description:'Потренуй рухи, редагування та команди Vim у коротких місіях.',unit:'місій та іспитів',action:'start-vim',button:'Потренуватися'},
 };
 function learningCards(){

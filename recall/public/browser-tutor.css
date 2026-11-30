@@ -11,3 +11,10 @@ h1{font-size:19px;margin:0 0 6px}
 #invite p{margin:0 0 12px;color:#c6d9bf}
 #invite button{margin-right:6px}
 #result{position:fixed;inset:0 0 auto 0;margin:0;padding:4px 16px;background:#614936;color:#fff;font-size:11px;pointer-events:none}
+
+.linux-theme { background:#f4f8f4; color:#19362b }
+.linux-theme #bar { gap:8px; border-bottom-color:#c9dbd0; -webkit-app-region:drag }
+.linux-theme time,.linux-theme #invite p { color:#526b5e }
+.linux-theme button { color:#245e48; background:#fff; border-color:#aecab8; -webkit-app-region:no-drag }
+.linux-theme #begin { color:#fff; background:#245e48 }
+.linux-theme button:focus-visible { outline-color:#31795b }

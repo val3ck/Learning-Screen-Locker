@@ -101,10 +101,10 @@ test('OpenRouter translation pins a free route and zero price; saved dictionary 
  const t=new Translation.EnglishTranslation({root:ai.root,ai,glossary:[]});await t.handle({action:'translate',provider:'openrouter',text:'handover',context:'The team prepared a handover.'});await Promise.all([t.handle({action:'lookup',text:'feature',context:'Add an app feature.'}),t.handle({action:'lookup',text:'role',context:'A team role.'})]);assert.equal((await t.handle({action:'list'})).entries.length,3);
 });
 
-test('Selected-text help uses promotional Luna, then confirmed Groq, then zero-price OpenRouter',async()=>{
+test('Selected-text help follows the saved order, preserving the promotional and zero-price routes',async()=>{
  const ai=new AI.EnglishAI({statisticsPath:temp(),env:{}});
- for(const provider of ['openai','groq','gemini','openrouter'])ai.save({provider,key:'mock-key'});
- ai.save({hybridRouting:true,complimentaryEnrolled:true,translationGroqFreeConfirmed:true,automaticFallback:false});
+ for(const provider of ['opencode-go','openai','groq','gemini','openrouter'])ai.save({provider,key:'mock-key'});
+ ai.save({order:['opencode-go','openai','groq','openrouter','gemini','xai'],hybridRouting:true,complimentaryEnrolled:true,translationGroqFreeConfirmed:true});
  const service=new Translation.EnglishTranslation({root:ai.root,ai});
  const calls:string[]=[];
  ai.remote=async(url:string,options:any)=>{
@@ -112,6 +112,11 @@ test('Selected-text help uses promotional Luna, then confirmed Groq, then zero-p
   const provider=new URL(url).hostname;
   calls.push(provider);
   assert.ok(options.signal instanceof AbortSignal);
+  if(provider==='opencode.ai'){
+   assert.equal(body.model,'gpt-6-luna');
+   assert.equal(ai.budgetStatus().used.standard,0);
+   return {status:'completed',output:[]};
+  }
   if(provider==='api.openai.com'){
    assert.equal(body.model,'gpt-6-luna');
    assert.equal(body.store,false);
@@ -119,7 +124,7 @@ test('Selected-text help uses promotional Luna, then confirmed Groq, then zero-p
    throw Object.assign(Error('Test throttling'),{code:'429'});
   }
   if(provider==='api.groq.com'){
-   assert.equal(body.model,'openai/gpt-oss-20b');
+   assert.equal(body.model,'openai/gpt-oss-120b');
    return {choices:[{message:{content:'{"explanation":"\u041d\u0435\u0432\u0456\u0440\u043d\u0430 \u043c\u043e\u0432\u0430"}'}}]};
   }
   assert.equal(provider,'openrouter.ai');
@@ -129,16 +134,46 @@ test('Selected-text help uses promotional Luna, then confirmed Groq, then zero-p
  };
  const request={action:'explain',text:'an early version',context:'We show patients an early version of the booking form.'};
  const result=await service.handle(request);
- assert.deepEqual(calls,['api.openai.com','api.groq.com','openrouter.ai']);
+ assert.deepEqual(calls,['opencode.ai','api.openai.com','api.groq.com','openrouter.ai']);
  assert.equal(result.provider,'openrouter');
  assert.equal(await service.handle(request),result);
- assert.equal(calls.length,3);
+ assert.equal(calls.length,4);
  assert.deepEqual((await service.handle({action:'list'})).entries,[]);
+ ai.save({order:['openrouter','opencode-go','openai','groq','gemini','xai']});
+ assert.equal((await service.handle(request)).provider,'openrouter');
+ assert.equal(calls.at(-1),'openrouter.ai');
+ assert.equal(calls.length,5);
+});
+
+test('Dictionary AI translation uses OpenCode Go first and charges the OpenAI budget only on fallback',async()=>{
+ const ai=new AI.EnglishAI({statisticsPath:temp(),env:{}});
+ ai.save({provider:'opencode-go',key:'mock-go'});
+ ai.save({provider:'openai',key:'mock-openai',hybridRouting:true,complimentaryEnrolled:true});
+ const service=new Translation.EnglishTranslation({root:ai.root,ai});
+ const calls:string[]=[];
+ let goAvailable=true;
+ ai.remote=async(url:string)=>{
+  const host=new URL(url).hostname;
+  calls.push(host);
+  if(host==='opencode.ai'&&!goAvailable)return {status:'incomplete',output:[]};
+  const content={translation:'передавання справ',explanation:'Робочий контекст.',alternatives:[
+   {text:'передавання зміни',when:'Позмінна робота.'},{text:'передавання обов’язків',when:'Зміна відповідального.'},
+  ]};
+  return {status:'completed',usage:{input_tokens:29,output_tokens:71},output:[{type:'message',content:[{type:'output_text',text:JSON.stringify(content)}]}]};
+ };
+ const request={action:'translate',provider:'auto',text:'handover',context:'The team prepared a handover.'};
+ assert.equal((await service.handle(request)).entry.provider,'opencode-go');
+ assert.equal(ai.budgetStatus().used.standard,0);
+ assert.equal((await service.handle(request)).cached,true);
+ goAvailable=false;
+ assert.equal((await service.handle({...request,context:'We reviewed the handover.'})).entry.provider,'openai');
+ assert.equal(ai.budgetStatus().used.standard,100);
+ assert.deepEqual(calls,['opencode.ai','opencode.ai','api.openai.com']);
 });
 
 test('Correction and synonyms use separate requests, filter repeats, and skip ineligible keys',async()=>{
  const ai=new AI.EnglishAI({statisticsPath:temp(),env:{}});
- for(const provider of ['openai','groq','gemini'])ai.save({provider,key:'mock-key'});
+ for(const provider of ['openai','groq'])ai.save({provider,key:'mock-key'});
  let calls=0;
  ai.remote=async(url:string,options:any)=>{
   assert.equal(new URL(url).hostname,'api.groq.com');

@@ -1,0 +1,69 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtemp,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {createHash} from 'node:crypto';
+import {lessons} from '../course.mjs';
+import {CourseProgress} from '../server.mjs';
+
+test('all 20 lessons have a distinct local check and a fresh grading case',()=>{
+  assert.equal(lessons.length,20);
+  assert.equal(new Set(lessons.map(row=>row.id)).size,20);
+  for(const lesson of lessons){
+    assert.ok(lesson.concept&&lesson.task&&lesson.example);
+    assert.ok(lesson.visible.length&&lesson.control.length);
+    assert.notDeepEqual(lesson.visible,lesson.control);
+  }
+});
+
+test('local tests, untouched submissions, independent grades and retry share one progress record',async t=>{
+  const directory=await mkdtemp(join(tmpdir(),'recall-linux-test-'));
+  t.after(()=>rm(directory,{recursive:true,force:true}));
+  const lesson=lessons[0],source='grep source';
+  const submission={id:lesson.id,source,revision:lesson.revision,digest:createHash('sha256').update(source).digest('hex'),
+    submission:'abc123'.repeat(5)+'00'};
+  let queued=null,failControl=false,technical=false,verifications=0;
+  const job=async(distro,action,args,data)=>{
+    assert.equal(distro,'test-wsl');
+    if(action==='_install'){
+      assert.equal(data.course.lessons.length,20);
+      assert.equal(data.course.lessons[0].control,undefined);
+      return {};
+    }
+    if(action==='_inbox'){assert.deepEqual(args,[lesson.id]);return queued;}
+    assert.equal(action,'_verify');
+    verifications++;
+    const isLocal=data.cases===lesson.visible;
+    assert.equal(data.source,source);
+    assert.ok(isLocal||data.cases===lesson.control);
+    if(!isLocal&&technical)throw Error('Unavailable');
+    const passed=isLocal||!failControl;
+    return {passed,checks:[{passed,name:'expected outcome',expected:'OK',actual:passed?'OK':'wrong'}]};
+  };
+  const course=await new CourseProgress(directory,job,async()=>['test-wsl']).load();
+  assert.equal(course.view().available,0);
+  await course.action({action:'install',distro:'test-wsl'});
+  assert.equal((await course.action({action:'test',id:lesson.id,source})).report.passed,true);
+  assert.equal(course.progress().done,0);
+  assert.equal(await course.action({action:'poll',id:lesson.id}),null);
+  queued=submission;
+  failControl=true;
+  const fail=await course.action({action:'import',id:lesson.id});
+  assert.equal(fail.report.passed,false);
+  assert.equal(course.progress().done,0);
+  assert.equal((await course.action({action:'import',id:lesson.id})).report.digest,fail.report.digest);
+  assert.equal(verifications,2);
+  queued={...submission,submission:'0'.repeat(32)};
+  technical=true;
+  assert.equal((await course.action({action:'poll',id:lesson.id})).report.technical,true);
+  assert.equal(await course.action({action:'poll',id:lesson.id}),null);
+  technical=false;
+  failControl=false;
+  assert.equal((await course.action({action:'import',id:lesson.id})).report.passed,true);
+  assert.equal((await course.action({action:'submit',id:lesson.id,source})).report.passed,true);
+  assert.equal(course.progress().done,1);
+  const restored=await new CourseProgress(directory,job).load();
+  assert.equal(restored.progress().done,1);
+  assert.equal(restored.view().available,1);
+});

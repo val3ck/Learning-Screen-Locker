@@ -117,6 +117,7 @@ async function release(){
       'tests/core.test.ts','tests/daily-focus.test.ts','tests/english*.test.ts','tests/curriculum-quality.test.ts','tests/learning-duration.test.ts','tests/track-clock.test.ts',
       'tests/local-release.test.ts','tests/node-night.test.ts','tests/progress.test.ts','tests/storage.test.ts','tests/folder-courses.test.ts',
     ]);
+    await run(['--test','../linux_tutor/tests/course.test.mjs']);
     directory=await mkdtemp(path.join(root,localPrefix));
     const cache=await cachedElectron();
     const options=['--win','dir','--publish','never','--config.directories.output='+directory];

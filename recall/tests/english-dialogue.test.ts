@@ -27,6 +27,10 @@ test('Luna asks for clarity, follows the learner’s reply, and needs two clear 
   assert.equal(state.clearReplies,0);
   assert.equal(state.status,'clarify');
   next={status:'ready',reply:'Done.',feedback:'Looks good.'};
+  const early=await speakWithLuna(ai,lesson,'I would check the plan.',state);
+  assert.equal(early.status,'continue');
+  assert.match(early.messages.at(-1)!.text,/\?$/);
+  next={status:'continue',reply:'',feedback:'The model did not return a reply.'};
   await assert.rejects(()=>speakWithLuna(ai,lesson,'I would check the plan.',state),/incomplete/);
   next={status:'continue',reply:'What would you look for in that plan?',feedback:'Checking the plan is a relevant first step.',
     recap:{action:'check the plan',reason:'The production server times out'},
@@ -55,6 +59,18 @@ test('Luna asks for clarity, follows the learner’s reply, and needs two clear 
   assert.doesNotMatch(JSON.stringify(sent),/Random unrelated words|I would checks the plan/);
   assert.ok(isSpeakingDialogue(state));
   assert.equal(Object.hasOwn(state,'score'),false);
+});
+
+test('Speaking keeps a usable reply when optional coaching fields are missing',async()=>{
+  const lesson=Course.getLesson('daily-030') as EnglishLesson;
+  const config={models:{openai:'gpt-6-luna'}};
+  const ai={config:()=>config,requestConfig:()=>config,chain:(work:any)=>work('openai',config),generate:async()=>({
+    status:'continue',reply:'What would you check next?',review:{scores:{language:'not a score'}},
+  })};
+  const state=await speakWithLuna(ai,lesson,'I would look at the query plan.');
+  assert.equal(state.messages.at(-1)?.text,'What would you check next?');
+  assert.equal(state.messages.at(-2)?.review,undefined);
+  assert.ok(isSpeakingDialogue(state));
 });
 
 test('Speaking recap carries only confirmed excerpts and the view highlights the exact reply fragment',async()=>{

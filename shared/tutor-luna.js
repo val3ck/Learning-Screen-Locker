@@ -1,13 +1,13 @@
 const api = window.recallTutorChat;
 
-export function tutorChat(context, onName) {
+export function tutorChat(context, onName, {rememberScopes=false}={}) {
   if (!api) return null;
 
   const root = document.createElement('section');
   root.className = 'tutor-luna chat-themed';
   root.setAttribute('aria-label', 'AI');
   root.innerHTML = `
-    <h2>AI</h2>
+    <h2><span data-chat-title>AI</span></h2>
     <div class="tutor-luna-log" role="log"></div>
     <aside class="tutor-luna-side" aria-label="Побічне запитання" hidden></aside>
     <form>
@@ -33,7 +33,10 @@ export function tutorChat(context, onName) {
   const status = root.querySelector('[role="status"]');
   for (let n = 5; n <= 20; n++) limit.add(new Option(String(n), String(n)));
   let prefs = {limit: 5, minimal: true};
-  let configured={name:'AI',icon:'◇',hue:153},replyIdentity;
+  let configured={name:'AI',icon:'◇',hue:153};
+  const scopes=new Map();
+  const fresh=()=>({messages:[],draft:'',identity:undefined,sideReply:undefined,status:''});
+  let conversation=fresh(),scope='',pending=false,savedOnce=false;
   function paint(element,identity){
     const icon=document.createElement('span');
     icon.className='chat-model-icon';
@@ -44,17 +47,16 @@ export function tutorChat(context, onName) {
     element.replaceChildren(icon,document.createTextNode(identity.name));
   }
   function updateName(){
-    const identity=replyIdentity??configured;
+    const identity=conversation.identity??configured;
     root.style.setProperty('--chat-hue',identity.hue);
-    paint(root.querySelector('h2'),identity);
+    paint(root.querySelector('[data-chat-title]'),identity);
     root.setAttribute('aria-label',identity.name);
     onName?.(identity,paint);
   }
-  let messages = [], scope = '', pending = false, savedOnce = false;
   limit.value = String(prefs.limit);
 
   function showLog() {
-    log.replaceChildren(...messages.slice(-prefs.limit).map(turn => {
+    log.replaceChildren(...conversation.messages.slice(-prefs.limit).map(turn => {
       const row = document.createElement('div'), label = document.createElement('strong'), answer = document.createElement('p');
       if(turn.role==='user')label.textContent='Ти';
       else paint(label,turn.identity);
@@ -62,7 +64,7 @@ export function tutorChat(context, onName) {
       row.append(label, answer);
       return row;
     }));
-    log.hidden = !messages.length;
+    log.hidden = !conversation.messages.length;
     log.scrollTop = log.scrollHeight;
   }
 
@@ -85,25 +87,43 @@ export function tutorChat(context, onName) {
   limit.addEventListener('change', () => save({...prefs, limit: Number(limit.value)}));
   concise.addEventListener('click', () => save({...prefs, minimal: !prefs.minimal}));
 
-  function reset() {
-    messages = [];
-    replyIdentity=undefined;
-    updateName();
-    input.value = '';
-    side.hidden = true;
+  function showConversation() {
+    input.value=conversation.draft;
+    status.textContent=conversation.status;
     side.replaceChildren();
-    status.textContent = '';
+    side.hidden=!conversation.sideReply;
+    if(conversation.sideReply){
+      const title=document.createElement('strong'), label=document.createElement('b'), answer=document.createElement('p');
+      const {question,reply}=conversation.sideReply;
+      title.textContent=question;
+      answer.textContent=reply.answer;
+      paint(label,reply.identity??configured);
+      side.append(title,label,answer);
+    }
+    updateName();
     showLog();
   }
-  clear.addEventListener('click', () => {reset();input.focus();});
+  clear.addEventListener('click',()=>{
+    conversation=fresh();
+    if(rememberScopes)scopes.set(scope,conversation);
+    showConversation();
+    input.focus();
+  });
   const prefix = /^\/(?:btw|бтв)(?=\s|$)/iu;
   root.querySelector('[data-chat="btw"]').addEventListener('click', () => {
     input.value = '/btw ' + input.value.replace(prefix, '').trimStart();
+    conversation.draft=input.value;
     input.focus();
   });
+  input.addEventListener('input',()=>{conversation.draft=input.value;});
   function refresh() {
     const current = context();
-    if (scope !== current.id) {scope = current.id;reset();}
+    if(scope!==current.id){
+      scope=current.id;
+      conversation=rememberScopes?(scopes.get(scope)??fresh()):fresh();
+      if(rememberScopes)scopes.set(scope,conversation);
+      showConversation();
+    }
     return current;
   }
   input.addEventListener('keydown',event=>{
@@ -116,36 +136,32 @@ export function tutorChat(context, onName) {
     const current = refresh();
     const question = input.value.trim();
     if (!question || pending) return;
-    const requestedScope = scope;
+    const sent=conversation;
     const isBtw = prefix.test(question);
     send.disabled = clear.disabled = pending = true;
     input.readOnly = true;
-    status.textContent = 'Чекаємо на відповідь…';
+    sent.status='Чекаємо на відповідь…';
+    status.textContent=sent.status;
     try {
       const reply = await api.ask({question,context:current.text.slice(0,5000),
-        luna:{...prefs,history:isBtw?[]:messages.slice(1-prefs.limit).map(({role,text})=>({role,text:text.slice(0,450)}))}});
-      if (requestedScope !== scope) return;
-      replyIdentity=reply.identity??configured;
-      updateName();
-      if (isBtw) {
-        const title = document.createElement('strong'), label = document.createElement('b'), answer = document.createElement('p');
-        title.textContent = question;
-        answer.textContent = reply.answer;
-        paint(label,replyIdentity);
-        side.replaceChildren(title,label,answer);
-        side.hidden = false;
-      } else {
-        messages = [...messages,{role:'user', text:question},{role:'assistant',text:reply.answer,identity:replyIdentity}].slice(-20);
-        showLog();
-      }
-      input.value = '';
-      status.textContent = '';
+        luna:{...prefs,history:isBtw?[]:sent.messages.slice(1-prefs.limit).map(({role,text})=>({role,text:text.slice(0,450)}))}});
+      sent.identity=reply.identity??configured;
+      if(isBtw)sent.sideReply={question,reply};
+      else sent.messages=[...sent.messages,{role:'user',text:question},{role:'assistant',text:reply.answer,identity:sent.identity}].slice(-20);
+      sent.draft='';
+      sent.status='';
     } catch (error) {
-      if (requestedScope === scope) status.textContent = error.message.replace(/^Error invoking remote method .*?: Error: /, '');
+      sent.status=error.message.replace(/^Error invoking remote method .*?: Error: /,'');
     } finally {
       send.disabled = clear.disabled = pending = false;
       input.readOnly = false;
+      if(sent===conversation)showConversation();
     }
   });
-  return {root,refresh,paintTab(tab){paint(tab,replyIdentity??configured);}};
+  return {root,refresh,paintTab(tab){paint(tab,conversation.identity??configured);},
+    prefill(value){
+      if(!input.value&&!pending){conversation.draft=value;input.value=value;}
+      input.focus();
+    },
+  };
 }

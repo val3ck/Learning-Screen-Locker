@@ -54,6 +54,7 @@ export function renderLiveSpeaking(view:EnglishView,recordingKey:string){
   const guide=dialogue?.hint||(lastReply>=0?dialogue?.feedback:undefined)||
     'Start with the situation. Pick one concrete next step and explain your reason in your own words.';
   const words=view.lesson.id==='daily-004'?'<p><strong>Specify</strong> means say exactly what you mean. An <strong>attendance measure</strong> is something you count to see how many patients showed up.</p>':'';
+  const listen='<button class="button secondary" data-en-action="luna-say">Listen to '+name+'</button>';
   const finish='<button class="button secondary" data-en-action="finish-speaking">Finish Speaking</button>';
   return `<section class="en-live-speaking">
     <h2>Talk it through with ${badge(identity)}</h2>
@@ -70,14 +71,14 @@ export function renderLiveSpeaking(view:EnglishView,recordingKey:string){
           ${dialogue?.feedback?`<small>${escape(dialogue.feedback)}</small>`:''}
         </div>
         ${view.canAdvance&&!dialogue?'<p>Your earlier Speaking work already counts. You can continue or try this conversation.</p>':''}
-        ${ready?(wrapped?'<p>✓ Speaking complete with feedback. You can move on to Writing.</p>':'<p>✓ Speaking goal reached. You can move on to Writing.</p>'):exhausted?finish:`
+        ${ready?(wrapped?'<p>✓ Speaking complete with feedback. You can move on to Writing.</p>':'<p>✓ Speaking goal reached. You can move on to Writing.</p>')+listen:exhausted?finish+listen:`
           <label for="en-live-reply">Your reply in English</label>
           <textarea id="en-live-reply" lang="en" rows="3" maxlength="${SPEAKING_INPUT_LIMIT}" data-en-answer="${key}" aria-describedby="en-speaking-question" placeholder="Reply as you would to a colleague…">${escape(attempt.answers[key]?.startsWith('[Local audio recording')?'':attempt.answers[key]||'')}</textarea>
           <div class="en-inline en-dialogue-actions">
             <button class="button primary" data-en-action="dialogue">Send reply</button>
             <button class="button secondary" data-en-action="record" data-key="${key}">${recordingKey===key?'Stop recording':'Record reply'}</button>
             <button class="button secondary" data-en-action="dialogue-transcribe" hidden>Transcribe recording</button>
-            <button class="button secondary" data-en-action="luna-say">Listen to ${name}</button>
+            ${listen}
             ${canWrapSpeaking(dialogue)?finish:''}
           </div>
           <div data-en-audio="${key}"></div>

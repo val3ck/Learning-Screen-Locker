@@ -18,17 +18,17 @@ function updateRecap(value:unknown,previous:SpeakingRecap|undefined,text:string)
   return recap;
 }
 
-function readReview(raw:any,text:string):SpeakingReview {
-  if(!short(raw?.reason,320)||!Array.isArray(raw.corrections)||raw.corrections.length>3)
-    throw Error('Luna returned an incomplete conversation turn.');
+function readReview(raw:any,text:string):SpeakingReview|undefined {
+  if(typeof raw?.reason!=='string'||!raw.reason.trim())return undefined;
+  const edits=Array.isArray(raw.corrections)?raw.corrections.slice(0,3):[];
   let score=0;
   for(const [name,weight]of Object.entries(rubric)){
     const value=raw.scores?.[name];
-    if(!Number.isInteger(value)||value<0||value>4)throw Error('Luna returned an incomplete conversation turn.');
+    if(!Number.isInteger(value)||value<0||value>4)return undefined;
     score+=value*weight/4;
   }
-  const candidates=raw.corrections.filter((edit:any)=>short(edit?.original,180)&&
-    typeof edit.replacement==='string'&&edit.replacement.length<=180&&short(edit.explanation,280))
+  const candidates=edits.filter((edit:any)=>short(edit?.original,180)&&
+    typeof edit.replacement==='string'&&edit.replacement.length<=64&&short(edit.explanation,280))
     .map((edit:any)=>({...edit,kind:'error'}));
   const located=CorrectionPolicy.focusedCorrections(candidates,text).flatMap((edit:any)=>{
     const start=text.indexOf(edit.original);
@@ -38,7 +38,7 @@ function readReview(raw:any,text:string):SpeakingReview {
   }).sort((a:any,b:any)=>a.start-b.start);
   const corrections:SpeakingReview['corrections']=[];
   for(const edit of located)if(edit.start>=(corrections.at(-1)?.end??0))corrections.push(edit);
-  return {score:Math.round(score),reason:raw.reason.trim(),corrections,criteria:{
+  return {score:Math.round(score),reason:raw.reason.trim().slice(0,320),corrections,criteria:{
     relevance:raw.scores.relevance,clarity:raw.scores.clarity,language:raw.scores.language,
   }};
 }
@@ -55,7 +55,7 @@ const instructions=[
   'Explain the score in one or two short sentences: name one evidenced strength or the first thing to improve. Mark at most three definite language errors with exact short fragments from the reply, a minimal replacement, and a plain-English reason. Do not rewrite a sentence, flag valid contractions, change the learner’s opinion, or propose stylistic synonyms as errors. If wording may be a transcription error, suggest checking the audio in the reason.',
   'feedback is one brief note on progress toward the task. hint explains in plain English what the next question wants and one way to approach it. Never write the learner’s answer or give the technical solution. For a ready turn, use the hint to name one practical skill to remember.',
   'Recap stores only exact, short excerpts from THIS learner reply that explicitly state an action, reason or verification. Return only new evidence. Omit any uncertain or unchanged field. Do not paraphrase or copy the case or the assistant’s question. Each excerpt must be at most 130 characters.',
-  'Return JSON only: {"status":"clarify|continue|ready","reply":"coworker turn","feedback":"progress note","hint":"plain-English guidance","recap":{"action":"optional exact quote","reason":"optional exact quote","verification":"optional exact quote"},"review":{"scores":{"relevance":0,"clarity":0,"language":0},"reason":"why","corrections":[{"original":"exact fragment","replacement":"local fix","explanation":"why"}]}}.',
+  'Keep reply under 440 characters and feedback and hint under 280 characters each. Return JSON only: {"status":"clarify|continue|ready","reply":"coworker turn","feedback":"progress note","hint":"plain-English guidance","recap":{"action":"optional exact quote","reason":"optional exact quote","verification":"optional exact quote"},"review":{"scores":{"relevance":0,"clarity":0,"language":0},"reason":"why","corrections":[{"original":"exact fragment","replacement":"local fix","explanation":"why"}]}}.',
 ].join(' ');
 
 export async function speakWithLuna(ai:any,lesson:EnglishLesson,text:string,previous?:SpeakingDialogue,demo=false,choice?:LunaModel,attemptId=lesson.id):Promise<SpeakingDialogue> {
@@ -71,17 +71,23 @@ export async function speakWithLuna(ai:any,lesson:EnglishLesson,text:string,prev
     system:instructions+(pilot?' This booking handover has exactly two learner replies. Ask one short follow-up after the first reply, then close after the second. The 403 applies to booking and the 200 applies to the health check. The cause is unknown. Accept any reasonable next check grounded in the case, such as checking access rules or asking the owner to verify the account. Keep the language feedback separate from how well the learner understood the case.':''),
     user:JSON.stringify({level:lesson.level,case:{facts,goal},readyAllowed:readyAvailable,finalReply,
       recap:previous?.recap??{},question:speakingQuestion(lesson,previous),reply:text}),
-    maxOutputTokens:1100,
+    maxOutputTokens:4600,
     recordGradeProvenance:true,
     sessionScope:'english:speaking:'+attemptId,
   };
   const validate=(raw:any)=>{
-    if(!raw||!['clarify','continue','ready'].includes(raw.status)||raw.status==='ready'&&!readyAvailable||
-      !short(raw.reply,440)||!short(raw.feedback,280)||!short(raw.hint,280))
-      throw Error('Luna returned an incomplete conversation turn.');
+    if(!raw||!['clarify','continue','ready'].includes(raw.status)||!short(raw.reply,440))
+      throw Object.assign(Error('The model returned an incomplete Speaking turn.'),{code:'invalid_response',reason:'invalid_dialogue'});
+    const earlyClose=raw.status==='ready'&&!readyAvailable;
     return {
-      status:raw.status as 'clarify'|'continue'|'ready',reply:raw.reply.trim(),feedback:raw.feedback.trim(),
-      hint:raw.hint.trim(),review:readReview(raw.review,text),recap:updateRecap(raw.recap,previous?.recap,text),
+      status:(earlyClose?'continue':raw.status) as 'clarify'|'continue'|'ready',
+      reply:earlyClose&&!finalReply&&!raw.reply.includes('?')
+        ? (pilot?'What would you check next?':'What would you check to see whether your approach worked?')
+        : raw.reply.trim(),
+      feedback:typeof raw.feedback==='string'?raw.feedback.trim().slice(0,280):'',
+      hint:typeof raw.hint==='string'?raw.hint.trim().slice(0,280)||undefined:undefined,
+      review:readReview(raw.review,text),
+      recap:updateRecap(raw.recap,previous?.recap,text),
     };
   };
   const result=demo?{...validate({
@@ -102,7 +108,7 @@ export async function speakWithLuna(ai:any,lesson:EnglishLesson,text:string,prev
     ...(!demo?{systemPrompt:result.evidence?.systemPrompt??prompt.system,gradingInput:result.evidence?.gradingInput??prompt.user}:{}),
     checkedAt:new Date().toISOString(),
   };
-  const review={...result.review,grading};
+  const review=result.review?{...result.review,grading}:undefined;
   const clearReplies=(previous?.clearReplies??0)+Number(result.status!=='clarify');
   const enough=lesson.id==='daily-004'&&clearReplies>=2&&result.status==='continue'&&!!result.recap.action&&!!result.recap.verification;
   const status=enough?'ready':finalReply&&result.status!=='ready'?'wrapped':result.status;
@@ -112,6 +118,6 @@ export async function speakWithLuna(ai:any,lesson:EnglishLesson,text:string,prev
   return {
     ...(pilot?{pilot:true as const}:{}),turn,clearReplies,status,feedback:result.feedback,hint:result.hint,recap:result.recap,
     messages:[...(previous?.messages??[{role:'assistant' as const,text:opening}]),
-      {role:'user' as const,text,review},{role:'assistant' as const,text:reply,model:result.model}].slice(-SPEAKING_HISTORY_LIMIT),
+      {role:'user' as const,text,...(review?{review}:{})},{role:'assistant' as const,text:reply,model:result.model}].slice(-SPEAKING_HISTORY_LIMIT),
   };
 }

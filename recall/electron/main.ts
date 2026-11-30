@@ -113,7 +113,7 @@ function requireTrack(id:TrackId){
 }
 function updateTray(){
   if(!tray||tray.isDestroyed()||quitting)return;
-  tray.setContextMenu(Menu.buildFromTemplate([{label:focusTaskActive()?'Повернутися до задачі':'Відкрити SQL Recall',click:showDashboard},{label:'Пара / демонстрація — відкласти на 30 хв',visible:trackEnabled('postgresql')||warningModule==='english'&&warningPanel?.visible,enabled:!focusTaskActive(),click:()=>void snoozeDaily().catch(reportBackgroundError)},{label:'Потренуватися зараз',visible:trackEnabled('postgresql'),enabled:!taskBusy(),click:()=>void begin('practice').catch(reportBackgroundError)},{label:'English · почати / продовжити',visible:trackEnabled('english'),enabled:!taskBusy(),click:()=>void beginEnglish().catch(error=>{store.messages.push(String(error));showDashboard();})},{label:'Node.js · повернутися до уроку',visible:trackEnabled('nodejs')&&!!nodeNight?.canResume,click:()=>nodeNight.resume()},{label:'Node.js · потренуватися',visible:trackEnabled('nodejs'),enabled:!taskBusy(),click:()=>void nodeNight.startPractice().catch(error=>{store.messages.push(String(error));showDashboard();})},{label:'Node.js · налаштування',visible:trackEnabled('nodejs'),enabled:!taskBusy(),click:()=>nodeNight.openSettings()},...BROWSER_TUTORS.map(id=>({label:id==='git'?'Git Tutor · потренуватися':'Neovim Quest · потренуватися',visible:trackEnabled(id),enabled:!taskBusy(),click:()=>void browserTutors.open(id).catch(error=>{store.messages.push(String(error));showDashboard();})})),{label:'Завершити програму',enabled:!focusTaskActive(),click:()=>app.quit()}]));
+  tray.setContextMenu(Menu.buildFromTemplate([{label:focusTaskActive()?'Повернутися до задачі':'Відкрити SQL Recall',click:showDashboard},{label:'Пара / демонстрація — відкласти на 30 хв',visible:trackEnabled('postgresql')||warningModule==='english'&&warningPanel?.visible,enabled:!focusTaskActive(),click:()=>void snoozeDaily().catch(reportBackgroundError)},{label:'Потренуватися зараз',visible:trackEnabled('postgresql'),enabled:!taskBusy(),click:()=>void begin('practice').catch(reportBackgroundError)},{label:'English · почати / продовжити',visible:trackEnabled('english'),enabled:!taskBusy(),click:()=>void beginEnglish().catch(error=>{store.messages.push(String(error));showDashboard();})},{label:'Node.js · повернутися до уроку',visible:trackEnabled('nodejs')&&!!nodeNight?.canResume,click:()=>nodeNight.resume()},{label:'Node.js · потренуватися',visible:trackEnabled('nodejs'),enabled:!taskBusy(),click:()=>void nodeNight.startPractice().catch(error=>{store.messages.push(String(error));showDashboard();})},{label:'Node.js · налаштування',visible:trackEnabled('nodejs'),enabled:!taskBusy(),click:()=>nodeNight.openSettings()},...BROWSER_TUTORS.map(id=>({label:id==='git'?'Git Tutor · потренуватися':id==='linux'?'Linux і Bash · потренуватися':'Neovim Quest · потренуватися',visible:trackEnabled(id),enabled:!taskBusy(),click:()=>void browserTutors.open(id).catch(error=>{store.messages.push(String(error));showDashboard();})})),{label:'Завершити програму',enabled:!focusTaskActive(),click:()=>app.quit()}]));
 }
 let warningPanel:WarningPanel,shortcutAvailable=false,warningPreview=false,previewUntil=0,snoozing=false;
 const SNOOZE_SHORTCUT='Control+Shift+A';
@@ -261,6 +261,7 @@ async function trackProgress():Promise<TrackProgress>{
     nodejs:await nodeNight?.progress()??null,
     git:await browserTutors?.progress('git')??null,
     vim:await browserTutors?.progress('vim')??null,
+    linux:await browserTutors?.progress('linux')??null,
   };
 }
 function startTimes():Bootstrap['startTimes']{
@@ -272,6 +273,7 @@ function startTimes():Bootstrap['startTimes']{
     nodejs:nodeNight?.startTime??null,
     git:times?.git??null,
     vim:times?.vim??null,
+    linux:times?.linux??null,
   };
 }
 function englishChatModel(area:string){
@@ -311,8 +313,8 @@ async function openCourse(){
 async function studyStatistics(courses:FolderCourseLibrary):Promise<StudyStatistics>{
   await pollProgress();
   englishHost.refresh();
-  const [node,git,vim,library]=await Promise.all([
-    nodeNight.progress(),browserTutors.progress('git'),browserTutors.progress('vim'),courses.list(),
+  const [node,git,vim,linux,library]=await Promise.all([
+    nodeNight.progress(),browserTutors.progress('git'),browserTutors.progress('vim'),browserTutors.progress('linux'),courses.list(),
   ]);
   const english=englishHost.controller.document;
   const completed=englishHost.controller.courseProgress();
@@ -335,6 +337,7 @@ async function studyStatistics(courses:FolderCourseLibrary):Promise<StudyStatist
       progress:git?git.done+' / '+git.total+' вправ завершено':'Прогрес очікує синхронізації'},
     {id:'vim',title:'Neovim Quest',activeMs:studyTime.time('vim'),
       progress:vim?vim.done+' / '+vim.total+' місій та іспитів завершено':'Прогрес очікує синхронізації'},
+    {id:'linux',title:'Linux і Bash',activeMs:studyTime.time('linux'),progress:linux?linux.done+' / '+linux.total+' уроків завершено':'Курс недоступний'},
   ];
   for(const course of library.courses){
     const done=course.lessons.filter(lesson=>lesson.activities.every(activity=>activity.passed));
@@ -371,7 +374,7 @@ async function installHandlers(){
   handle('recall:configure-luna-models',async (value:Record<string,unknown>)=>{
     if(!value||typeof value!=='object'||Array.isArray(value))throw Error('Некоректні налаштування Luna.');
     const models:Settings['lunaModels']={};
-    for(const id of ['postgresql','english','nodejs','git','vim'] as const){
+    for(const {id} of LEARNING_TRACKS){
       if(value[id]===undefined)continue;
       const choice=lunaModel(value[id]);
       if(!choice)throw Error('Вкажи коректний ідентифікатор моделі.');
@@ -418,7 +421,7 @@ async function installHandlers(){
   });
   handle('recall:node-practice',()=>nodeNight.startPractice());
   handle('recall:browser-practice',(id:unknown)=>{
-    if(id!=='git'&&id!=='vim')throw Error('Невідомий тренажер.');
+    if(id!=='git'&&id!=='vim'&&id!=='linux')throw Error('Невідомий тренажер.');
     return browserTutors.open(id);
   });
   handle('recall:sql-ai',async(request:any)=>{if(!request||!['settings','prepare','test'].includes(request.action))throw Error('Невідома SQL AI-дія.');if(request.action==='settings')return request.options?sqlAI.save(request.options):sqlAI.status();if(request.action==='test')return sqlAI.test();await sqlAI.prepare(moduleState,sessions,true);return sqlAI.status();});
@@ -453,6 +456,10 @@ async function installHandlers(){
   handle('recall:english-audio-save',(key:string,bytes:number[],mime:string)=>englishHost.saveAudio(key,bytes,mime));
   handle('recall:english-audio-load',(key:string)=>englishHost.loadAudio(key));
   handle('recall:english-translate',async(request:any)=>translator.handle(request));
+  const synthesizeEnglishSpeech=async(text:string,turns=[{speaker:'Narrator',text}])=>{
+    try{return await englishAI.voice(turns);}
+    catch{return {...await englishSpeech.synthesize(text),provider:'local',fallbackReason:'Cloud voice unavailable; local Windows voice.'};}
+  };
   handle('recall:english-speech',async request=>{
     const view=englishHost.view(),l=view.lesson;
     const text=request?.kind==='luna-reply'
@@ -472,8 +479,7 @@ async function installHandlers(){
       try{return (await englishSpeech.synthesizeWords(words,cloud))[request.index];}
       catch{/* A missing local voice or a malformed cloud batch can still use the existing single-word route. */}
     }
-    try{return await englishAI.voice(request.kind==='dialogue'?l.listening.dialogue:[{speaker:'Narrator',text}]);}
-    catch{return {...await englishSpeech.synthesize(text),provider:'local',fallbackReason:'Cloud voice unavailable; local Windows voice.'};}
+    return synthesizeEnglishSpeech(text,request.kind==='dialogue'?l.listening.dialogue:undefined);
   });
 
   handle('recall:english-ai',async(request:any)=>{
@@ -519,12 +525,18 @@ async function installHandlers(){
           return {text:text.slice(0,SPEAKING_INPUT_LIMIT),truncated:text.length>SPEAKING_INPUT_LIMIT,key,attemptId:id};
         }
         const next=await speakWithLuna(englishAI,lesson,draft.trim(),s.liveSpeaking,demo||smoke,choice,id);
-        const view=englishHost.aiChange(c=>{
+        const verifyTurn=(c:typeof englishHost.controller)=>{
           const current=c.document.course.activeSession;
-          if(!current||current.id!==id||c.snapshot()?.id!==runId||current.lesson.blocks[current.blockIndex]?.id!=='speaking'||dialogueKey(current.liveSpeaking)!==key||current.answers[key]!==draft)throw Error('The conversation changed. Your draft is saved.');
+          if(!current||current.id!==id||c.snapshot()?.id!==runId||current.lesson.blocks[current.blockIndex]?.id!=='speaking'||dialogueKey(current.liveSpeaking)!==key||current.answers[key]!==draft)
+            throw Error('The conversation changed. Your draft is saved.');
+        };
+        verifyTurn(englishHost.controller);
+        const audio=await synthesizeEnglishSpeech(next.messages.at(-1)!.text).catch(()=>null);
+        const view=englishHost.aiChange(c=>{
+          verifyTurn(c);
           c.acceptSpeakingDialogue(next);
         });
-        return {view};
+        return {view,audio};
       }finally{englishDialoguePending=false;}
     }
     if(request.action==='transcribe'){if(!s)throw Error('Record a lesson first.');const transcripts:any={};for(const key of ['monologue','turn-0','turn-1','turn-2','retry']){const audio=englishHost.loadAudio(s.id+':'+key);if(audio){try{const r=await englishAI.transcribe({audio:Buffer.from(audio.bytes).toString('base64'),mimeType:audio.mime});transcripts[key]=r.transcript;}catch(e){transcripts[key]={text:'',error:String(e),provider:'none',confirmed:false};}}}if(!Object.keys(transcripts).length)throw Error('Record your replies first.');return {view:englishHost.aiChange(c=>{(c.document.course.activeSession as any).proposedTranscripts=transcripts;})};}
@@ -774,10 +786,10 @@ if(launchLock)void app.whenReady().then(async()=>{
   const tutorPaths=demo||smoke?(demo&&process.env.RECALL_TEST_BROWSER_TUTORS==='1'):true;
   const baseLocal=process.env.LOCALAPPDATA||path.join(homedir(),'AppData','Local');
   const endpoints=await Promise.all(BROWSER_TUTORS.map(async id=>{
-    const root=tutorPaths?await resolveBrowserTutorPath(projectRoot,app.isPackaged,id):null;
+    const root=tutorPaths||smoke&&id==='linux'?await resolveBrowserTutorPath(projectRoot,app.isPackaged,id):null;
     if(!root)return null;
-    const data=demo||smoke?path.join(store.root,'browser-tutors',id):id==='git'?path.join(root,'data'):path.join(baseLocal,'Neovim Quest');
-    return [id,{id,root,data,title:id==='git'?'Git Tutor':'Neovim Quest',initialTotal:id==='git'?22:58}] as const;
+    const data=demo||smoke?path.join(store.root,'browser-tutors',id):id==='git'?path.join(root,'data'):id==='linux'?path.join(store.root,'browser-tutors','linux'):path.join(baseLocal,'Neovim Quest');
+    return [id,{id,root,data,title:id==='git'?'Git Tutor':id==='linux'?'Linux і Bash':'Neovim Quest',initialTotal:id==='git'?22:id==='linux'?20:58}] as const;
   }));
   browserTutors=new BrowserTutors(Object.fromEntries(endpoints.filter(x=>x!==null)),{
     store,studyTime,preloadRoot:__dirname,isolated:demo||smoke,testGuard:demo&&process.env.RECALL_TEST_BROWSER_GUARD==='1',
@@ -794,7 +806,7 @@ if(launchLock)void app.whenReady().then(async()=>{
       const input=value as {question?:unknown;context?:unknown;luna?:unknown}|undefined;
       if(typeof input?.question!=='string'||!input.question.trim()||input.question.length>1400||typeof input.context!=='string'||input.context.length>5000)
         throw Error('Введи коротке запитання про поточну вправу.');
-      const task=id==='git'?'Git workflows':'Vim motions and editing';
+      const task=id==='git'?'Git workflows':id==='linux'?'Linux and Bash for backend practice':'Vim motions and editing';
       const {btw,question}=lunaQuestion(input.question,'Дай одну практичну пораду з цієї теми.');
       const opts=lunaOptions(input.luna);
       const choice=lunaModel(settings.lunaModels?.[id]);

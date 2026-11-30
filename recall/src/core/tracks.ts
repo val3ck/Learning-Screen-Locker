@@ -26,6 +26,11 @@ export const LEARNING_TRACKS = [
     progressLabel:'місій та іспитів завершено',defaultMinutes:20,minMinutes:5,maxMinutes:120,
     durationHelp:'Місії та іспити у браузерному симуляторі Vim.',
   },
+  {
+    id:'linux',title:'Linux і Bash',activity:'Практика Linux і Bash',defaultStart:null,
+    progressLabel:'уроків завершено',defaultMinutes:45,minMinutes:15,maxMinutes:120,
+    durationHelp:'Активний час у вікні курсу або в обраному терміналі WSL.',
+  },
 ] as const;
 
 export type TrackId = typeof LEARNING_TRACKS[number]['id'];
