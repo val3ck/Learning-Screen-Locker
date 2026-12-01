@@ -122,7 +122,7 @@ body:has(.surrender-bar button:not([hidden])) .sql-chat-widget { --chat-offset: 
   min-height: 1.8rem;
   padding: .2rem .38rem;
 }
-.luna-controls button[aria-pressed="false"] { opacity: .7; border-color: transparent; }
+.luna-controls button[aria-pressed="true"] { background: color-mix(in srgb, currentColor 12%, transparent); }
 .luna-btw {
   border-inline-start: 2px solid currentColor;
   border-radius: .35rem;

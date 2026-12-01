@@ -1,4 +1,5 @@
 import {LUNA_EFFORTS,LUNA_PROVIDERS,lunaModel,type LunaEffort,type LunaModel,type LunaProvider} from '../../shared/luna-chat';
+import {supportedEfforts as modelEfforts} from '../integration/ai-routing.mjs';
 import type {Bootstrap} from './core/contracts';
 import {LEARNING_TRACKS,type TrackId} from './core/tracks';
 
@@ -7,11 +8,16 @@ export const providerName:Record<LunaProvider,string>={
   'opencode-go':'OpenCode Go',openai:'OpenAI',gemini:'Gemini',openrouter:'OpenRouter Free',xai:'Grok · xAI',groq:'Groq',
 };
 const effortName={none:'Вимкнено',minimal:'Мінімальний',low:'Низький',medium:'Середній',high:'Високий',xhigh:'Дуже високий',max:'Максимальний'};
-const basic=['low','medium','high'] as const;
-type GoModel={id:string;name:string;efforts?:LunaEffort[];maxOutputTokens?:number};
+type GoModel={id:string;name:string;efforts?:LunaEffort[];maxOutputTokens?:number;free?:boolean};
 type KeyStatus={id:LunaProvider;configured:boolean;model:string;effort?:LunaEffort};
-type AISettings={providers:KeyStatus[];order?:LunaProvider[];automaticFallback?:boolean};
-type Meter={percent:number;resetsAt?:string};
+type AISettings={
+  providers:KeyStatus[];order?:LunaProvider[];automaticFallback?:boolean;hybridRouting?:boolean;
+  complimentaryEnrolled?:boolean;translationGroqFreeConfirmed?:boolean;cloudVoice?:boolean;
+  openaiRegularModel?:string;openaiHeavyModel?:string;openaiMiniBudget?:number;openaiStandardBudget?:number;
+  openaiUsage?:{used?:{mini:number;standard:number}};
+};
+type Meter={percent:number;resetsAt?:string;status?:'ok'|'rate-limited'};
+type GoAccess={status:'available'|'limited'|'no-access'|'unknown';usage:Partial<Record<'rolling'|'weekly'|'monthly',Meter>>};
 const periods=[['rolling','5 годин'],['weekly','Тиждень'],['monthly','Місяць']] as const;
 let catalog:GoModel[]=[];
 const escape=(value:unknown)=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
@@ -19,27 +25,7 @@ const element=<T extends HTMLElement>(id:string)=>document.getElementById(id) as
 const errorText=(error:unknown)=>String(error).replace(/^(?:Error: )?Error invoking remote method '[^']+': (?:Error: )?/,'');
 
 export function supportedEfforts(provider:LunaProvider,model:string):readonly LunaEffort[]{
-  const id=model.trim().replace(/^opencode-go\//,'');
-  if(provider===go)return catalog.find(item=>item.id===id)?.efforts??(/^gpt-(?:6|5\.6)-luna/.test(id)?['none',...basic,'xhigh','max']:[]);
-  if(provider==='openai'){
-    if(/^gpt-6\.2-/.test(id))return [...basic,'xhigh','max'];
-    if(/^gpt-(?:6|5\.6)(?:\.|-|$)/.test(id))return ['none',...basic,'xhigh','max'];
-    if(/^gpt-5\.4(?:-|$)/.test(id))return ['none',...basic,'xhigh'];
-    if(/^(gpt-5|o[134])(?:-|$)/.test(id))return basic;
-  }
-  if(provider==='gemini'){
-    if(/^gemini-3.*pro/.test(id))return ['low','high'];
-    if(/^gemini-3/.test(id))return ['minimal',...basic];
-    if(/^gemini-2\.5-/.test(id))return basic;
-  }
-  if(provider==='groq'&&/^openai\/gpt-oss-(?:20b|120b)(?:-|$)/.test(id))return basic;
-  if(provider==='xai'){
-    if(/^grok-4\.3(?:-|$)/.test(id))return ['none','low','medium'];
-    if(/^grok-4\.5(?:-|$)/.test(id))return basic;
-    if(/^grok-4\.(?:6|7)(?:-|$)/.test(id))return [...basic,'xhigh'];
-  }
-  if(provider==='openrouter'&&id)return basic;
-  return [];
+  return modelEfforts(provider,model,catalog);
 }
 
 export function effortMarkup(id:string,label='Рівень міркування',automatic='Авто'){
@@ -106,40 +92,86 @@ export function bindProviderOrder(list:HTMLOListElement,onChange:(order:LunaProv
   });
 }
 
+const providerMark:Record<LunaProvider,string>={
+  'opencode-go':'◈',openai:'◎',gemini:'✦',openrouter:'◇',xai:'⟐',groq:'◉',
+};
+const fullOrder=(current:readonly LunaProvider[]=[])=>[...new Set([...current.filter(id=>LUNA_PROVIDERS.includes(id)),...LUNA_PROVIDERS])];
+
+function routeRow(id:LunaProvider,index:number,status:KeyStatus|undefined){
+  const limit=LUNA_PROVIDERS.length;
+  return `<li class="ai-route" data-provider-order="${id}" data-provider="${id}">
+    <label class="ai-route-rank">Пріоритет<select data-ai-rank aria-label="Пріоритет ${providerName[id]}">
+      ${Array.from({length:limit},(_,i)=>`<option value="${i+1}" ${index===i?'selected':''}>${i+1}</option>`).join('')}
+    </select></label>
+    <div class="ai-route-identity">
+      <span class="ai-provider-icon" aria-hidden="true">${providerMark[id]}</span>
+      <div><strong>${providerName[id]}</strong><small data-ai-availability></small></div>
+    </div>
+    <label>Модель<input data-ai-model list="ai-model-list-${id}" value="${escape(status?.model||'')}" autocomplete="off" maxlength="160" required>
+      <datalist id="ai-model-list-${id}"></datalist>
+    </label>
+    <label>Effort<select data-ai-effort aria-label="Effort ${providerName[id]}"><option value="">Авто</option></select></label>
+    <button type="button" class="button secondary" data-ai-configure aria-label="Налаштувати ${providerName[id]}">Налаштувати</button>
+  </li>`;
+}
+
+function providerExtras(id:LunaProvider,s:AISettings){
+  if(id===go)return '<p id="go-allowance" role="status"></p>';
+  if(id==='openrouter')return '<p>Доступні моделі з позначкою <code>:free</code> та <code>openrouter/free</code>.</p>';
+  if(id==='gemini')return `<label class="ai-routing-check"><input name="cloudVoice" type="checkbox" ${s.cloudVoice!==false?'checked':''}> Хмарна озвучка English</label>`;
+  if(id==='groq')return `<label class="ai-routing-check"><input name="translationGroqFreeConfirmed" type="checkbox" ${s.translationGroqFreeConfirmed?'checked':''}> Мій ключ Groq використовує безкоштовний тариф</label>`;
+  if(id!=='openai')return '';
+  return `<fieldset class="ai-provider-extra">
+    <legend>Акційні токени OpenAI</legend>
+    <label class="ai-routing-check"><input name="complimentaryEnrolled" type="checkbox" ${s.complimentaryEnrolled?'checked':''}> Мій проєкт бере участь в акційній програмі</label>
+    <label class="ai-routing-check"><input name="hybridRouting" type="checkbox" ${s.hybridRouting?'checked':''}> Вибирати акційні моделі для English за складністю</label>
+    <div class="luna-fields">
+      <label>Звичайні перевірки English<input name="openaiRegularModel" value="${escape(s.openaiRegularModel||'gpt-5.4-mini')}" maxlength="160" required></label>
+      <label>Складні перевірки English<input name="openaiHeavyModel" value="${escape(s.openaiHeavyModel||defaultModel)}" maxlength="160" required></label>
+      <label>Ліміт mini на день<input name="openaiMiniBudget" type="number" min="1000" max="2500000" value="${escape(s.openaiMiniBudget||2000000)}" required></label>
+      <label>Ліміт standard на день<input name="openaiStandardBudget" type="number" min="1000" max="250000" value="${escape(s.openaiStandardBudget||200000)}" required></label>
+    </div>
+    <p>Сьогодні Recall використав ${escape(s.openaiUsage?.used?.mini??0)} mini і ${escape(s.openaiUsage?.used?.standard??0)} standard токенів. Облік скидається опівночі UTC.</p>
+  </fieldset>`;
+}
+
 export function lunaSettings(boot:Bootstrap){
+  const s:AISettings=boot.english?.aiSettings??{providers:[]};
+  const order=fullOrder(s.order);
   return `<section class="panel settings-panel go-settings ai-settings" id="ai-settings" aria-labelledby="ai-settings-title">
     <h2 id="ai-settings-title">Налаштування ШІ</h2>
-    <p>Ключі, моделі й резерв спільні для SQL, English, Node.js, Git Tutor і Neovim Quest.</p>
-    <form id="go-key-form" class="ai-settings-block">
-      <h3>Підключення провайдера</h3>
-      <div class="luna-fields ai-provider-fields">
-        <label>Провайдер<select id="ai-key-provider">${courseProviders()}</select></label>
-        <label>API-ключ<input id="go-api-key" type="password" autocomplete="off" maxlength="500" placeholder="Встав ключ"></label>
-        <label>Модель<input id="go-test-model" list="go-models" maxlength="120" required></label>
-        ${effortMarkup('ai-provider-effort')}
-      </div>
-      <datalist id="go-models"></datalist>
-      <div class="button-row">
-        <button class="button primary" type="submit">Зберегти ключ</button>
-        <button class="button secondary" type="button" id="go-test">Перевірити API</button>
-        <button class="button secondary" type="button" id="go-catalog">Завантажити моделі</button>
-        <button class="button secondary" type="button" id="go-usage">Перевірити квоту</button>
-        <button class="button secondary" type="button" id="go-remove" hidden>Видалити ключ</button>
-      </div>
-      <p id="go-status" role="status"></p>
-    </form>
-    <form id="ai-routing-form" class="ai-settings-block">
+    <form id="ai-routing-form">
       <h3>Черга провайдерів</h3>
-      <p>Recall пропускає провайдерів без ключа. Резерв підхоплює запит після помилки або вичерпаної квоти.</p>
-      <ol id="ai-provider-order" class="ai-provider-order"></ol>
-      <label class="ai-routing-check"><input type="checkbox" id="ai-auto-fallback" ${boot.english?.aiSettings?.automaticFallback!==false?'checked':''}> Перемикатися на наступного провайдера</label>
+      <p>Пріоритет 1 найвищий. Recall починає з першого доступного провайдера.</p>
+      <p id="ai-current-route" class="ai-current-route" aria-live="polite"></p>
+      <ol id="ai-provider-order" class="ai-route-list">${order.map((id,index)=>routeRow(id,index,s.providers.find(item=>item.id===id))).join('')}</ol>
+      <label class="ai-routing-check"><input type="checkbox" id="ai-auto-fallback" ${s.automaticFallback!==false?'checked':''}> Перемикатися на резерв при помилці або вичерпаному ліміті</label>
       <div class="button-row"><button type="submit" class="button primary">Зберегти чергу</button><button type="button" class="button secondary" id="ai-reset-order">Типова черга</button></div>
       <p id="ai-routing-status" role="status"></p>
     </form>
+    <details id="ai-provider-panel" class="ai-settings-block">
+      <summary>Ключі й параметри провайдерів</summary>
+      <form id="go-key-form">
+        <div class="luna-fields ai-provider-fields">
+          <label>Провайдер<select id="ai-key-provider">${courseProviders()}</select></label>
+          <label>API-ключ<input id="go-api-key" type="password" autocomplete="off" maxlength="500" placeholder="Встав ключ"></label>
+        </div>
+        <div id="ai-provider-extra"></div>
+        <div class="button-row">
+          <button class="button primary" type="submit">Зберегти ключ</button>
+          <button class="button secondary" type="button" id="go-test">Перевірити API</button>
+          <button class="button secondary" type="button" id="go-catalog">Завантажити моделі</button>
+          <button class="button secondary" type="button" id="go-usage">Оновити квоту</button>
+          <button class="button secondary" type="button" id="go-remove" hidden>Видалити ключ</button>
+        </div>
+        <p id="go-status" role="status"></p>
+      </form>
+    </details>
   </section>
-  <form id="luna-model-form" class="panel settings-panel ai-settings">
-    <h2>Моделі для курсів</h2>
-    <p>«Спільна черга» використовує налаштування вище. Вибір провайдера тут ставить його першим для цього курсу.</p>
+  <details class="panel settings-panel ai-settings" id="ai-course-overrides">
+    <summary>Налаштування окремих курсів <span class="ai-course-count">· ${Object.keys(boot.settings.lunaModels??{}).length} з вручну обраним провайдером</span></summary>
+    <form id="luna-model-form">
+      <p>Типово курси використовують спільну чергу. Ручний вибір тут ставить провайдера першим для цього курсу.</p>
     ${LEARNING_TRACKS.map(track=>{
       const id=track.id,current=boot.settings.lunaModels?.[id];
       return `<fieldset class="luna-track">
@@ -152,20 +184,24 @@ export function lunaSettings(boot:Bootstrap){
         </div>
       </fieldset>`;
     }).join('')}
-    <button class="button primary" type="submit">Зберегти моделі</button>
+    <div class="button-row"><button class="button primary" type="submit">Зберегти моделі</button>
+      <button class="button secondary" type="button" id="luna-use-shared">Спільна черга для всіх</button></div>
     <p id="luna-model-status" role="status"></p>
-  </form>`;
+    </form></details>`;
 }
 
 export function bindLunaSettings(boot:Bootstrap,updateKey:(config:AISettings)=>void,saveChoices:(choices:Partial<Record<TrackId,LunaModel>>)=>Promise<void>){
   let settings:AISettings=boot.english?.aiSettings??{providers:[]};
   const api=window.recall.englishAI;
   const form=element<HTMLFormElement>('go-key-form');
+  const panel=element<HTMLDetailsElement>('ai-provider-panel');
   const key=element<HTMLInputElement>('go-api-key');
   const provider=element<HTMLSelectElement>('ai-key-provider');
-  const model=element<HTMLInputElement>('go-test-model');
-  const effort=bindEffort('ai-provider-effort');
   const remove=element<HTMLButtonElement>('go-remove');
+  const check=element<HTMLButtonElement>('go-test');
+  const quota=element<HTMLButtonElement>('go-usage');
+  const load=element<HTMLButtonElement>('go-catalog');
+  const extra=element('ai-provider-extra');
   const status=element('go-status');
   const orderList=element<HTMLOListElement>('ai-provider-order');
   const fallback=element<HTMLInputElement>('ai-auto-fallback');
@@ -173,75 +209,235 @@ export function bindLunaSettings(boot:Bootstrap,updateKey:(config:AISettings)=>v
   const orderStatus=element('ai-routing-status');
   const preferred=()=>provider.value as LunaProvider;
   const saved=(id:LunaProvider)=>settings.providers.find(p=>p.id===id);
-  let order=[...new Set([...(settings.order??[]),...LUNA_PROVIDERS])];
-  const modelsByProvider=new Map<LunaProvider,GoModel[]>();
-  const setOptions=()=>{element('go-models').innerHTML=modelOptions(modelsByProvider.get(preferred())??(preferred()===go?[{id:defaultModel,name:defaultModel},{id:'gpt-5.6-luna',name:'gpt-5.6-luna'}]:[]));};
-  const refreshProvider=()=>{
-    const id=preferred(),item=saved(id);
-    model.value=item?.model??(id===go||id==='openai'?defaultModel:'');
+  let order=fullOrder(settings.order);
+  let goAccess:GoAccess|undefined;
+  const models=new Map<LunaProvider,GoModel[]>();
+  const loading=new Map<LunaProvider,Promise<GoModel[]>>();
+  const refreshCourses:(()=>void)[]=[];
+  const rows=new Map(LUNA_PROVIDERS.map(id=>{
+    const row=orderList.querySelector<HTMLLIElement>(`[data-provider-order="${id}"]`)!;
+    return [id,{row,
+      rank:row.querySelector<HTMLSelectElement>('[data-ai-rank]')!,
+      model:row.querySelector<HTMLInputElement>('[data-ai-model]')!,
+      effort:row.querySelector<HTMLSelectElement>('[data-ai-effort]')!,
+      availability:row.querySelector<HTMLElement>('[data-ai-availability]')!,
+    }] as const;
+  }));
+
+  function rankRows(){
+    for(const [index,id] of order.entries()){
+      const {row,rank}=rows.get(id)!;
+      rank.value=String(index+1);
+      orderList.append(row);
+    }
+    paintAvailability();
+  }
+
+  function routeStatus(id:LunaProvider){
+    if(!saved(id)?.configured)return {label:'Без ключа',state:'disconnected',blocked:true};
+    if(id===go){
+      const modelId=rows.get(id)!.model.value.trim().replace(/^opencode-go\//,'');
+      const known=models.get(id);
+      const entry=known?.find(item=>item.id===modelId);
+      if(goAccess?.status==='no-access')return {label:'Ключ без доступу до Go',state:'unavailable',blocked:true};
+      if(known?.length&&!entry)return {label:'Модель поза каталогом ключа',state:'unavailable',blocked:true};
+      if(goAccess?.status==='limited'&&!entry?.free)return {label:'Ліміт підписки вичерпано',state:'limited',blocked:true};
+      if(entry?.free)return {label:'Безкоштовна модель Go',state:'ready',blocked:false};
+      if(goAccess?.status==='available')return {label:'Підписка активна',state:'ready',blocked:false};
+      return {label:'Ключ збережено',state:'ready',blocked:false};
+    }
+    return {label:'Ключ збережено',state:'ready',blocked:false};
+  }
+
+  function paintAvailability(){
+    for(const id of order){
+      const {label,state}=routeStatus(id),row=rows.get(id)!;
+      row.availability.textContent=label;
+      row.row.dataset.routeState=state;
+    }
+    const firstKey=order.find(id=>saved(id)?.configured);
+    const first=fallback.checked?order.find(id=>!routeStatus(id).blocked):firstKey;
+    element('ai-current-route').textContent=first
+      ?routeStatus(first).blocked?providerName[first]+' · '+routeStatus(first).label:
+        `Перший за чергою · ${providerName[first]} · ${rows.get(first)!.model.value.trim()}`
+      :'Підключи провайдера, щоб почати.';
+    const allowance=document.getElementById('go-allowance');
+    if(allowance){
+      const format=new Intl.DateTimeFormat('uk-UA',{timeZone:'Europe/Kyiv',dateStyle:'short',timeStyle:'short'});
+      const meters=periods.flatMap(([period,label])=>{
+        const meter=goAccess?.usage[period];
+        if(!meter)return [];
+        const reset=Date.parse(meter.resetsAt||'');
+        return [`${label} · ${meter.percent}% використано${Number.isFinite(reset)?' (скидання '+format.format(reset)+')':''}`];
+      });
+      allowance.textContent=meters.join(' · ')||routeStatus(go).label;
+    }
+  }
+
+  function paintEffort(id:LunaProvider,selected=rows.get(id)!.effort.value){
+    const {model,effort}=rows.get(id)!;
+    const levels=supportedEfforts(id,model.value);
+    effort.replaceChildren(new Option('Авто',''),...levels.map(level=>new Option(effortName[level],level)));
+    effort.value=levels.includes(selected as LunaEffort)?selected:'';
+    effort.disabled=!levels.length;
+    effort.title=levels.length?'':'Модель використовує автоматичний рівень.';
+  }
+
+  function fetchModels(id:LunaProvider,refresh=false):Promise<GoModel[]>{
+    const pending=loading.get(id);
+    if(pending)return pending;
+    const previous=models.get(id);
+    if(previous&&!refresh)return Promise.resolve(previous);
+    const request=api({action:'models',provider:id}).then(response=>{
+      const entries:GoModel[]=(id===go?response.catalog:response.models?.map((name:string)=>({id:name,name})))??[];
+      models.set(id,entries);
+      if(id===go)catalog=entries;
+      element('ai-model-list-'+id).innerHTML=modelOptions(entries);
+      const effort=rows.get(id)!.effort;
+      paintEffort(id,effort.dataset.edited?effort.value:effort.value||saved(id)?.effort);
+      paintAvailability();
+      refreshCourses.forEach(update=>update());
+      return entries;
+    }).finally(()=>loading.delete(id));
+    loading.set(id,request);
+    return request;
+  }
+
+  async function refreshGo(refresh=false){
+    if(!saved(go)?.configured){goAccess=undefined;paintAvailability();return;}
+    const response=await api({action:'go-access',options:{refresh}});
+    goAccess=response.access;
+    paintAvailability();
+  }
+
+  function refreshProvider(){
+    const id=preferred(),item=saved(id),connected=!!item?.configured;
+    panel.dataset.provider=id;
     key.value='';
-    key.placeholder=item?.configured?'Збережено · введи новий для заміни':'Встав ключ';
-    remove.hidden=!item?.configured;
-    element('go-usage').hidden=id!==go;
-    effort.set(supportedEfforts(id,model.value),item?.effort);
-    setOptions();
-    status.textContent=item?.configured?'Ключ підключено.':'Ключ ще не додано.';
-  };
-  const paintOrder=()=>{orderList.innerHTML=providerOrderRows(order,id=>!!saved(id)?.configured);};
-  const accept=(config:AISettings)=>{settings=config;updateKey(config);paintOrder();};
-  bindProviderOrder(orderList,next=>{order=next;orderStatus.textContent='';});
-  element('ai-reset-order').onclick=()=>{order=[...LUNA_PROVIDERS];paintOrder();orderStatus.textContent='Типова черга готова до збереження.';};
+    key.placeholder=connected?'Збережено · введи новий для заміни':'Встав ключ';
+    remove.hidden=!connected;
+    check.disabled=!connected;
+    quota.hidden=id!==go;
+    quota.disabled=!connected;
+    load.disabled=id!==go&&!connected;
+    extra.innerHTML=providerExtras(id,settings);
+    status.textContent=connected?'Ключ підключено.':'Ключ ще не додано.';
+    paintAvailability();
+  }
+
+  function accept(config:AISettings){
+    settings=config;
+    updateKey(config);
+    paintAvailability();
+  }
+
+  for(const [id,fields] of rows){
+    const {row,rank,model}=fields;
+    paintEffort(id,saved(id)?.effort);
+    rank.onchange=()=>{
+      order.splice(order.indexOf(id),1);
+      order.splice(Number(rank.value)-1,0,id);
+      rankRows();
+      rank.focus({preventScroll:true});
+      orderStatus.textContent='Зміни ще не збережено.';
+    };
+    model.oninput=()=>{fields.effort.dataset.edited='true';paintEffort(id);paintAvailability();orderStatus.textContent='Зміни ще не збережено.';};
+    model.addEventListener('focus',()=>{if(saved(id)?.configured)void fetchModels(id).catch(()=>{});});
+    fields.effort.onchange=()=>{fields.effort.dataset.edited='true';orderStatus.textContent='Зміни ще не збережено.';};
+    row.querySelector<HTMLButtonElement>('[data-ai-configure]')!.onclick=()=>{
+      if(preferred()!==id)provider.value=id;
+      refreshProvider();
+      panel.open=true;
+      panel.scrollIntoView({block:'nearest',behavior:'instant'});
+      key.focus({preventScroll:true});
+    };
+  }
+  fallback.onchange=paintAvailability;
+  element('ai-reset-order').onclick=()=>{order=[...LUNA_PROVIDERS];rankRows();orderStatus.textContent='Зміни ще не збережено.';};
+
   ordering.onsubmit=async event=>{
     event.preventDefault();
-    const submit=ordering.querySelector<HTMLButtonElement>('[type="submit"]')!;
-    submit.disabled=true;
-    try{const result=await api({action:'settings',options:{order,automaticFallback:fallback.checked}});accept(result.settings);orderStatus.textContent='Чергу збережено.';}
-    catch(error){orderStatus.textContent=errorText(error);}
-    finally{submit.disabled=false;}
+    const controls=[...ordering.querySelectorAll<HTMLInputElement|HTMLSelectElement|HTMLButtonElement>('input,select,button')].filter(control=>!control.disabled);
+    const routes=Object.fromEntries([...rows].map(([id,{model,effort}])=>[id,{model:model.value.trim(),effort:effort.value}]));
+    controls.forEach(control=>{control.disabled=true;});
+    try{
+      const result=await api({action:'settings',options:{order,routes,automaticFallback:fallback.checked}});
+      accept(result.settings);
+      for(const [id,{model}] of rows){
+        model.value=saved(id)?.model??model.value;
+      }
+      orderStatus.textContent='Чергу збережено.';
+    }catch(error){orderStatus.textContent=errorText(error);}
+    finally{
+      controls.forEach(control=>{control.disabled=false;});
+      for(const [id,{effort}] of rows)paintEffort(id,effort.value);
+      paintAvailability();
+    }
   };
 
-  const run=async(fn:()=>Promise<string>)=>{
-    const controls=[...form.querySelectorAll<HTMLInputElement|HTMLButtonElement|HTMLSelectElement>('input,button,select')].filter(field=>!field.disabled);
-    for(const field of controls)field.disabled=true;
+  async function run(fn:()=>Promise<string>){
+    const controls=[...form.querySelectorAll<HTMLInputElement|HTMLSelectElement|HTMLButtonElement>('input,button,select')].filter(field=>!field.disabled);
+    controls.forEach(field=>{field.disabled=true;});
     status.textContent='Зачекай…';
     try{status.textContent=await fn();}
     catch(error){status.textContent=errorText(error);}
-    finally{for(const field of controls)if(field.id!=='ai-provider-effort')field.disabled=false;effort.set(supportedEfforts(preferred(),model.value),effort.value());}
-  };
-  const saveKey=async(deleting=false)=>{
-    const id=preferred(),result=await api({action:'settings',options:{provider:id,key:deleting?'':key.value,model:model.value.trim(),remove:deleting,effort:effort.value()??''}});
-    accept(result.settings);
-    refreshProvider();
-    return saved(id)?.configured?'Ключ підключено.':deleting?'Ключ видалено.':'Введи API-ключ.';
-  };
-  form.onsubmit=event=>{event.preventDefault();void run(()=>saveKey());};
+    finally{
+      controls.forEach(field=>{field.disabled=false;});
+      const connected=!!saved(preferred())?.configured;
+      check.disabled=!connected;
+      quota.disabled=!connected;
+      load.disabled=preferred()!==go&&!connected;
+    }
+  }
+
+  function providerOptions(id:LunaProvider){
+    const data=new FormData(form);
+    if(id==='gemini')return {cloudVoice:data.has('cloudVoice')};
+    if(id==='groq')return {translationGroqFreeConfirmed:data.has('translationGroqFreeConfirmed')};
+    if(id!=='openai')return {};
+    return {
+      hybridRouting:data.has('hybridRouting'),complimentaryEnrolled:data.has('complimentaryEnrolled'),
+      openaiRegularModel:data.get('openaiRegularModel'),openaiHeavyModel:data.get('openaiHeavyModel'),
+      openaiMiniBudget:Number(data.get('openaiMiniBudget')),openaiStandardBudget:Number(data.get('openaiStandardBudget')),
+    };
+  }
+
+  async function saveKey(deleting=false){
+    const id=preferred();
+    const parameters=deleting?{}:providerOptions(id);
+    const changingKey=deleting||!!key.value.trim();
+    await run(async()=>{
+      const result=await api({action:'settings',options:{...parameters,provider:id,key:deleting?'':key.value,remove:deleting}});
+      accept(result.settings);
+      if(changingKey){
+        models.delete(id);
+        element('ai-model-list-'+id).replaceChildren();
+        if(id===go){catalog=[];goAccess=undefined;}
+      }
+      refreshProvider();
+      if(id===go&&changingKey){
+        void refreshGo().catch(()=>{});
+        if(saved(go)?.configured)void fetchModels(go,true).catch(()=>{});
+      }
+      return saved(id)?.configured?'Ключ підключено.':deleting?'Ключ видалено.':'Ключ ще не додано.';
+    });
+  }
+  form.onsubmit=event=>{event.preventDefault();void saveKey();};
   provider.onchange=refreshProvider;
-  model.oninput=()=>effort.set(supportedEfforts(preferred(),model.value),effort.value());
-  remove.onclick=()=>void run(()=>saveKey(true));
-  element('go-test').onclick=()=>{if(form.reportValidity())void run(async()=>{
-    await saveKey();
+  remove.onclick=()=>void saveKey(true);
+  check.onclick=()=>void run(async()=>{
+    if(key.value.trim())return 'Спочатку збережи новий ключ.';
     const {connection}=await api({action:'test',provider:preferred()});
     return connection.results.map((item:{ok:boolean;model:string;message:string})=>item.ok?item.model+' відповіла. API працює.':item.model+' · '+item.message).join(' ');
-  });};
-  const refreshCourses:(()=>void)[]=[];
-  element('go-catalog').onclick=()=>void run(async()=>{
-    const id=preferred(),response=await api({action:'models',provider:id});
-    const entries:GoModel[]=id===go?response.catalog:response.models.map((model:string)=>({id:model,name:model}));
-    modelsByProvider.set(id,entries);
-    if(id===go)catalog=entries;
-    setOptions();
-    refreshCourses.forEach(refresh=>refresh());
-    return `Моделей у каталозі · ${entries.length}.`;
   });
-  element('go-usage').onclick=()=>void run(async()=>{
-    const {usage}=await api({action:'go-usage'});
-    const format=new Intl.DateTimeFormat('uk-UA',{timeZone:'Europe/Kyiv',dateStyle:'short',timeStyle:'short'});
-    return periods.flatMap(([period,label])=>{
-      const meter:Meter|undefined=usage[period];
-      if(!meter)return [];
-      const reset=Date.parse(meter.resetsAt||'');
-      return [`${label} ${meter.percent}%${Number.isFinite(reset)?' (скидання '+format.format(reset)+')':''}`];
-    }).join(' · ')||'OpenCode Go не повернув даних про квоту.';
+  load.onclick=()=>void run(async()=>{
+    const id=preferred();
+    const entries=await fetchModels(id,true);
+    return `Доступних моделей · ${entries.length}. Вибір моделі є в рядку ${providerName[id]}.`;
+  });
+  quota.onclick=()=>void run(async()=>{
+    await refreshGo(true);
+    return goAccess?.status==='unknown'?'OpenCode Go не повернув даних про квоту.':'Квоту оновлено.';
   });
 
   const courseForm=element<HTMLFormElement>('luna-model-form');
@@ -256,6 +452,8 @@ export function bindLunaSettings(boot:Bootstrap,updateKey:(config:AISettings)=>v
       const route=select.value as LunaProvider;
       field.disabled=!route;
       field.required=!!route;
+      if(route)field.setAttribute('list','ai-model-list-'+route);
+      else field.removeAttribute('list');
       slider.set(route?supportedEfforts(route,field.value):[],selected);
       max.disabled=route!==go;
       max.max=String(Math.min(16000,catalog.find(entry=>entry.id===field.value)?.maxOutputTokens??16000));
@@ -266,6 +464,13 @@ export function bindLunaSettings(boot:Bootstrap,updateKey:(config:AISettings)=>v
     field.oninput=()=>update();
     refreshCourses.push(()=>update());
   }
+  element('luna-use-shared').onclick=()=>{
+    for(const select of courseForm.querySelectorAll<HTMLSelectElement>('select[name^="provider-"]')){
+      select.value='';
+      select.dispatchEvent(new Event('change'));
+    }
+    element('luna-model-status').textContent='Збережи моделі, щоб застосувати спільну чергу для всіх.';
+  };
   courseForm.onsubmit=async event=>{
     event.preventDefault();
     const data=new FormData(courseForm),choices:Partial<Record<TrackId,LunaModel>>={};
@@ -283,5 +488,9 @@ export function bindLunaSettings(boot:Bootstrap,updateKey:(config:AISettings)=>v
     catch(error){feedback.textContent=errorText(error);}
   };
   refreshProvider();
-  paintOrder();
+  paintAvailability();
+  if(saved(go)?.configured){
+    void refreshGo().catch(()=>{});
+    void fetchModels(go).catch(()=>{});
+  }
 }

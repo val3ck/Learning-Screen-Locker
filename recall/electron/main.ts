@@ -501,7 +501,13 @@ async function installHandlers(){
     if(request.action==='settings')return {settings:request.options?englishAI.save(request.options):englishAI.settings()};
     if(request.action==='test')return englishAI.testConnection(request.provider);
     if(request.action==='go-usage')return {usage:await englishAI.goUsage()};
+    if(request.action==='go-access')return {access:demo||smoke
+      ?{status:'available',usage:{weekly:{percent:32,status:'ok'}}}:await englishAI.goAccess(undefined,!!request.options?.refresh)};
     if(request.action==='models'){
+      if(demo||smoke){
+        const catalog=request.provider==='opencode-go'?[{id:'gpt-6-luna',name:'Luna',efforts:['none','low','medium','high','xhigh','max']},{id:'plain-chat',name:'Plain chat',efforts:[]}]:[];
+        return {catalog,models:catalog.length?catalog.map(model=>model.id):[englishAI.config().models[request.provider]]};
+      }
       if(request.provider==='opencode-go'){
         const catalog=await englishAI.goCatalog();
         return {models:catalog.map((model:{id:string})=>model.id),catalog};
@@ -746,7 +752,7 @@ if(launchLock)void app.whenReady().then(async()=>{
   const aiEnv=demo||smoke?{}:readRecallAiEnv(projectRoot,app.isPackaged);
   sessions=(await store.sessions()).map(session=>({...session,tasks:session.tasks.map(withoutAIRecipe)}));
   settings=await store.settings(coursePath);settings.statisticsPath=store.root;settings.coursePath=coursePath;settings.englishCoursePath=await resolveEnglishPath(projectRoot,app.isPackaged,settings.englishCoursePath);
-  const checkerRoot=path.join(app.isPackaged?process.resourcesPath:path.join(projectRoot,'resources'),'english-checker');englishAI=new AI.EnglishAI({statisticsPath:store.root,legacyConfigPath:demo||smoke?undefined:path.join(settings.englishCoursePath!,'.english-daily-private.json'),env:aiEnv});translator=new Translation.EnglishTranslation({root:store.root,ai:englishAI,glossary:Translation.courseGlossary(EnglishCourse.lessons)});languageChecker=new Language.OfflineEnglishChecker({root:checkerRoot,workerFile:app.isPackaged?path.join(checkerRoot,'service-worker.cjs'):path.join(projectRoot,'integration','english-language.cjs'),nodePath:process.execPath});
+  const checkerRoot=path.join(app.isPackaged?process.resourcesPath:path.join(projectRoot,'resources'),'english-checker');englishAI=new AI.EnglishAI({statisticsPath:store.root,legacyConfigPath:demo||smoke?undefined:path.join(settings.englishCoursePath!,'.english-daily-private.json'),env:aiEnv,autoGoCheck:!demo&&!smoke});translator=new Translation.EnglishTranslation({root:store.root,ai:englishAI,glossary:Translation.courseGlossary(EnglishCourse.lessons)});languageChecker=new Language.OfflineEnglishChecker({root:checkerRoot,workerFile:app.isPackaged?path.join(checkerRoot,'service-worker.cjs'):path.join(projectRoot,'integration','english-language.cjs'),nodePath:process.execPath});
   englishHost=new EnglishHost(store.root,undefined,()=>trackDuration('english',settings.durationMinutes),()=>englishPauseMinutes(settings.englishPauseMinutes));englishHost.recover();englishSpeech=new EnglishSpeech(path.join(store.root,'modules','english','speech-cache'));englishSchedule=await store.read('schedules/english.json',eveningSchedule(new Date()),(v:any)=>v?.version===1&&/^\d{4}-\d{2}-\d{2}$/.test(v.dayKey)&&typeof v.finished==='boolean'&&typeof v.offered==='boolean'&&Number.isFinite(v.lastTick)&&Number.isFinite(v.warningRemainingMs)&&v.warningRemainingMs>=0&&v.warningRemainingMs<=WARNING_MS&&(v.snoozedUntil===undefined||Number.isFinite(v.snoozedUntil)));installEnglish();
   if(!demo&&!smoke){
     try{await configureCourseStorage(getModule(settings.activeModuleId),coursePath,store.root,path.join(projectRoot,'integration'));}catch(error){store.messages.push('Не вдалося підключити тренажер: '+String(error));}
@@ -761,7 +767,7 @@ if(launchLock)void app.whenReady().then(async()=>{
   if(!demo&&!smoke)sqlPrepareTimer=setTimeout(()=>{
     if(!quitting&&trackEnabled('postgresql'))void sqlAI.prepare(moduleState,sessions).catch(reportBackgroundError);
   },2000);
-  const sqlChatClient=new AI.EnglishAI({statisticsPath:store.root,env:{},fetchImpl:(url:string,options:RequestInit)=>fetch(url,{...options,signal:options.signal??AbortSignal.timeout(12_000)})});
+  const sqlChatClient=new AI.EnglishAI({statisticsPath:store.root,env:{},goSource:englishAI,fetchImpl:(url:string,options:RequestInit)=>fetch(url,{...options,signal:options.signal??AbortSignal.timeout(12_000)})});
   sqlChat=new SQLChat(sqlChatClient,()=>englishAI.config(),()=>settings.sqlAIFallback!==false,demo||smoke,()=>lunaModel(settings.lunaModels?.postgresql));
   warningPanel=new WarningPanel(__dirname,()=>{void snoozeDaily().catch(()=>failOpen());});
   nodeNight=new NodeNight({

@@ -69,12 +69,47 @@
 .ai-settings .ai-effort{grid-template-columns:1fr auto;align-items:center}
 .ai-effort output{font-weight:600;color:#285742}
 .ai-effort input[type=range]{grid-column:1/-1;min-height:28px;padding:0;accent-color:#285742}
-.ai-provider-order{max-width:660px;padding-left:28px}
-.ai-provider-order li{padding:8px 0 8px 4px;border-bottom:1px solid var(--border)}
-.ai-provider-order li strong{display:inline-block;min-width:135px}
-.ai-provider-order li small{color:var(--muted);margin-right:12px}
-.ai-provider-order li span{display:inline-flex;gap:5px;vertical-align:middle}
-.ai-provider-order .button{min-width:36px;padding:6px 9px}
+[data-provider="opencode-go"]{--provider-ink:#6143a6;--provider-tint:#f1ebfc}
+[data-provider="openai"]{--provider-ink:#17634c;--provider-tint:#e8f4ed}
+[data-provider="gemini"]{--provider-ink:#23599e;--provider-tint:#e9f1fc}
+[data-provider="openrouter"]{--provider-ink:#94550e;--provider-tint:#fff1dc}
+[data-provider="xai"]{--provider-ink:#9b3567;--provider-tint:#faeaf2}
+[data-provider="groq"]{--provider-ink:#a44431;--provider-tint:#fbece6}
+.ai-route-list{display:grid;gap:8px;list-style:none;margin:14px 0;padding:0}
+.ai-route{display:grid;grid-template-columns:75px minmax(126px,.9fr) minmax(130px,1.2fr) minmax(105px,.7fr) auto;align-items:end;gap:12px;min-width:0;padding:12px 14px;border:1px solid var(--border);border-inline-start:3px solid var(--provider-ink);border-radius:10px;background:var(--provider-tint)}
+.ai-route label{display:grid;gap:4px;min-width:0;color:var(--muted);font-size:.76rem;font-weight:600}
+.ai-route :is(input,select){width:100%;min-width:0;height:38px;padding:6px 8px;border:1px solid #a8b8a8;border-radius:7px;background:#fff;color:#19342d;font:inherit;font-size:.85rem}
+.ai-route select:disabled{opacity:.75}
+.ai-route .button{padding:8px 11px;min-height:38px;font-size:.77rem}
+.ai-route-identity{align-self:center;display:flex;align-items:center;gap:8px;min-width:0}
+.ai-route-identity strong,.ai-route-identity small{display:block;overflow-wrap:anywhere}
+.ai-route-identity strong{color:var(--provider-ink);font-size:.9rem}
+.ai-route-identity small{margin-top:3px;color:#415b4e;font-size:.72rem}
+.ai-route:is([data-route-state=limited],[data-route-state=unavailable]) small{font-weight:650}
+.ai-provider-icon{display:grid;place-items:center;flex:0 0 28px;width:28px;height:28px;border:1px solid color-mix(in srgb,var(--provider-ink) 27%,transparent);border-radius:8px;background:#fff;color:var(--provider-ink);font:650 16px/1 system-ui,sans-serif}
+.ai-current-route{display:block;padding:9px 12px;border-radius:7px;background:#edf3e8;color:#274f3f!important;font-weight:650;overflow-wrap:anywhere}
+.ai-settings details>summary,.ai-settings#ai-course-overrides>summary{cursor:pointer;font-weight:650}
+.ai-settings #go-key-form{margin-top:14px}
+.ai-settings #ai-provider-panel[open]{border-inline-start:3px solid var(--provider-ink);padding-inline-start:14px}
+.ai-provider-extra{margin:12px 0;border:1px solid var(--border);border-radius:8px;padding:0 12px}
+.ai-provider-extra legend{font-weight:650}
+.ai-course-count{color:var(--muted);font-size:.8rem;font-weight:400}
+.ai-dialog{width:min(1050px,calc(100% - 24px));max-height:calc(100% - 24px);padding:16px;border:1px solid var(--border);border-radius:14px;background:#f7f8f2;color:inherit}
+.ai-dialog::backdrop{background:rgb(20 34 26 / .55)}
+.ai-dialog-actions{display:flex;justify-content:flex-end;margin-bottom:10px}
+.ai-dialog .ai-settings{margin:0 0 12px}
+@media(max-width:930px){
+  .ai-route{grid-template-columns:68px minmax(110px,1fr) minmax(110px,1fr) auto;gap:9px}
+  .ai-route-identity{grid-column:2 / span 2}
+  .ai-route .button{grid-column:4;grid-row:1;align-self:end}
+  .ai-route label:has([data-ai-model]){grid-column:1 / span 2}
+  .ai-route label:has([data-ai-effort]){grid-column:3 / span 2}
+}
+@media(max-width:440px){
+  .ai-route{grid-template-columns:60px minmax(0,1fr)}
+  .ai-route .ai-route-identity,.ai-route .button{grid-column:2;grid-row:auto}
+  .ai-route label:has([data-ai-model]),.ai-route label:has([data-ai-effort]){grid-column:1 / -1}
+}
 .ai-routing-check{display:flex;align-items:center;gap:9px;margin:14px 0}
 .ai-settings .button-row{flex-wrap:wrap}
 

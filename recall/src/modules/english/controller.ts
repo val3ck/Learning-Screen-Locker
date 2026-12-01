@@ -235,11 +235,11 @@ export class EnglishController implements LearningController {
       if(run.payload.phase==='lesson'&&this.current()?.lessonId===run.payload.lessonId)this.engine.setAnswer(key,action.value||'',action.flag?'voice':'typed');else if(run.payload.practice){run.payload.practice.value=action.value||'';delete run.payload.practice.result;}this.changed();return;
     }
     if(!run||run.endedAt||run.status!=='active')throw new Error('There is no active English session.');
-    if(action.type==='skip-break'){if(run.payload.phase!=='break')return;run.payload.breakRemainingMs=0;run.payload.phase='lesson';this.engine.pause(false);this.changed();return;}
+    if(action.type==='skip-break'){if(run.payload.phase!=='break')return;run.payload.breakRemainingMs=0;run.payload.phase='lesson';this.engine.pause(false);this.reachBoundary();this.changed();return;}
     if(run.payload.phase==='break')throw new Error('You are on a break. You can resume now.');
     if(run.payload.phase==='reinforcement'){this.practiceAction(action);this.changed();return;}
     const s=this.current();if(!s)throw new Error('Lesson unavailable.');
-    if(run.payload.overtimeBlock!==undefined&&['select-block','previous'].includes(action.type))throw Error('Finish this block or save and exit.');
+    if(run.payload.overtimeBlock!==undefined&&['select-block','previous','advance'].includes(action.type))throw Error('Use Finish for today to save your progress.');
     const key=action.key||'';
     if(key.length>150||action.value&&action.value.length>20000)throw new Error('The answer is too long.');
     if(['__proto__','prototype','constructor'].includes(key))throw new Error('Invalid answer key.');
@@ -306,7 +306,7 @@ export class EnglishController implements LearningController {
       case 'transcript':s.transcriptVisible=true;this.engine.save();break;
       case 'audio-unavailable':s.listeningUnavailable=true;s.transcriptVisible=true;this.engine.save();break;
       case 'previous':this.engine.previous();break;
-      case 'advance':{const before=s.blockIndex;if(run.payload.overtimeBlock!==undefined){if(!this.engine.requirements())throw Error('Finish this block or save and exit.');this.reachBoundary();break;}this.engine.advance();if(before===3&&!run.payload.breakUsed){run.payload.breakUsed=true;run.payload.breakRemainingMs=5*60000;run.payload.phase='break';this.engine.pause(true);}break;}
+      case 'advance':{const before=s.blockIndex;this.engine.advance();if(before===3&&!run.payload.breakUsed){run.payload.breakUsed=true;run.payload.breakRemainingMs=5*60000;run.payload.phase='break';this.engine.pause(true);}break;}
       case 'complete-lesson':{
         if(!this.lessonReady())throw new Error('Finish the sections and the final check.');
         this.completeLesson(run);
@@ -337,11 +337,7 @@ export class EnglishController implements LearningController {
   private reachBoundary(){
     const run=this.snapshot(),attempt=this.current();
     if(!run||run.endedAt||run.status!=='active'||!attempt||run.payload.phase!=='lesson'||run.payload.extraPractice||run.payload.revisit||this.dayFor(run.dayKey).activeMs<this.targetMs(this.dayFor(run.dayKey)))return;
-    const block=run.payload.overtimeBlock??attempt.blockIndex;
-    const ready=block===Course.BLOCKS.length-1?this.lessonReady():this.engine.requirements(Course.BLOCKS[block].id);
-    if(!ready){run.payload.overtimeBlock=block;return;}
-    if(this.lessonReady()){this.completeLesson(run);this.closeRun(run,'completed');}
-    else this.closeRun(run,'partial');
+    run.payload.overtimeBlock??=attempt.blockIndex;
   }
   tick(milliseconds:number,activity:ActivityState){
     const run=this.snapshot();if(!run||run.endedAt||run.status!=='active')return;
@@ -363,11 +359,15 @@ export class EnglishController implements LearningController {
     this.changed();
   }
   finish(outcome:LearningOutcome){
-    const run=this.snapshot();if(!run||run.endedAt)return;const day=this.dayFor(run.dayKey);
+    const run=this.snapshot();if(!run||run.endedAt)return;
     if(outcome==='surrendered'&&!this.canExitEarly(run))throw new Error('“Finish early” is available after 15 active minutes.');
     if(outcome==='partial'&&(run.payload.revisit||run.payload.extraPractice)&&!this.canExitEarly(run))throw Error('Save and exit is available after 15 active minutes.');
     if((outcome==='completed'||outcome==='partial')&&!(run.payload.phase==='reinforcement'||run.payload.overtimeBlock!==undefined||run.payload.revisit||run.payload.extraPractice))throw new Error('Finish the lesson or use “Finish early”.');
     if(outcome==='completed'&&run.payload.phase!=='reinforcement')throw new Error('Save this lesson as unfinished.');
+    if(outcome==='partial'&&run.payload.overtimeBlock!==undefined&&this.lessonReady()){
+      this.completeLesson(run);
+      outcome='completed';
+    }
     this.closeRun(run,outcome);this.changed();
   }
   private ensurePractice(){

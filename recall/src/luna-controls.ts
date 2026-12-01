@@ -24,13 +24,20 @@ export function lunaControls(prefs: LunaPreferences, onChange: (value: LunaPrefe
     button.addEventListener('click', action);
     return button;
   };
-  const minimal = makeButton(english ? 'Concise' : 'Стисло', () => {
+  const conciseLabel = english ? 'Concise' : 'Стисло';
+  const minimal = makeButton(conciseLabel, () => {
     const active = minimal.getAttribute('aria-pressed') !== 'true';
-    minimal.setAttribute('aria-pressed', String(active));
+    showConciseState(active);
     onChange(lunaPreferences({limit: Number(limit.value), minimal: active}));
   });
+  function showConciseState(active: boolean) {
+    minimal.setAttribute('aria-pressed', String(active));
+    const state = english ? (active ? 'on' : 'off') : (active ? 'увімкнено' : 'вимкнено');
+    minimal.textContent = conciseLabel + ' · ' + state;
+  }
+  minimal.setAttribute('aria-label', conciseLabel);
   minimal.title = english ? 'Use the concise response style' : 'Стислі відповіді';
-  minimal.setAttribute('aria-pressed', String(prefs.minimal));
+  showConciseState(prefs.minimal);
   limit.addEventListener('change', () => onChange(lunaPreferences({limit: Number(limit.value), minimal: minimal.getAttribute('aria-pressed') === 'true'})));
   const clear = makeButton(english ? 'Clear chat' : 'Очистити чат', onClear);
   clear.dataset.lunaClear = '';

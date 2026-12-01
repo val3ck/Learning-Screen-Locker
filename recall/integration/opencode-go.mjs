@@ -13,6 +13,7 @@ function catalog(data){
       id:model.id,name:typeof model.name==='string'?model.name.slice(0,120):model.id,
       ...(reasoning?.supported===false?{efforts:[]}:
         Array.isArray(reasoning?.effort)?{efforts:reasoning.effort.filter(effort=>EFFORTS.includes(effort))}:{}),
+      ...(model.cost?.text?.input?.price===0&&model.cost?.text?.output?.price===0?{free:true}:{}),
       ...(Number.isSafeInteger(model.limit?.output)&&model.limit.output>0?{maxOutputTokens:model.limit.output}:{}),
     }];
   }).slice(0,300);

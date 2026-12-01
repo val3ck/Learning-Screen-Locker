@@ -1,6 +1,7 @@
 import {speakWithLuna} from '../electron/english-dialogue';
 import {isSpeakingDialogue} from '../src/modules/english/dialogue';
 import {renderAIBlock} from '../src/modules/english/ai-view';
+import {renderEnglishScreen} from '../src/modules/english/lesson-view';
 import {englishStudyTime} from '../src/core/study-statistics';
 import * as Learning from '../src/modules/english/vendor/learning';
 import P from '../integration/english-ai-prompts.cjs';
@@ -269,20 +270,37 @@ test('English: at most three short reviews, even if the last crosses 55 minutes'
   assert.equal(c.document.course.xp,100);assert.equal(c.snapshot()!.payload.practice,null);
   const paused=fixture().c;paused.snapshot()!.payload.phase='break';paused.snapshot()!.payload.breakRemainingMs=300000;credit(paused,300000);assert.equal(paused.day().activeMs,0);assert.equal(paused.snapshot()!.payload.phase,'lesson');
 });
-test('English: 55 minutes allow only the current unfinished block and save the next unfinished block',()=>{
+test('English: a passing grade at the time limit stays visible until Finish for today',()=>{
   const first=fixture();answer(first.c,'review-0','Saved answer');credit(first.c,15*60000-1);assert.throws(()=>first.c.finish('surrendered'));credit(first.c,1);first.c.finish('surrendered');assert.equal(first.c.day().dismissed,true);first.nextDay();first.c.start();assert.equal(first.c.day().activeMs,0);assert.equal(first.c.view().attempt!.answers['review-0'],'Saved answer');
-  const second=fixture();const c=second.c;answer(c,'review-0','Saved overtime draft');
-  credit(c,ENGLISH_TARGET_MS);assert.equal(c.snapshot()!.status,'active');assert.equal(c.snapshot()!.payload.overtimeBlock,0);
-  assert.throws(()=>c.dispatch({type:'select-block',value:'2'}));assert.equal(c.view().canFinish,true);
+  let now=at();const c=new EnglishController(newEnglishDocument(now),()=>now,()=>25);
+  c.start();
   for(let i=0;i<c.view().attempt!.reviews.length;i++)answer(c,'review-'+i,'I use this idea in a situation at work.');
-  assess(c,'review');assert.equal(c.snapshot()!.status,'partial');assert.equal(c.view().attempt!.blockIndex,1);
-  second.nextDay();c.start('daily');assert.equal(c.view().attempt!.blockIndex,1);assert.equal(c.day().activeMs,0);
-  assert.equal(c.view().attempt!.answers['review-0'],'I use this idea in a situation at work.');
+  assess(c,'review');c.dispatch({type:'advance'});
+  for(const [i,word] of c.view().lesson.vocabulary.entries())answer(c,'vocab-'+i,word.example);
+  credit(c,25*60000);assert.equal(c.snapshot()!.payload.overtimeBlock,1);
+  assert.throws(()=>c.dispatch({type:'select-block',value:'2'}));
+  assess(c,'vocabulary');
+  credit(c,60000);
+  assert.equal(c.snapshot()!.status,'active');assert.equal(c.view().attempt!.blockIndex,1);
+  assert.equal(c.view().canFinish,true);assert.equal(c.view().canAdvance,true);
+  const screen=renderEnglishScreen(c.view(),'',new Map());
+  assert.match(screen,/25:00 \/ 25:00/);
+  assert.match(screen,/Test estimate\.[\s\S]*data-en-action="save-and-exit"[^>]*>Finish for today/);
+  assert.doesNotMatch(screen,/data-en-action="advance"/);
+  assert.throws(()=>c.dispatch({type:'advance'}),/Finish for today/);
+  c.dispatch({type:'save-and-exit'});
+  assert.equal(c.snapshot()!.status,'partial');assert.equal(c.day().fulfilled,true);
+  assert.equal(c.view().attempt!.blockIndex,2);
+  now=new Date(now.getTime()+86400000);c.start('daily');
+  assert.equal(c.view().attempt!.blockIndex,2);assert.equal(c.day().activeMs,0);
+  assert.equal(c.view().attempt!.answers['vocab-0'],c.view().lesson.vocabulary[0].example);
 });
-test('English: a ready block closes at the boundary and completed reinforcement can finish early',()=>{
+test('English: an already checked block stays on screen at the limit and completed reinforcement can finish early',()=>{
   const {c}=fixture();
   for(let i=0;i<c.view().attempt!.reviews.length;i++)answer(c,'review-'+i,'I use this idea in a situation at work.');
   assess(c,'review');credit(c,ENGLISH_TARGET_MS);
+  assert.equal(c.snapshot()!.status,'active');assert.equal(c.view().attempt!.blockIndex,0);
+  c.dispatch({type:'save-and-exit'});
   assert.equal(c.snapshot()!.status,'partial');assert.equal(c.view().attempt!.blockIndex,1);
   const early=fixture().c;completeLesson(early);early.dispatch({type:'save-and-exit'});
   assert.equal(early.snapshot()!.status,'completed');assert.equal(early.day().fulfilled,true);

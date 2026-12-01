@@ -221,3 +221,48 @@ test('Shared routing sends each provider its own effort in the configured fallba
  assert.equal(course.efforts.openai,'low');
  assert.equal(ai.config().efforts['opencode-go'],'high');
 });
+
+test('Provider ranks keep each chosen model and effort; exhausted Go starts the next configured route',async t=>{
+ const ai=fixture();
+ t.after(()=>fs.rmSync(ai.root,{recursive:true,force:true}));
+ ai.autoGoCheck=true;
+ ai.save({provider:'opencode-go',key:'oc_sk_fixture_go'});
+ ai.save({provider:'gemini',key:'fixture_gemini'});
+ ai.save({order:['opencode-go','xai','gemini','openai','openrouter','groq'],routes:{
+  'opencode-go':{model:'opencode-go/gpt-6-luna',effort:'xhigh'},
+  gemini:{model:'gemini-3-pro',effort:'medium'},
+ }});
+ assert.equal(ai.config().models.gemini,'gemini-3-pro');
+ assert.equal(ai.config().efforts.gemini,undefined);
+ assert.equal(ai.config().efforts['opencode-go'],'xhigh');
+ let status='rate-limited';
+ const calls:string[]=[];
+ ai.fetch=async(url:string,request:RequestInit)=>{
+  if(url.endsWith('/usage'))return Response.json({usage:{weekly:{status,percent:status==='ok'?20:100}}});
+  if(url.endsWith('/models'))return Response.json({data:[
+   {id:'gpt-6-luna',type:'chat',capabilities:{reasoning:{effort:['low','xhigh']}}},
+   {id:'free-chat',type:'chat',cost:{text:{input:{price:0},output:{price:0}}},capabilities:{reasoning:{supported:false}}},
+  ]});
+  calls.push(url);
+  if(url.includes('opencode.ai')){
+   const payload=JSON.parse(String(request.body));
+   assert.equal(payload.reasoning,undefined);
+   return Response.json({status:'completed',output:[{type:'message',content:[{type:'output_text',text:'{"ok":true}'}]}]});
+  }
+  assert.match(url,/gemini-3-pro/);
+  const payload=JSON.parse(String(request.body));
+  assert.equal(payload.generationConfig.thinkingConfig,undefined);
+  return Response.json({candidates:[{content:{parts:[{text:'{"ok":true}'}]}}]});
+ };
+ const run=()=>ai.chain(async(id:string,c:any)=>({data:await ai.generate(id,{system:'Return JSON only.',user:'Test.'},c)}));
+ const first=await run();
+ assert.deepEqual(first.routing.attempts.map((attempt:any)=>attempt.reason),['quota']);
+ assert.equal(first.routing.selected.provider,'gemini');
+ assert.equal(calls.length,1);
+ ai.save({routes:{'opencode-go':{model:'free-chat',effort:'high'}}});
+ assert.equal((await run()).routing.selected.provider,'opencode-go');
+ assert.equal(calls.length,2);
+ status='ok';
+ await ai.goAccess(undefined,true);
+ assert.equal((await ai.goAccess()).status,'available');
+});

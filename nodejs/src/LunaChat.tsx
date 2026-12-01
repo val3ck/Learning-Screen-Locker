@@ -59,11 +59,6 @@ function restoreHistory(lessonId: string, remember: boolean) {
   return history;
 }
 
-function detectBtwPrefix(text: string): { hasPrefix: boolean; cleanText: string } {
-  const parsed=lunaQuestion(text,'');
-  return {hasPrefix:parsed.btw,cleanText:parsed.question};
-}
-
 export function ChatModelMark({identity,demo=false}:{identity:ChatIdentity;demo?:boolean}){
   return <span className="chat-model-mark" style={{'--chat-hue':identity.hue} as CSSProperties}>
     <span className="chat-model-icon" aria-hidden="true">{identity.icon}</span>{identity.name}{demo?' · демо':''}
@@ -124,8 +119,8 @@ export function LunaChat({
     setTabs(tabs => ({ ...tabs, [section]: { ...tabs[section], ...patch } }));
   };
 
-  const prefixInfo = detectBtwPrefix(current.draft);
-  const isBtwActive = current.btwMode || prefixInfo.hasPrefix;
+  const draft = lunaQuestion(current.draft, '');
+  const isBtwActive = current.btwMode || draft.btw;
 
   useEffect(() => {
     if (open && logRef.current) {
@@ -135,22 +130,15 @@ export function LunaChat({
 
   function handleToggleBtw() {
     if (pendingQuestion) return;
-    if (prefixInfo.hasPrefix) {
-      updateCurrent({ btwMode: false, draft: prefixInfo.cleanText });
-    } else {
-      updateCurrent({ btwMode: !current.btwMode });
-    }
+    updateCurrent({ btwMode: !isBtwActive, draft: draft.btw ? draft.question : current.draft });
     setTimeout(() => textareaRef.current?.focus({ preventScroll: true }), 0);
   }
 
-  async function submitQuestion(overrideQuestion?: string, forceBtw?: boolean) {
+  async function submitQuestion(reviewQuestion?: string) {
     if (pendingQuestion) return;
-    const raw = (overrideQuestion ?? current.draft).trim();
-    const parsedPrefix = detectBtwPrefix(raw);
-    const btw = forceBtw ?? (current.btwMode || parsedPrefix.hasPrefix);
-    const effectiveQuestion = parsedPrefix.hasPrefix
-      ? parsedPrefix.cleanText.trim() || 'Розкажи короткий інженерний інсайт «до речі» (/бтв): як ця тема працює під капотом у Node.js / V8 і на чому часто ловляться розробники?'
-      : raw || (btw ? 'Розкажи короткий інженерний інсайт «до речі» (/бтв): як ця тема працює під капотом у Node.js / V8 і на чому часто ловляться розробники?' : '');
+    const parsed = lunaQuestion(reviewQuestion ?? current.draft, '');
+    const btw = reviewQuestion === undefined && (current.btwMode || parsed.btw);
+    const effectiveQuestion = parsed.question;
 
     if (!effectiveQuestion) return;
 
@@ -161,9 +149,7 @@ export function LunaChat({
       let provider:string|undefined;
       let model = configuredModel;
 
-      const payloadQuestion = btw && !/^\/(?:btw|бтв)(?=\s|$)/iu.test(raw)
-        ? `/бтв ${effectiveQuestion}`
-        : raw || `/бтв ${effectiveQuestion}`;
+      const payloadQuestion = btw ? `/бтв ${effectiveQuestion}` : effectiveQuestion;
 
       const luna:LunaOptions={...prefs,history:btw?[]:messages.slice(1-prefs.limit).map(message=>
         message.role==='user'?{role:'user',text:message.question.slice(0,450)}:{role:'assistant',text:message.answer.slice(0,450)}
@@ -291,7 +277,8 @@ export function LunaChat({
                 type="button"
                 className={`node-chat-btw-btn ${isBtwActive ? 'active' : ''}`}
                 aria-pressed={isBtwActive}
-                title="Побічне питання (/бтв) поза основною історією"
+                title="Побічне запитання поза основною історією"
+                disabled={!!pendingQuestion}
                 onClick={handleToggleBtw}
               >
                 /бтв
@@ -319,14 +306,13 @@ export function LunaChat({
                 updateCurrent({...emptyConversation(), model: undefined});
                 setHistory(history => ({ ...history, [section]: [] }));
               }}>Очистити чат</button>
-              <button type="button" className="node-chat-chip" aria-pressed={prefs.minimal} onClick={()=>savePreferences({...prefs,minimal:!prefs.minimal})}>Стисло</button>
+              <button type="button" className="node-chat-chip" aria-label="Стисло" aria-pressed={prefs.minimal}
+                onClick={()=>savePreferences({...prefs,minimal:!prefs.minimal})}>
+                Стисло · {prefs.minimal ? 'увімкнено' : 'вимкнено'}
+              </button>
             </div>
             <p className="node-chat-note">
-              Історія тримає останні <b>{prefs.limit} повідомлень</b> цієї вкладки. Натисни{' '}
-              <button type="button" className="node-chat-inline-btw" onClick={handleToggleBtw}>
-                /бтв
-              </button>{' '}
-              для побічного питання поза контекстом основної гілки.
+              Останні <b>{prefs.limit} повідомлень</b> цієї вкладки.
             </p>
 
             { displayedMessages.length > 0 && (
@@ -348,14 +334,14 @@ export function LunaChat({
             )}
 
             {(current.btwCard || (pendingQuestion && pendingBtw)) && (
-              <aside className="node-chat-btw-card" aria-label="Відповідь /бтв поза основною історією">
+              <aside className="node-chat-btw-card" aria-label="Відповідь на побічне запитання">
                 <div className="node-chat-btw-top">
-                  <span className="node-chat-btw-badge">/btw · До речі</span>
+                  <span className="node-chat-btw-badge">До речі</span>
                   {current.btwCard && !pendingQuestion && (
                     <button
                       type="button"
                       className="node-chat-btw-dismiss"
-                      aria-label="Закрити підказку /бтв"
+                      aria-label="Закрити побічну відповідь"
                       onClick={() => updateCurrent({ btwCard: null })}
                     >
                       ×
@@ -379,29 +365,9 @@ export function LunaChat({
                 void submitQuestion();
               }}
             >
-              <div className="node-chat-label-row">
-                <label htmlFor="node-chat-question">
-                  {isBtwActive ? 'Побічне запитання (/бтв)' : 'Твоє запитання'}
-                </label>
-                <div className="node-chat-quick-chips">
-                  <button
-                    type="button"
-                    className={`node-chat-chip ${isBtwActive ? 'active' : ''}`}
-                    onClick={handleToggleBtw}
-                  >
-                    {isBtwActive ? '✓ /бтв увімкнено' : '+ /бтв'}
-                  </button>
-                  <button
-                    type="button"
-                    className="node-chat-chip"
-                    disabled={!!pendingQuestion}
-                    title="Миттєвий інженерний факт /бтв по темі уроку без зміни історії"
-                    onClick={() => void submitQuestion('', true)}
-                  >
-                    ⚡ /бтв інсайт
-                  </button>
-                </div>
-              </div>
+              <label className="node-chat-question-label" htmlFor="node-chat-question">
+                {isBtwActive ? 'Побічне запитання' : 'Твоє запитання'}
+              </label>
 
               <textarea
                 ref={textareaRef}
@@ -417,11 +383,6 @@ export function LunaChat({
                     void submitQuestion();
                   }
                 }}
-                placeholder={
-                  isBtwActive
-                    ? 'Побічне питання (/бтв) або залиш порожнім і натисни Запитати для інсайту…'
-                    : 'Наприклад: чому тут проміс блокує чергу або як почати практику?'
-                }
               />
 
               <details className="node-chat-code-details" open={section === 'practice' || undefined}>
@@ -436,7 +397,7 @@ export function LunaChat({
                   placeholder="Встав код, власні тести або стек помилки…"
                 />
                 <button type="button" className="button secondary" disabled={!!pendingQuestion || !current.code.trim()}
-                  onClick={() => void submitQuestion('Зроби рев’ю мого коду й доданих тестів. Назви один конкретний фрагмент, який варто спростити, і поясни чому. Окремо підкажи, який граничний випадок варто перевірити, щоб зберегти поведінку. Якщо все читається добре, скажи це. Не переписуй розв’язок і не стверджуй, що запускав тести.', false)}>
+                  onClick={() => void submitQuestion('Зроби рев’ю мого коду й доданих тестів. Назви один конкретний фрагмент, який варто спростити, і поясни чому. Окремо підкажи, який граничний випадок варто перевірити, щоб зберегти поведінку. Якщо все читається добре, скажи це. Не переписуй розв’язок і не стверджуй, що запускав тести.')}>
                   Переглянути мій код
                 </button>
               </details>
@@ -450,9 +411,9 @@ export function LunaChat({
                   type="submit"
                   title="Enter — надіслати · Shift+Enter — новий рядок"
                   aria-keyshortcuts="Enter"
-                  disabled={!!pendingQuestion || (!current.draft.trim() && !isBtwActive)}
+                  disabled={!!pendingQuestion || !draft.question}
                 >
-                  {isBtwActive ? 'Запитати /бтв' : 'Запитати'}
+                  Запитати
                 </button>
               </div>
             </form>

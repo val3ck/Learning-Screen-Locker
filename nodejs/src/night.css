@@ -168,22 +168,6 @@
   color: #a4b7a9;
 }
 
-.node-chat-inline-btw {
-  display: inline-block;
-  padding: 1px 6px;
-  border-radius: 5px;
-  border: 1px solid #486b58;
-  background: #1f2d26;
-  color: #b7e4c7;
-  font: 600 0.74rem/1.2 'Cascadia Mono', 'Consolas', monospace;
-  cursor: pointer;
-}
-
-.node-chat-inline-btw:hover {
-  background: #2b6a4e;
-  color: #ffffff;
-}
-
 .node-chat-messages {
   display: grid;
   gap: 8px;
@@ -264,16 +248,9 @@
   color: #eef6f0;
 }
 
-.node-chat-label-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 6px;
+.node-chat-question-label {
+  display: block;
   margin-bottom: 6px;
-}
-
-.node-chat-label-row label {
   font-size: 0.82rem;
   font-weight: 600;
   color: #d6e4da;
@@ -297,7 +274,7 @@
 }
 
 .node-chat-chip:hover,
-.node-chat-chip.active {
+.node-chat-chip[aria-pressed="true"] {
   background: #295c44;
   border-color: #65c695;
   color: #ffffff;

@@ -30,7 +30,7 @@
 .tutor-luna textarea { width: 100%; box-sizing: border-box; resize: vertical; display: block; margin-top: .3rem; }
 .tutor-luna-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; }
 .tutor-luna-actions label { display: inline-flex; align-items: center; gap: .3rem; }
-.tutor-luna-actions [data-chat="minimal"][aria-pressed="false"] { opacity: .65; }
+.tutor-luna-actions [data-chat="minimal"][aria-pressed="true"] { background: color-mix(in srgb, currentColor 12%, transparent); }
 .tutor-luna-actions button { font-size: .8em; }
 .tutor-luna-status { font-size: .85em; }
 

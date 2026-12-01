@@ -16,7 +16,7 @@ export function tutorChat(context, onName, {rememberScopes=false}={}) {
         <button type="button" data-chat="btw">/btw</button>
         <label>Контекст <select aria-label="Кількість повідомлень у контексті"></select></label>
         <button type="button" data-chat="clear">Очистити чат</button>
-        <button type="button" data-chat="minimal" title="Стислі відповіді" aria-pressed="true">Стисло</button>
+        <button type="button" data-chat="minimal" title="Стислі відповіді" aria-label="Стисло" aria-pressed="true">Стисло · увімкнено</button>
         <button type="submit" title="Enter — надіслати · Shift+Enter — новий рядок" aria-keyshortcuts="Enter">Запитати</button>
       </div>
       <p class="tutor-luna-status" role="status"></p>
@@ -74,6 +74,7 @@ export function tutorChat(context, onName, {rememberScopes=false}={}) {
     updateName();
     limit.value = String(prefs.limit);
     concise.setAttribute('aria-pressed', String(prefs.minimal));
+    concise.textContent = 'Стисло · ' + (prefs.minimal ? 'увімкнено' : 'вимкнено');
     showLog();
   }
 

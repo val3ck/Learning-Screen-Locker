@@ -101,7 +101,7 @@ export class NodeNightAI {
     const request = (url: string, options: RequestInit) => fetch(url, {
       ...options, signal: options.signal??AbortSignal.timeout(15_000),
     });
-    this.sharedClient = new AI.EnglishAI({ statisticsPath: store.root, env: {}, fetchImpl: request });
+    this.sharedClient = new AI.EnglishAI({ statisticsPath: store.root, env: {}, goSource: this.englishAI, fetchImpl: request });
     this.sharedClient.budgetFile = () => this.englishAI.budgetFile();
     this.ownClient = new AI.EnglishAI({ statisticsPath: store.root, env: {}, fetchImpl: request });
     this.ownClient.budgetFile = () => path.join(store.root, 'modules', 'nodejs', 'openai-daily-usage.json');
