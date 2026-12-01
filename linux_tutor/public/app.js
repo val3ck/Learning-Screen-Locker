@@ -2,10 +2,16 @@ const token=location.hash.slice(1);
 const root=document.querySelector('#course');
 const session=window.recallLinuxSession;
 const drafts=new Map();
+const workspaces=new Map();
+const positions=new Map();
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const excerpt=value=>String(value??'').trim().slice(0,160)||'Порожній вивід';
 let view,selected,report,working=false,polling=false,terminalSelected=false,changingDistro=false;
 const current=()=>view?.lessons.find(lesson=>lesson.id===selected);
+const workspace=()=>workspaces.get(selected);
+const position=()=>positions.get(selected)??0;
+const quote=value=>"'"+value.replaceAll("'","'\"'\"'")+"'";
+const needsLab=id=>['processes','http','service','incident'].includes(id);
 const notice=message=>{const node=root.querySelector('#notice');if(node)node.textContent=message;};
 const errorText=error=>error.message.replace(/^Error invoking remote method .*?: Error: /,'');
 let terminalText='Вибери вікно WSL для обліку часу.';
@@ -19,12 +25,35 @@ async function api(action,extra={}){
   return body;
 }
 
+function guideSteps(){
+  const lesson=current(), lab=workspace();
+  return [
+    {title:'Підготуй навчальні файли',
+      instruction:lesson.id==='shell'
+        ?'Recall створить навчальний README.txt у твоєму WSL. README.md у папці з кодом тренажера належить самому проєкту.'
+        :'Recall підготує файли для цієї вправи у твоєму WSL.'},
+    {title:'Перейди в папку вправи',
+      instruction:'Виконай команду в терміналі WSL. cd змінює поточну папку. Лапки зберігають шлях з пробілами як один аргумент.',
+      command:lab?'cd '+quote(lab.folder):'',
+      expected:'При успішному переході cd нічого не друкує.'},
+    ...lesson.steps,
+  ];
+}
 function tutorContext(){
+  const step=guideSteps()[position()], lab=workspace();
   const failures=report?.checks?.filter(row=>!row.passed).slice(0,3)
     .map(row=>`${row.name}: очікували ${row.expected}; отримали ${row.actual}`).join('\n');
   const source=report?.source;
-  return {id:selected,text:[current().title,current().task,failures?.slice(0,1800),
-    source?'Перевірене рішення\n'+source.slice(0,2600):''].filter(Boolean).join('\n').slice(0,5000)};
+  return {id:selected,text:[current().title,'Мета вправи: '+current().task,
+    lab?`Підготовлена папка: ${lab.folder}. WSL: ${view.distro}. Користувач WSL: ${lab.user}. Навчальні файли: ${lab.files.join(', ')||'без вхідних файлів'}.`
+      :'Курс ще не підтвердив підготовку файлів. Перший крок: натиснути «Підготувати файли» в Recall. Проєктний README.md не є навчальним файлом.',
+    `Поточний крок: ${step.title}\n${step.instruction}`,
+    step.command?'Команда для поточного кроку: '+step.command:'',
+    step.expected?'Що очікувати: '+step.expected:'',
+    failures?.slice(0,1500),report?.technical?report.message:'',
+    source?'Перевірений код:\n'+source.slice(0,1600):'',
+    drafts.get(selected)?'Поточна чернетка команди:\n'+drafts.get(selected).slice(0,800):'',
+  ].filter(Boolean).join('\n').slice(0,5000)};
 }
 function syncTutor(){
   if(session&&current())void session.context(tutorContext()).catch(()=>{});
@@ -61,26 +90,62 @@ function setupMarkup(){
   return `<section class="setup-screen" aria-labelledby="screen-title">
     <div class="terminal-mark" aria-hidden="true">$_</div>
     <h1 id="screen-title">${changingDistro?'Налаштування WSL':'Підключення WSL'}</h1>
-    <p class="intro">Підключи свій дистрибутив, щоб запускати тести й здавати вправи з термінала.</p>
+    <p class="intro">Вибери Linux, у якому будеш практикуватися. Recall підготує окрему папку для кожної вправи.</p>
     <ol class="setup-steps">
-      <li><strong>Відкрий WSL</strong><p>У Windows Terminal виконай <code>wsl</code>. Для конкретного дистрибутива використовуй <code>wsl -d ІМʼЯ</code>.</p></li>
       <li><strong>Знайди дистрибутив</strong><div class="actions">
         <button type="button" id="find-distros">Знайти WSL</button>
         <label ${distroChoices.length?'':'hidden'}>Дистрибутив
           <select id="distros">${distroChoices.map(name=>`<option ${name===view.distro?'selected':''}>${escape(name)}</option>`).join('')}</select>
         </label>
       </div></li>
-      <li><strong>Підключи CLI курсу</strong><p>Це додасть команди <code>recall test</code> і <code>recall submit</code> до вибраного WSL.</p>
-        <button type="button" class="primary" id="install-cli" ${distroChoices.length?'':'disabled'}>Підключити CLI</button></li>
+      <li><strong>Підключи дистрибутив</strong><p>На початку вправи Recall покаже, як відкрити саме цей Linux у терміналі.</p>
+        <button type="button" class="primary" id="install-cli" ${distroChoices.length?'':'disabled'}>Підключити WSL</button></li>
     </ol>
     <p id="notice" role="status"></p>
     ${view.distro?'<button type="button" id="back-to-lesson">Повернутися до уроку</button>':''}
   </section>`;
 }
+function guideMarkup(){
+  const steps=guideSteps(), index=position(), step=steps[index], lab=workspace();
+  const launcher=lab?`wsl -d '${view.distro}' -u '${lab.user.replaceAll("'", "''")}'`:'';
+  return `<section class="task guide" aria-labelledby="task-heading">
+    <p class="guide-count">Крок ${index+1} із ${steps.length}</p>
+    <h2 id="task-heading" tabindex="-1">${escape(step.title)}</h2><p>${escape(step.instruction)}</p>
+    ${step.command?`<div class="step-command"><pre id="step-command" aria-label="Команда в WSL">${escape(step.command)}</pre>
+      <button type="button" data-copy="step-command">Скопіювати</button></div>`:''}
+    ${index===1?`<details><summary>Як відкрити потрібний WSL</summary>
+      <p>Відкрий вкладку PowerShell у Windows Terminal. Запусти команду нижче, потім введи cd з цього кроку.</p>
+      <div class="step-command"><pre id="wsl-command">${escape(launcher)}</pre><button type="button" data-copy="wsl-command">Скопіювати</button></div>
+      <p>У Windows Terminal можна тримати Recall і цей термінал поруч. Кнопка «Вибрати вікно WSL» зарахує час роботи в терміналі.</p></details>`:''}
+    ${step.expected?`<details class="expected-output" open><summary>Що має вийти</summary><p>${escape(step.expected)}</p></details>`:''}
+    <div class="guide-actions actions">
+      ${index>0?'<button type="button" id="guide-back">← Назад</button>':''}
+      ${index===0?`<button type="button" class="primary" id="prepare">${lab?'Перевірити файли':'Підготувати файли'}</button>`:''}
+      ${lab&&index<steps.length-1&&index>0?'<button type="button" class="primary" id="guide-next">Далі →</button>':''}
+      ${session?'<button type="button" id="tutor-toggle" class="tutor-toggle" aria-haspopup="dialog">Запитати Luna ↗</button>':''}
+    </div>
+  </section>`;
+}
+
+function wslMarkup(lesson){
+  const lab=workspace(), inline=lesson.kind==='command';
+  if(!lab)return '';
+  const cli=quote(lab.cli);
+  return `<details class="cli-option">
+    <summary>Здача через CLI</summary>
+    <p>Виконуй по одній команді в терміналі WSL. ${inline?'Заміни «команда» на свій рядок Bash у лапках.':'Спочатку збережи свої команди в solution.sh.'}</p>
+    <ol>
+      <li>Запусти локальні тести.<pre>${escape(cli+' test '+lesson.id+(inline?" 'команда'":''))}</pre></li>
+      <li>Після успішних тестів здай результат.<pre>${escape(cli+' submit '+lesson.id)}</pre></li>
+      <li>Повернись у Recall. <button type="button" id="import">Забрати з WSL</button></li>
+    </ol>
+  </details>`;
+}
+
 function lessonMarkup(lesson){
-  const inline=lesson.kind==='command';
+  const inline=lesson.kind==='command', lab=workspace();
   const done=view.lessons.filter(row=>row.passed).length;
-  const commands=['export PATH="$HOME/.local/lib/recall-linux:$PATH"','cd "$(recall start '+selected+')"','recall lab '+selected].join('\n');
+  const atReview=position()===guideSteps().length-1;
   return `<header class="lesson-toolbar">
     <label class="lesson-picker">Заняття
       <select id="lesson">${view.lessons.map((row,index)=>`<option value="${escape(row.id)}" ${row.id===selected?'selected':''} ${index>view.available?'disabled':''}>
@@ -99,31 +164,24 @@ function lessonMarkup(lesson){
   </div>
   <section class="lesson-intro">
     <h1 id="screen-title" tabindex="-1">${escape(lesson.title)}</h1>
-    <p>${escape(lesson.concept)}</p>
-    <details><summary>Короткий приклад</summary><pre>${escape(lesson.example)}</pre></details>
+    <p>${escape(lesson.id==='shell'?lesson.concept:lesson.task)}</p>
   </section>
-  <section class="task" aria-labelledby="task-heading">
-    <h2 id="task-heading">Твоя задача</h2><p>${escape(lesson.task)}</p>
-    ${session?'<button type="button" id="tutor-toggle" class="tutor-toggle" aria-haspopup="dialog">Запитати Luna ↗</button>':''}
-  </section>
-  <div class="submission">
-    <section class="submission-card">
-      <h2>Здати з WSL</h2>
-      <p>Після <code>recall submit</code> забери результат нижче.</p>
-      <button type="button" id="import">Забрати з WSL</button>
-      <details ${inline?'':'open'}><summary>Команди для цієї вправи</summary>
-        <pre>${escape(commands)}</pre><p>Збережи кроки в <code>solution.sh</code> і вийди з лабораторії через <code>exit</code>.</p>
-        <pre>${escape('recall test '+selected+'\nrecall submit '+selected)}</pre>
-      </details>
-    </section>
-    ${inline?`<section class="submission-card">
-      <h2><label for="solution">Вставити команду</label></h2>
-      <textarea id="solution" rows="2" spellcheck="false" maxlength="24000" placeholder="Один рядок Bash">${escape(drafts.get(selected))}</textarea>
-      <div class="actions"><button type="button" id="test">Локальні тести</button>
+  ${guideMarkup()}
+  <p id="notice" role="status"></p>
+  ${lab&&needsLab(lesson.id)&&position()>=2?`<details class="lab-option" ${position()===2?'open':''}>
+    <summary>Запуск навчальної лабораторії</summary>
+    <p>Ця команда відкриє окрему оболонку з процесами вправи. Заверши її через exit, коли законспектуєш або збережеш своє рішення.</p>
+    <div class="step-command"><pre id="lab-command">${escape(quote(lab.cli)+' lab '+lesson.id)}</pre><button type="button" data-copy="lab-command">Скопіювати</button></div>
+  </details>`:''}
+  ${lab&&atReview?`<section class="submission-card" aria-labelledby="submission-title">
+    <h2 id="submission-title">${inline?'<label for="solution">Встав команду з WSL</label>':'Перевір solution.sh із WSL'}</h2>
+    ${inline?`<textarea id="solution" rows="2" spellcheck="false" maxlength="24000" placeholder="Один рядок Bash">${escape(drafts.get(selected))}</textarea>`:
+        `<p>Відкрий <code>${escape(lab.folder+'/solution.sh')}</code> у текстовому редакторі. Запиши команди, які відтворюють твоє рішення, і збережи файл. Recall запустить скрипт із новими навчальними даними.</p>`}
+    <div class="actions"><button type="button" id="test">Локальні тести</button>
       <button type="button" class="primary" id="submit">Перевірити й здати</button></div>
-    </section>`:''}
-  </div>
-  <p id="notice" role="status"></p><div id="report-area" aria-live="polite">${reportMarkup()}</div>`;
+    ${wslMarkup(lesson)}
+  </section>`:''}
+  <div id="report-area" aria-live="polite">${reportMarkup()}</div>`;
 }
 function selectLesson(id){
   selected=id;
@@ -150,14 +208,47 @@ function bindReport(){
   const next=root.querySelector('#next-lesson');
   if(next)next.onclick=()=>selectLesson(view.lessons[view.lessons.findIndex(row=>row.id===selected)+1].id);
 }
+function showGuide(index){
+  positions.set(selected,index);
+  render();
+  root.querySelector('#task-heading').focus();
+}
+async function copyCommand(id){
+  const command=root.querySelector('#'+id);
+  try{
+    await navigator.clipboard.writeText(command.textContent);
+    notice('Команду скопійовано.');
+  }catch{
+    const selected=window.getSelection();
+    const range=document.createRange();
+    range.selectNodeContents(command);
+    selected.removeAllRanges();
+    selected.addRange(range);
+    notice('Команду виділено. Натисни Ctrl+C.');
+  }
+}
 function bindLesson(){
   root.querySelector('#lesson').onchange=event=>selectLesson(event.target.value);
   root.querySelector('#change-distro').onclick=()=>{changingDistro=true;render();root.querySelector('#find-distros').focus();};
-  root.querySelector('#import').onclick=()=>run('import',{id:selected});
+  for(const [id,handler] of [
+    ['prepare',()=>run('prepare',{id:selected})],
+    ['guide-back',()=>showGuide(position()-1)],
+    ['guide-next',()=>showGuide(position()+1)],
+    ['import',()=>run('import',{id:selected})],
+  ]){
+    const button=root.querySelector('#'+id);
+    if(button)button.onclick=handler;
+  }
+  for(const button of root.querySelectorAll('[data-copy]'))button.onclick=()=>void copyCommand(button.dataset.copy);
   const answer=root.querySelector('#solution');
   if(answer){
     answer.oninput=()=>drafts.set(selected,answer.value);
-    for(const action of ['test','submit'])root.querySelector('#'+action).onclick=()=>run(action,{id:selected,source:answer.value.trim()});
+    answer.onblur=syncTutor;
+  }
+  for(const action of ['test','submit']){
+    const button=root.querySelector('#'+action);
+    if(button)button.onclick=()=>answer?run(action,{id:selected,source:answer.value.trim()}):
+      run(action+'-file',{id:selected});
   }
   if(session){
     root.querySelector('#terminal').onclick=async()=>{
@@ -199,12 +290,23 @@ async function run(action,options){
       if(distroChoices.length)root.querySelector('#distros').focus();
       else notice('Дистрибутив WSL не знайдено. Відкрий свій Linux і повтори пошук.');
     }else if(action==='install'){
-      notice('Підключаємо CLI до WSL…');
+      notice('Підключаємо WSL…');
+      const previousDistro=view.distro;
       view=await api(action,options);
+      if(view.distro!==previousDistro){
+        workspaces.clear();
+        positions.clear();
+      }
       changingDistro=false;
       render();
-      notice('CLI підключено.');
+      notice('WSL підключено.');
       root.querySelector('#screen-title').focus();
+    }else if(action==='prepare'){
+      notice('Готуємо файли у WSL…');
+      const lab=await api(action,options);
+      workspaces.set(selected,lab);
+      showGuide(1);
+      notice(lab.files.includes('README.txt')?'README.txt готовий у навчальній папці.':'Навчальну папку підготовлено.');
     }else{
       notice('Перевіряємо у WSL…');
       showReport(await api(action,options),true);

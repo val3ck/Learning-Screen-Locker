@@ -4,8 +4,10 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import pwd
 import re
 import resource
+import shlex
 import shutil
 import stat
 import subprocess
@@ -265,30 +267,60 @@ def show_result(outcome):
             print("  Отримали:  " + row["actual"])
 
 
+def lab_path(key):
+    if LESSONS.is_symlink():
+        raise ValueError("Каталог recall-labs має бути звичайною папкою.")
+    work = LESSONS / lesson_id(key)
+    if work.is_symlink() or (work.exists() and not work.is_dir()):
+        raise ValueError("Навчальний каталог має бути звичайною папкою.")
+    return work
+
+
+def prepare_workspace(key, files):
+    work = lab_path(key)
+    work.mkdir(parents=True, exist_ok=True)
+    entries = {"solution.sh": {"text": "#!/usr/bin/env bash\n\n", "mode": "600"}, **files}
+    for name, spec in entries.items():
+        target = fixture_path(work, name)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if target.exists():
+            if not target.is_file():
+                raise ValueError("Очікується навчальний файл: " + name)
+            continue
+        with tempfile.NamedTemporaryFile(dir=target.parent) as draft:
+            draft.write((spec if isinstance(spec, str) else spec["text"]).encode("utf-8"))
+            draft.flush()
+            os.fchmod(draft.fileno(), int("644" if isinstance(spec, str) else spec.get("mode", "644"), 8))
+            try:
+                os.link(draft.name, target)
+            except FileExistsError:
+                if target.is_symlink() or not target.is_file():
+                    raise ValueError("Очікується навчальний файл: " + name)
+    return work
+
+
+def prepare(payload):
+    installation = install(payload)
+    files = payload["files"]
+    work = prepare_workspace(payload["id"], files)
+    return {"folder": str(work), "files": list(files), "cli": installation["cli"],
+            "user": pwd.getpwuid(os.getuid()).pw_name}
+
+
+def cli_hint(action, key):
+    return shlex.quote(str(INSTALL / "recall")) + " " + action + " " + key
+
+
 def cli(action, key, *rest):
     lesson = public_lab(key)
-    work = LESSONS / key
+    work = lab_path(key)
     solution = work / "solution.sh"
     if action == "start":
-        LESSONS.mkdir(parents=True, exist_ok=True)
-        if not work.exists():
-            with tempfile.TemporaryDirectory(dir=LESSONS) as draft:
-                prepared = Path(draft) / "home"
-                prepared.mkdir()
-                fixture_files(prepared, lesson["visible"][0]["files"])
-                atomic(prepared / "solution.sh", b"#!/usr/bin/env bash\n\n")
-                try:
-                    prepared.rename(work)
-                except OSError:
-                    if not work.is_dir() or work.is_symlink():
-                        raise
-        if not work.is_dir() or work.is_symlink():
-            raise ValueError("Навчальний каталог має бути звичайною папкою.")
-        print(work)
+        print(prepare_workspace(key, lesson["visible"][0]["files"]))
         return 0
     if action == "lab":
         if not work.is_dir() or work.is_symlink():
-            raise ValueError("Спочатку запусти recall start " + key)
+            raise ValueError("Спочатку запусти " + cli_hint("start", key))
         with tempfile.TemporaryDirectory() as tmp:
             return launch(Path(tmp), work, lesson["visible"][0], interactive=True)
     checked = BASE / "checked" / (key + ".json")
@@ -304,16 +336,16 @@ def cli(action, key, *rest):
         if not outcome["passed"]:
             return 1
         save_json(checked, {"source": source, "inline": bool(rest), "revision": lesson["revision"]})
-        print("Локальні тести пройшли. Тепер recall submit " + key)
+        print("Локальні тести пройшли. Тепер " + cli_hint("submit", key))
         return 0
     if action == "submit":
         if rest:
-            raise ValueError("Подай рішення командою recall submit " + key)
+            raise ValueError("Подай рішення командою " + cli_hint("submit", key))
         draft = json.loads(bounded(checked, MAX_SOURCE * 5))
         if draft["revision"] != lesson["revision"]:
-            raise ValueError("Тести оновились. Запусти recall test " + key)
+            raise ValueError("Тести оновились. Запусти " + cli_hint("test", key))
         if not draft["inline"] and draft["source"] != bounded(solution, MAX_SOURCE).decode():
-            raise ValueError("Рішення змінилося. Запусти recall test " + key)
+            raise ValueError("Рішення змінилося. Запусти " + cli_hint("test", key))
         submission = {"id": key, "revision": lesson["revision"], "source": draft["source"],
                       "digest": hashlib.sha256(draft["source"].encode()).hexdigest(),
                       "submission": uuid.uuid4().hex}
@@ -330,6 +362,17 @@ def main():
         isolate(Path(root), Path(work), setup, json.loads(arguments), interactive == "yes", after)
     elif action == "_install":
         print(json.dumps(install(input_json()), ensure_ascii=False))
+    elif action == "_prepare":
+        print(json.dumps(prepare(input_json()), ensure_ascii=False))
+    elif action == "_solution":
+        try:
+            work = lab_path(args[0])
+            answer = bounded(work / "solution.sh", MAX_SOURCE).decode("utf-8")
+        except FileNotFoundError:
+            raise ValueError("Спочатку підготуй навчальну папку та збережи команди у solution.sh.") from None
+        if not any(line.strip() and not line.lstrip().startswith("#") for line in answer.splitlines()):
+            raise ValueError("Запиши команди у solution.sh і збережи файл, тоді перевір його.")
+        print(json.dumps(answer, ensure_ascii=False))
     elif action == "_verify":
         payload = input_json()
         print(json.dumps(verify(payload["source"], payload["cases"]), ensure_ascii=False))
@@ -354,3 +397,4 @@ if __name__ == "__main__":
             sys.exit(125)
         print(str(exc), file=sys.stderr)
         sys.exit(2)
+

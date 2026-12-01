@@ -65,10 +65,21 @@ progress { width: 64px; height: .47rem; accent-color: var(--green); }
 .task { background: var(--tint); border-inline-start: 4px solid #58a375; margin-bottom: 12px; }
 .task p, .submission-card p { margin-top: 8px; }
 .tutor-toggle { font-size: .9rem; }
-.submission { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
-.submission:has(> :nth-child(2)) { grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); }
 .submission-card details { margin-top: 10px; }
 .submission-card summary { font-size: .9rem; }
+.guide .guide-count { margin: 0 0 7px; color: var(--muted); font-size: .85rem; font-weight: 600; }
+.guide-actions { margin-top: 14px; }
+.step-command {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  min-width: 0; margin: 12px 0;
+}
+.step-command pre { flex: 1 1 190px; min-width: 0; margin: 0; background: var(--surface); }
+.guide details { margin-top: 12px; }
+.expected-output p { white-space: pre-wrap; margin-bottom: 0; }
+.lab-option { margin: 0 0 14px; }
+.lab-option p, .cli-option p { margin-top: 8px; }
+.cli-option ol { margin: 8px 0 0; padding-inline-start: 20px; }
+.cli-option li + li { margin-top: 8px; }
 .report { margin-top: 12px; }
 .report-success { border-inline-start: 4px solid #58a375; }
 .report-warning { border-inline-start: 4px solid #a0682b; }
@@ -76,7 +87,7 @@ progress { width: 64px; height: .47rem; accent-color: var(--green); }
 .test-name { margin-top: 8px; font-weight: 600; }
 .test-summary { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; margin: 8px 0; }
 .test-summary div { padding: 8px; background: #f5f7f3; border-radius: 6px; min-width: 0; }
-.test-summary dd { margin: 3px 0 0; overflow-wrap: anywhere; font-family: Consolas, monospace; }
+.test-summary dd { margin: 3px 0 0; overflow-wrap: anywhere; white-space: pre-wrap; font-family: Consolas, monospace; }
 .checks { padding-inline-start: 1.3em; }
 .checks li { margin: 8px 0; }
 .checks small { display: block; margin-top: 6px; }
@@ -106,5 +117,5 @@ progress { width: 64px; height: .47rem; accent-color: var(--green); }
 .chat-window .tutor-luna-log > div, .chat-window .tutor-luna-side { background: #fff; border-color: #a6bfb0; }
 .chat-exercise { margin-top: 6px; color: var(--muted); font-size: .85rem; }
 @media (max-width: 580px) {
-  .submission:has(> :nth-child(2)), .test-summary { grid-template-columns: minmax(0, 1fr); }
+  .test-summary { grid-template-columns: minmax(0, 1fr); }
 }

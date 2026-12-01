@@ -64,6 +64,10 @@ try{
         state.distro=body.distro;
         return Response.json(state);
       }
+      if(body.action==='prepare')return Response.json({
+        folder:'/home/student/recall-labs/'+body.id,cli:'/home/student/.local/lib/recall-linux/recall',
+        files:body.id==='shell'?['README.txt']:['clinic config/active.conf'],user:'student'
+      });
       if(body.action==='test')return Response.json({view:state,report:result});
       if(body.action==='import')return Response.json({view:state,report:{technical:true,message:'Demo WSL error'}});
       if(body.action==='submit'){
@@ -88,6 +92,13 @@ try{
   await click('#find-distros',"!document.querySelector('#install-cli').disabled");
   await click('#install-cli',"document.querySelector('#notice').textContent.includes('Demo installation error')");
   await click('#install-cli',"document.querySelector('#lesson')?.length===20");
+  assert.equal(await linuxView("document.querySelector('#solution')"),null);
+  await click('#prepare',"document.querySelector('#step-command')?.textContent.includes('/home/student/recall-labs/shell')");
+  assert.ok(await linuxView("document.querySelector('#notice').textContent.includes('README.txt')"));
+  for(const command of ['pwd','ls','cat README.txt']){
+    await click('#guide-next',"document.querySelector('#step-command')?.textContent==="+JSON.stringify(command));
+  }
+  await click('#guide-next',"!!document.querySelector('#solution')");
   await linuxView(`document.querySelector('#solution').value='echo example'; document.querySelector('#solution').dispatchEvent(new Event('input'))`);
   await click('#test',"document.querySelector('#report-title')?.textContent.includes('Спробуй ще раз')");
   assert.equal(await linuxView(`document.querySelector('#report-area details').open`),false);
@@ -127,7 +138,7 @@ try{
   assert.deepEqual(checkLinux,{ok:true,fullscreen:false,light:true,earlyExitHidden:true});
   await chatClosed;
   assert.equal(await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().some(win=>win.webContents.getURL().endsWith('/chat'))),false);
-  console.log('PASS Linux setup retries, checking, separate Luna drafts, 200% zoom and session window cleanup.');
+  console.log('PASS Linux setup, README walkthrough, checking, separate Luna drafts, 200% zoom and session window cleanup.');
   console.log('PASS aggregate study statistics show built-in courses, folder courses and a consistent total.');
   await page.locator('#nav-settings').click();
   await page.getByRole('heading',{name:'Налаштування ШІ',exact:true}).waitFor();

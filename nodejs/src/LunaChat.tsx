@@ -24,17 +24,40 @@ type ConversationState = {
   code: string;
   btwMode: boolean;
   model?:string;
-  messages: NodeChatEntry[];
   btwCard: BtwExchange | null;
+  pending: { question: string; btw: boolean } | null;
+  error: string;
 };
 
 const emptyConversation = (): ConversationState => ({
   draft: '',
   code: '',
   btwMode: false,
-  messages: [],
   btwCard: null,
+  pending: null,
+  error: '',
 });
+const CHAT_HISTORY_KEY = 'recall.luna.nodejs.history';
+const emptyHistory = (): Record<Step, NodeChatEntry[]> => ({ lecture: [], practice: [], check: [] });
+
+function restoreHistory(lessonId: string, remember: boolean) {
+  const history = emptyHistory();
+  if (!remember) return history;
+  try {
+    const saved = JSON.parse(localStorage.getItem(CHAT_HISTORY_KEY) || 'null');
+    if (saved?.lessonId !== lessonId) return history;
+    for (const tab of ['lecture', 'practice', 'check'] as const) {
+      const entries: unknown = saved.history?.[tab];
+      if (!Array.isArray(entries)) continue;
+      history[tab] = entries.slice(-LUNA_MAX).filter((entry: NodeChatEntry | null) =>
+        entry?.role === 'user' ? typeof entry.question === 'string'
+          : entry?.role === 'assistant' && typeof entry.answer === 'string' &&
+            (entry.provider === undefined || typeof entry.provider === 'string') &&
+            (entry.model === undefined || typeof entry.model === 'string'));
+    }
+  } catch { /* An unavailable store leaves an empty chat. */ }
+  return history;
+}
 
 function detectBtwPrefix(text: string): { hasPrefix: boolean; cleanText: string } {
   const parsed=lunaQuestion(text,'');
@@ -51,29 +74,33 @@ export function LunaChat({
   lessonId,
   lessonTitle,
   section,
+  rememberHistory,
   configuredModel,
-  externalOpen,
-  onToggleOpen,
+  open,
+  setOpen,
 }: {
   lessonId: string;
   lessonTitle: string;
   section: Step;
+  rememberHistory: boolean;
   configuredModel?:string;
-  externalOpen?: boolean;
-  onToggleOpen?: (open: boolean) => void;
+  open: boolean;
+  setOpen: (open: boolean) => void;
 }) {
-  const [internalOpen, setInternalOpen] = useState(false);
-  const open = externalOpen ?? internalOpen;
-  const setOpen = (next: boolean) => {
-    setInternalOpen(next);
-    onToggleOpen?.(next);
-  };
+  const [tabs, setTabs] = useState(() => ({
+    lecture: emptyConversation(), practice: emptyConversation(), check: emptyConversation(),
+  }));
+  const [history, setHistory] = useState(() => restoreHistory(lessonId, rememberHistory));
+  useEffect(() => {
+    try {
+      if (rememberHistory && Object.values(history).some(entries => entries.length)) {
+        localStorage.setItem(CHAT_HISTORY_KEY, JSON.stringify({ lessonId, history }));
+      } else {
+        localStorage.removeItem(CHAT_HISTORY_KEY);
+      }
+    } catch { /* The current lesson can still use in-memory history. */ }
+  }, [lessonId, rememberHistory, history]);
 
-  const conversationsRef = useRef<Record<string, ConversationState>>({});
-  const [, forceRender] = useState(0);
-  const [pendingQuestion, setPendingQuestion] = useState('');
-  const [pendingBtw, setPendingBtw] = useState(false);
-  const [error, setError] = useState('');
   const [prefs,setPrefs]=useState(()=>{
     try{return lunaPreferences(JSON.parse(localStorage.getItem('recall.luna.nodejs')||'null'));}catch{return lunaPreferences(undefined);}
   });
@@ -87,29 +114,24 @@ export function LunaChat({
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const launcherRef = useRef<HTMLButtonElement>(null);
 
-  const scope = lessonId || 'roadmap';
-  if (!conversationsRef.current[scope]) {
-    conversationsRef.current[scope] = emptyConversation();
-  }
-  const current = conversationsRef.current[scope];
-  const identity=chatIdentity(current.model??configuredModel,'Luna');
+  const current = tabs[section];
+  const messages = history[section];
+  const last = messages.at(-1);
+  const identity = chatIdentity(current.model ?? (last?.role === 'assistant' ? last.model : undefined) ?? configuredModel, 'Luna');
+  const pendingQuestion = current.pending?.question;
+  const pendingBtw = current.pending?.btw;
   const updateCurrent = (patch: Partial<ConversationState>) => {
-    conversationsRef.current[scope] = { ...conversationsRef.current[scope], ...patch };
-    forceRender(n => n + 1);
+    setTabs(tabs => ({ ...tabs, [section]: { ...tabs[section], ...patch } }));
   };
 
   const prefixInfo = detectBtwPrefix(current.draft);
   const isBtwActive = current.btwMode || prefixInfo.hasPrefix;
 
   useEffect(() => {
-    setError('');
-  }, [scope]);
-
-  useEffect(() => {
     if (open && logRef.current) {
       logRef.current.scrollTop = logRef.current.scrollHeight;
     }
-  }, [open, current.messages.length, current.btwCard, pendingQuestion]);
+  }, [open, section, messages, current.btwCard, pendingQuestion]);
 
   function handleToggleBtw() {
     if (pendingQuestion) return;
@@ -132,9 +154,7 @@ export function LunaChat({
 
     if (!effectiveQuestion) return;
 
-    setError('');
-    setPendingQuestion(effectiveQuestion);
-    setPendingBtw(btw);
+    updateCurrent({ error: '', pending: { question: effectiveQuestion, btw } });
 
     try {
       let answer = '';
@@ -145,12 +165,12 @@ export function LunaChat({
         ? `/бтв ${effectiveQuestion}`
         : raw || `/бтв ${effectiveQuestion}`;
 
-      const luna:LunaOptions={...prefs,history:btw?[]:current.messages.slice(1-prefs.limit).map(message=>
+      const luna:LunaOptions={...prefs,history:btw?[]:messages.slice(1-prefs.limit).map(message=>
         message.role==='user'?{role:'user',text:message.question.slice(0,450)}:{role:'assistant',text:message.answer.slice(0,450)}
       )};
       if (window.recallNode) {
         const res = await window.recallNode.ask({
-          lesson: scope,
+          lesson: lessonId,
           section,
           question: payloadQuestion,
           code: current.code,
@@ -172,7 +192,7 @@ export function LunaChat({
             'X-Backend-Path': '1',
           },
           body: JSON.stringify({
-            lesson: scope,
+            lesson: lessonId,
             section,
             question: payloadQuestion,
             code: current.code,
@@ -195,7 +215,6 @@ export function LunaChat({
       }
 
       if (btw) {
-        // /btw side question does NOT overwrite or evict the 5-message main lesson history!
         updateCurrent({
           draft: '',
           btwMode: false,
@@ -203,32 +222,27 @@ export function LunaChat({
           btwCard: { question: effectiveQuestion, answer, provider, model },
         });
       } else {
-        const nextMessages: NodeChatEntry[] = [
-          ...current.messages,
-          { role: 'user' as const, question: effectiveQuestion },
-          { role: 'assistant' as const, answer, provider, model },
-        ].slice(-LUNA_MAX);
-        updateCurrent({
-          draft: '',
-          messages: nextMessages,
-          model,
-        });
+        const exchange: NodeChatEntry[] = [
+          { role: 'user', question: effectiveQuestion },
+          { role: 'assistant', answer, provider, model },
+        ];
+        setHistory(history => ({ ...history, [section]: [...history[section], ...exchange].slice(-LUNA_MAX) }));
+        updateCurrent({ draft: '', model });
       }
     } catch (err) {
       const msg = err instanceof Error
         ? err.message.replace(/^Error invoking remote method .*?: Error: /, '')
         : 'Чат тимчасово недоступний.';
-      setError(msg);
+      updateCurrent({ error: msg });
     } finally {
-      setPendingQuestion('');
-      setPendingBtw(false);
+      updateCurrent({ pending: null });
     }
   }
 
   const displayedMessages: NodeChatEntry[] =
     pendingQuestion && !pendingBtw
-      ? [...current.messages, { role: 'user' as const, question: pendingQuestion }].slice(-prefs.limit)
-      : current.messages.slice(-prefs.limit);
+      ? [...messages, { role: 'user' as const, question: pendingQuestion }].slice(-prefs.limit)
+      : messages.slice(-prefs.limit);
 
   const sectionLabel =
     section === 'practice' ? 'Практика' : section === 'check' ? 'Перевірка' : 'Лекція';
@@ -259,9 +273,9 @@ export function LunaChat({
         }}
       >
         <ChatModelMark identity={identity} />
-        {current.messages.length > 0 && (
-          <small className="node-chat-count" aria-label={`Історія: ${Math.min(current.messages.length,prefs.limit)} з ${prefs.limit}`}>
-            {Math.min(current.messages.length,prefs.limit)}/{prefs.limit}
+        {messages.length > 0 && (
+          <small className="node-chat-count" aria-label={`Історія: ${Math.min(messages.length,prefs.limit)} з ${prefs.limit}`}>
+            {Math.min(messages.length,prefs.limit)}/{prefs.limit}
           </small>
         )}
       </button>
@@ -277,7 +291,7 @@ export function LunaChat({
                 type="button"
                 className={`node-chat-btw-btn ${isBtwActive ? 'active' : ''}`}
                 aria-pressed={isBtwActive}
-                title="Побічне питання (/бтв) — не засмічує історію 5 повідомлень"
+                title="Побічне питання (/бтв) поза основною історією"
                 onClick={handleToggleBtw}
               >
                 /бтв
@@ -301,11 +315,14 @@ export function LunaChat({
               <label>Контекст <select value={prefs.limit} onChange={event=>savePreferences({...prefs,limit:Number(event.target.value)})}>
                 {Array.from({length:LUNA_MAX-LUNA_MIN+1},(_,index)=>LUNA_MIN+index).map(limit=><option key={limit}>{limit}</option>)}
               </select></label>
-              <button type="button" className="node-chat-chip" disabled={!!pendingQuestion} onClick={()=>{updateCurrent(emptyConversation());setError('');}}>Очистити чат</button>
+              <button type="button" className="node-chat-chip" disabled={!!pendingQuestion} onClick={()=>{
+                updateCurrent({...emptyConversation(), model: undefined});
+                setHistory(history => ({ ...history, [section]: [] }));
+              }}>Очистити чат</button>
               <button type="button" className="node-chat-chip" aria-pressed={prefs.minimal} onClick={()=>savePreferences({...prefs,minimal:!prefs.minimal})}>Стисло</button>
             </div>
             <p className="node-chat-note">
-              Історія тримає останні <b>{prefs.limit} повідомлень</b> цього уроку. Натисни{' '}
+              Історія тримає останні <b>{prefs.limit} повідомлень</b> цієї вкладки. Натисни{' '}
               <button type="button" className="node-chat-inline-btw" onClick={handleToggleBtw}>
                 /бтв
               </button>{' '}
@@ -426,7 +443,7 @@ export function LunaChat({
 
               <div className="node-chat-actions">
                 <p className="node-chat-status" role="status">
-                  {pendingQuestion ? 'Чекаємо на відповідь…' : error}
+                  {pendingQuestion ? 'Чекаємо на відповідь…' : current.error}
                 </p>
                 <button
                   className="button primary"

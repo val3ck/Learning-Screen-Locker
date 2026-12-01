@@ -1,7 +1,6 @@
-import {chatIdentity,type LunaOptions} from '../../shared/luna-chat';
+import type { LunaOptions } from '../../shared/luna-chat';
 import type {CodeAssessment} from '../../shared/node-code-review';
 import { useEffect, useState } from 'react';
-import {ChatModelMark} from './LunaChat';
 import type { Step } from './lib/progress';
 
 export interface NightStep {
@@ -58,10 +57,7 @@ export function useNightView() {
   return view;
 }
 
-export function NightPanel({ view, save, lunaOpen, onToggleLuna }: {
-  view: NightView; lesson?: string; section?: Step; save: () => Promise<void>;
-  lunaOpen?: boolean; onToggleLuna?: () => void;
-}) {
+export function NightPanel({ view, save }: { view: NightView; save: () => Promise<void> }) {
   const [now, setNow] = useState(Date.now);
   const [error, setError] = useState('');
   useEffect(() => {
@@ -89,7 +85,6 @@ export function NightPanel({ view, save, lunaOpen, onToggleLuna }: {
         {view.phase==='learning'&&view.practice&&<button className="button secondary" onClick={()=>void act(paused?'resume':'pause')}>{paused?'Продовжити зараз':'Пауза · '+view.practice.pauseMinutes+' хв'}</button>}
         {!paused && view.phase==='learning' && view.lectureRead && <button className="button secondary" onClick={() => void act('editor')}>Практика в редакторі</button>}
         {canExit && <button className="button secondary" onClick={() => void act('exit')}>Зберегти й вийти</button>}
-        {onToggleLuna && <button className="button secondary" aria-expanded={!!lunaOpen} aria-controls="node-chat-panel" onClick={onToggleLuna}><ChatModelMark identity={chatIdentity(view.chatModel,'Luna')} /></button>}
       </div>
     </div>
     {error && <p className="night-error" role="alert">{error}</p>}

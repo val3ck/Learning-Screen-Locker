@@ -9,6 +9,7 @@ import {lessons,publicLessons} from './course.mjs';
 const root=path.dirname(fileURLToPath(import.meta.url));
 const runner=await readFile(path.join(root,'runner.py'),'utf8');
 const PYTHON='/usr/bin/python3';
+const cliPayload={runner,course:{lessons:publicLessons}};
 const sourceLimit=24_000;
 const loader=String.raw`import json,os,pathlib,subprocess,sys,tempfile
 job=json.load(sys.stdin)
@@ -135,7 +136,7 @@ export class CourseProgress {
     if(input.action==='distros')return {distros:await this.list()};
     if(input.action==='install'){
       if(typeof input.distro!=='string'||!(await this.list()).includes(input.distro))throw Error('Вибери встановлений навчальний WSL.');
-      await this.job(input.distro,'_install',[],{runner,course:{lessons:publicLessons}});
+      await this.job(input.distro,'_install',[],cliPayload);
       await this.commit({...this.document,distro:input.distro});
       return this.view();
     }
@@ -143,18 +144,25 @@ export class CourseProgress {
     if(!lesson||lessons.indexOf(lesson)>current.available)throw Error('Спочатку заверши попереднє заняття.');
     const distro=this.document.distro;
     if(!distro)throw Error('Спочатку підключи свій WSL.');
+    if(input.action==='prepare'){
+      return this.job(distro,'_prepare',[],{...cliPayload,id:lesson.id,files:lesson.visible[0].files});
+    }
     let source,tag;
     const importing=input.action==='import'||input.action==='poll';
     if(importing){
       const submission=await this.job(distro,'_inbox',[lesson.id]);
       if(!submission&&input.action==='poll')return null;
-      if(!submission)throw Error('У черзі ще порожньо. Запусти recall test, потім recall submit у WSL.');
+      if(!submission)throw Error('У черзі немає рішення. Скористайся кнопкою перевірки в Recall або виконай команди з розділу «Здача через CLI».');
       if(!withinLimit(submission.source)||submission.id!==lesson.id||
           submission.digest!==checksum(submission.source)||!/^[a-f0-9]{32}$/.test(submission.submission))
         throw Error('Подання пошкоджене. Запусти локальні тести й здай його повторно.');
-      if(submission.revision!==lesson.revision)throw Error('Матеріали вправи оновилися. Онови CLI та здай рішення ще раз.');
+      if(submission.revision!==lesson.revision)throw Error('Матеріали вправи оновилися. Натисни «Підготувати файли» й здай рішення ще раз.');
       source=submission.source;
       tag=submission.submission;
+    }else if(input.action==='test-file'||input.action==='submit-file'){
+      if(lesson.kind!=='script')throw Error('Для цієї вправи встав один рядок Bash.');
+      source=await this.job(distro,'_solution',[lesson.id]);
+      if(!withinLimit(source))throw Error('Збережи Bash-скрипт у solution.sh (до 24 КБ).');
     }else if(input.action==='test'||input.action==='submit'){
       if(lesson.kind!=='command'||!withinLimit(input.source)||input.source.includes('\n')||input.source.includes('\r'))
         throw Error('Введи один рядок Bash до 24 КБ.');
@@ -168,7 +176,7 @@ export class CourseProgress {
     }
     if(!importing){
       const report=await this.verify(distro,source,lesson.visible);
-      if(input.action==='test'||!report.passed)return {view:current,report:{...report,stage:'local',source}};
+      if(input.action==='test'||input.action==='test-file'||!report.passed)return {view:current,report:{...report,stage:'local',source}};
     }
     let report;
     try{
@@ -252,3 +260,4 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
   await writeFile(endpoint+'.tmp',JSON.stringify({version:1,id:'linux',pid:process.pid,origin:app.origin,token:app.token}));
   await rename(endpoint+'.tmp',endpoint);
 }
+

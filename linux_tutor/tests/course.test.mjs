@@ -12,6 +12,7 @@ test('all 20 lessons have a distinct local check and a fresh grading case',()=>{
   assert.equal(new Set(lessons.map(row=>row.id)).size,20);
   for(const lesson of lessons){
     assert.ok(lesson.concept&&lesson.task&&lesson.example);
+    assert.ok(lesson.steps.length>=3&&lesson.steps.every(step=>step.title&&step.instruction));
     assert.ok(lesson.visible.length&&lesson.control.length);
     assert.notDeepEqual(lesson.visible,lesson.control);
   }
@@ -20,7 +21,9 @@ test('all 20 lessons have a distinct local check and a fresh grading case',()=>{
 test('local tests, untouched submissions, independent grades and retry share one progress record',async t=>{
   const directory=await mkdtemp(join(tmpdir(),'recall-linux-test-'));
   t.after(()=>rm(directory,{recursive:true,force:true}));
-  const lesson=lessons[0],source='grep source';
+  const lesson=lessons[0],source='cat README.txt';
+  assert.equal(lesson.visible[0].stdout,lesson.visible[0].files['README.txt'].trimEnd());
+  assert.equal(lesson.control[0].stdout,lesson.control[0].files['README.txt'].trimEnd());
   const submission={id:lesson.id,source,revision:lesson.revision,digest:createHash('sha256').update(source).digest('hex'),
     submission:'abc123'.repeat(5)+'00'};
   let queued=null,failControl=false,technical=false,verifications=0;
@@ -30,6 +33,12 @@ test('local tests, untouched submissions, independent grades and retry share one
       assert.equal(data.course.lessons.length,20);
       assert.equal(data.course.lessons[0].control,undefined);
       return {};
+    }
+    if(action==='_prepare'){
+      assert.equal(data.id,'shell');
+      assert.deepEqual(data.files,lesson.visible[0].files);
+      assert.equal(data.course.lessons[0].revision,lesson.revision);
+      return {folder:'/home/student/recall-labs/shell',files:Object.keys(data.files)};
     }
     if(action==='_inbox'){assert.deepEqual(args,[lesson.id]);return queued;}
     assert.equal(action,'_verify');
@@ -44,6 +53,10 @@ test('local tests, untouched submissions, independent grades and retry share one
   const course=await new CourseProgress(directory,job,async()=>['test-wsl']).load();
   assert.equal(course.view().available,0);
   await course.action({action:'install',distro:'test-wsl'});
+  const workspace=await course.action({action:'prepare',id:lesson.id,files:{'wrong.txt':'wrong'}});
+  assert.deepEqual(workspace.files,['README.txt']);
+  await assert.rejects(course.action({action:'prepare',id:'paths'}),/попереднє заняття/);
+  await assert.rejects(course.action({action:'test-file',id:lesson.id}),/встав один рядок/);
   assert.equal((await course.action({action:'test',id:lesson.id,source})).report.passed,true);
   assert.equal(course.progress().done,0);
   assert.equal(await course.action({action:'poll',id:lesson.id}),null);

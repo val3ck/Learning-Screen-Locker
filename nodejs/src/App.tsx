@@ -74,9 +74,8 @@ export function App() {
     await bridge.sync();
     await bridge.sync();
   }
-  const visibleSection = route.page === 'practice' ? 'practice' : getLessonProgress(progress, route.id).step;
   const chatLesson = lessonById.get(route.id) ?? (night ? lessonById.get(night.step.lessonId) : undefined) ?? next ?? lessons[0];
-  const chatSection: Step = route.page === 'practice' ? 'practice' : getLessonProgress(progress, chatLesson.id).step;
+  const chatLessonState = getLessonProgress(progress, chatLesson.id);
   useEffect(() => { setMenuOpen(false); setSearch(''); main.current?.focus(); window.scrollTo({ top: 0, behavior: 'instant' }); }, [route.hash]);
   useEffect(() => { if (!toast) return; const timer = setTimeout(() => setToast(''), 4500); return () => clearTimeout(timer); }, [toast]);
   function exportProgress() { downloadBlob(new Blob([JSON.stringify(progress, null, 2)], { type: 'application/json' }), `backend-path-${new Date().toISOString().slice(0, 10)}.json`); setToast('Файл прогресу підготовлено до завантаження.'); }
@@ -97,7 +96,7 @@ export function App() {
     </aside>
     <div className="workspace"><header className="topbar"><div className="breadcrumbs"><button className="icon-button mobile-menu" aria-label="Відкрити навігацію" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}><Menu size={22} /></button><span className="crumb-root">Мій простір</span><ChevronRight size={14} /><span>{pageTitle}</span></div><div className="topbar-actions"><span className="self-paced"><span className="status-dot" />У власному темпі</span><button className="avatar" onClick={() => location.hash = '/progress'} aria-label="Відкрити мій прогрес">Я</button></div></header>
       {(storageError || bridge.error) && <div className="storage-alert" role="alert"><ShieldCheck size={18} /><span>{storageError || bridge.error}</span><button onClick={exportProgress}>Експорт</button></div>}
-      {night && <NightPanel view={night} lesson={lessonById.has(route.id) ? route.id : night.step.lessonId} section={visibleSection} save={saveNightProgress} lunaOpen={lunaOpen} onToggleLuna={() => setLunaOpen(o => !o)} />}
+      {night && <NightPanel view={night} save={saveNightProgress} />}
       <main ref={main} id="main-content" tabIndex={-1}>
         {route.page === 'roadmap' && <Roadmap progress={progress} change={change} onSession={() => setSessionOpen(true)} />}
         {route.page === 'catalog' && <Catalog progress={progress} query={search} setQuery={setSearch} />}
@@ -108,7 +107,10 @@ export function App() {
         {!['roadmap', 'catalog', 'practice', 'lesson', 'review', 'progress'].includes(route.page) && <Empty icon={<Search size={34} />} title="Цю сторінку не знайдено" text="Повернися до карти — твій прогрес збережено." action={<a href="#/roadmap" className="button primary">Відкрити роадмап<ArrowRight size={16} /></a>} />}
       </main><footer className="footer"><span><Braces size={15} /> Знання набувають сенсу в коді.</span><span>JavaScript & TypeScript · Українською</span></footer>
     </div>
-    <LunaChat lessonId={chatLesson.id} lessonTitle={chatLesson.title} section={chatSection} configuredModel={night?.chatModel} externalOpen={lunaOpen} onToggleOpen={setLunaOpen} />
+    <LunaChat key={`${chatLesson.id}:${chatLessonState.completedAt ?? 'active'}`}
+      lessonId={chatLesson.id} lessonTitle={chatLesson.title} section={chatLessonState.step}
+      rememberHistory={!chatLessonState.completedAt} configuredModel={night?.chatModel}
+      open={lunaOpen} setOpen={setLunaOpen} />
     <input ref={importInput} type="file" accept="application/json,.json" hidden aria-label="Імпорт прогресу" onChange={e => void importProgress(e.target.files?.[0])} />
     {toast && <div className="toast" role="status"><CircleCheck size={18} />{toast}<button className="icon-button" onClick={() => setToast('')} aria-label="Закрити повідомлення"><X size={16} /></button></div>}
     {sessionOpen && <Modal title="Скільки часу маєш сьогодні?" onClose={() => setSessionOpen(false)}><p className="muted">Одна посильна сесія. Можна зупинитися й продовжити з цього ж місця.</p><div className="duration-options">{([60, 90, 120] as const).map(minutes => <button key={minutes} className={progress.duration === minutes ? 'selected' : ''} onClick={() => change(p => ({ ...p, duration: minutes }))}><Clock3 size={19} /><b>{minutes} хв</b><small>{minutes === 60 ? 'Зосередитись' : minutes === 90 ? 'Зануритись' : 'Попрактикуватись'}</small></button>)}</div><SessionPlan progress={progress} /><a className="button primary full" href={next ? href(next.id) : '#/review'} onClick={() => setSessionOpen(false)}><Play size={16} />Почати сесію<ArrowRight size={17} /></a></Modal>}
@@ -152,20 +154,19 @@ function PracticeIndex({ progress }: { progress: Progress }) {
 }
 
 function LessonView({ lesson, progress, change, practiceOnly, nightSection, notify, onReviewCode }: { lesson?: Lesson; progress: Progress; change: Change; practiceOnly: boolean; nightSection?: Step; notify: (s: string) => void; onReviewCode: () => void }) {
-  const [step, setStep] = useState<Step>(nightSection ?? (practiceOnly ? 'practice' : lesson ? getLessonProgress(progress, lesson.id).step : 'lecture'));
   useEffect(() => {
-    if (!nightSection || !lesson) return;
-    setStep(nightSection);
-    change(p => getLessonProgress(p, lesson.id).step === nightSection ? p : updateLesson(p, lesson.id, { step: nightSection }));
-  }, [nightSection, lesson?.id]);
+    const initialStep = nightSection ?? (practiceOnly ? 'practice' : undefined);
+    if (!lesson || !initialStep) return;
+    change(p => getLessonProgress(p, lesson.id).step === initialStep ? p : updateLesson(p, lesson.id, { step: initialStep }));
+  }, [nightSection, lesson?.id, practiceOnly]);
   const [hintCount, setHintCount] = useState(0);
   const [downloadError, setDownloadError] = useState('');
   useEffect(() => { if (!lesson) return; change(p => p.lastLessonId === lesson.id ? p : { ...p, lastLessonId: lesson.id }); }, [lesson?.id]);
   if (!lesson) return <div className="page"><Empty icon={<BookOpen size={34} />} title="Урок не знайдено" text="Можливо, посилання застаріло. Обери тему на карті." action={<a href="#/roadmap" className="button primary">До роадмапу</a>} /></div>;
-  const state = getLessonProgress(progress, lesson.id); const module = moduleById.get(lesson.moduleId)!; const Body = lessonBodies.get(lesson.id);
+  const state = getLessonProgress(progress, lesson.id); const step = state.step; const module = moduleById.get(lesson.moduleId)!; const Body = lessonBodies.get(lesson.id);
   const unmet = prerequisitesFor(lesson).filter(id => !isComplete(progress, id)); const completed = isComplete(progress, lesson.id);
   const next = lessons[lessons.findIndex(l => l.id === lesson.id) + 1];
-  const move = (value: Step) => { setStep(value); change(p => updateLesson(p, lesson.id, { step: value })); document.getElementById('lesson-content')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+  const move = (value: Step) => { change(p => updateLesson(p, lesson.id, { step: value })); document.getElementById('lesson-content')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
   const ownTests = learnerWritesTests(lesson);
   const needed = requiredPracticeChecks(lesson);
   const reviewPassed = passedCodeReview(state);
@@ -200,7 +201,7 @@ function LessonView({ lesson, progress, change, practiceOnly, nightSection, noti
     {unmet.length > 0 && <div className="prerequisite-note"><LockKeyhole size={19} /><div><b>Для завершення потрібні попередні кроки</b><p>Лекцію та завдання можна переглядати. Перед підтвердженням практики заверши: {unmet.map((id, i) => <span key={id}>{i > 0 && ', '}<a href={href(id)}>{lessonById.get(id)?.title}</a></span>)}.</p></div></div>}
     <div className="lesson-layout"><div className="lesson-main"><div className="lesson-tabs" role="tablist" aria-label="Розділ уроку">{([{ id: 'lecture', title: 'Лекція', icon: BookOpen }, { id: 'practice', title: 'Практика', icon: Terminal }, { id: 'check', title: 'Перевірка', icon: ListChecks }] as const).map(({ id, title, icon: Icon }) => <button key={id} role="tab" id={`tab-${id}`} aria-selected={step === id} aria-controls="lesson-content" className={step === id ? 'selected' : ''} onClick={() => move(id)}><Icon size={17} />{title}{id === 'lecture' && state.read && <Check size={14} />}{id === 'check' && (completed || reviewPassed) && <Check size={14} />}</button>)}</div>
       <section id="lesson-content" className="lesson-content" role="tabpanel" aria-labelledby={`tab-${step}`} tabIndex={0}>
-        {step === 'lecture' && <><div className="learning-goals"><div className="eyebrow"><Sparkles size={15} />ПІСЛЯ УРОКУ ТИ ЗМОЖЕШ</div><ul>{lesson.goals.map(g => <li key={g}><Check size={15} />{g}</li>)}</ul></div><article className="prose"><MDXProvider components={mdxComponents}>{Body ? <Body /> : <p role="alert">Не вдалося завантажити текст уроку. Спробуй оновити сторінку.</p>}</MDXProvider></article><div className="source-box"><h3><ExternalLink size={16} />Документація для поглиблення</h3>{lesson.sources.map(s => <a key={s.url} href={s.url} target="_blank" rel="noreferrer">{s.title}<ArrowUpRight size={15} /></a>)}</div><button className="button primary" onClick={() => { change(p => updateLesson(p, lesson.id, { read: true, step: 'practice' })); setStep('practice'); window.scrollTo({ top: 220, behavior: 'smooth' }); }}>Переходжу до практики<ArrowRight size={17} /></button></>}
+        {step === 'lecture' && <><div className="learning-goals"><div className="eyebrow"><Sparkles size={15} />ПІСЛЯ УРОКУ ТИ ЗМОЖЕШ</div><ul>{lesson.goals.map(g => <li key={g}><Check size={15} />{g}</li>)}</ul></div><article className="prose"><MDXProvider components={mdxComponents}>{Body ? <Body /> : <p role="alert">Не вдалося завантажити текст уроку. Спробуй оновити сторінку.</p>}</MDXProvider></article><div className="source-box"><h3><ExternalLink size={16} />Документація для поглиблення</h3>{lesson.sources.map(s => <a key={s.url} href={s.url} target="_blank" rel="noreferrer">{s.title}<ArrowUpRight size={15} /></a>)}</div><button className="button primary" onClick={() => { change(p => updateLesson(p, lesson.id, { read: true, step: 'practice' })); window.scrollTo({ top: 220, behavior: 'smooth' }); }}>Переходжу до практики<ArrowRight size={17} /></button></>}
         {step === 'practice' && <><div className="practice-intro"><span className="eyebrow"><Terminal size={16} />ТВОЯ ЛАБОРАТОРНА</span><h2>Тепер — напиши самостійно.</h2><p>{lesson.task}</p><button className="button primary" onClick={() => { try { downloadLab(lesson); setDownloadError(''); } catch { setDownloadError('Не вдалося підготувати ZIP. Спробуй завантажити ще раз.'); } }}><Download size={17} />Стартові файли<small>.zip</small></button>{downloadError && <p role="alert">{downloadError}</p>}<p className="download-note">У ZIP є README та стартовий код. {ownTests ? "Файл тестів заповнюєш ти." : "Додано тести для практики."}</p></div><h3>План роботи</h3><ol className="task-steps">{lesson.steps.map((s, i) => <li key={s}><span>{i + 1}</span>{s}</li>)}</ol><div className="prose"><h3>Стартовий код</h3><CodeBlock><code>{lesson.lab.starter}</code></CodeBlock><h3>Запуск перевірки</h3><CodeBlock><code>{`npm install\nnpm test`}</code></CodeBlock>{lesson.lab.instructions && <div className="lab-instructions">{lesson.lab.instructions}</div>}</div><div className="hints-box"><div className="section-heading"><h3><Lightbulb size={18} />Підказки</h3><span>{hintCount}/{lesson.hints.length}</span></div>{lesson.hints.slice(0, hintCount).map((hint, i) => <p key={hint}><b>{i + 1}.</b> {hint}</p>)}{hintCount < lesson.hints.length && <button className="text-button" onClick={() => setHintCount(hintCount + 1)}>Відкрити {hintCount ? 'наступну' : 'першу'} підказку<Plus size={15} /></button>}</div><details className="mistakes"><summary>Типові помилки<ChevronDown size={16} /></summary><ul>{lesson.mistakes.map(m => <li key={m}>{m}</li>)}</ul></details>{ownTests && <section className="extension-box">
           <h3>Тести, які пишеш ти</h3>
           <p>Напиши імпорти у <code>exercise.test.{lesson.lab.language === 'js' ? 'js' : 'ts'}</code>. Напиши мінімум два тести та запусти <code>npm test</code>. Спочатку подивись, чому тест падає, потім реалізуй потрібну поведінку.</p>

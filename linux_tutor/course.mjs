@@ -1,4 +1,5 @@
 import {createHash} from 'node:crypto';
+import {guides} from './guide.mjs';
 
 const text=(name,files,stdout,extra={})=>({name,files,stdout,...extra});
 const state=(name,files,checks,extra={})=>({name,files,state:checks,...extra});
@@ -95,11 +96,12 @@ const sshFiles=(port)=>({
 const sshExercise=(name,port)=>text(name,sshFiles(port),'technician 127.0.0.1 '+port+'\nservice=reminder');
 
 const authored=[
-  lesson('shell','Перший запуск і довідка','command',
-    'WSL відкриває Linux-оболонку в окремому терміналі. Команда має назву та аргументи. Аргументом може бути шлях до файлу.',
-    'pwd\nls --help\ncat notes.txt',
-    'Знайди README.txt і виведи тільки значення поля service. Спершу відкрий довідку для однієї команди.',
-    text('README',files('booking'),'booking'),text('Інший сервіс',files('reminders'),'reminders')),
+  lesson('shell','Перші команди в терміналі','command',
+    'Навчися переходити до папки, бачити її файли та читати текст. Кожну команду спробуєш у своєму WSL.',
+    'pwd\nls\ncat README.txt',
+    'Покажи в терміналі весь вміст навчального README.txt однією командою.',
+    text('README',files('booking'),files('booking')['README.txt'].trimEnd()),
+    text('Інший сервіс',files('reminders'),files('reminders')['README.txt'].trimEnd())),
   lesson('paths','Шляхи, лапки й поточна папка','command',
     'Абсолютний шлях починається з /. Відносний залежить від поточного каталогу. Лапки тримають шлях із пробілом одним аргументом.',
     'pwd\nls "release notes"\ncat "/work/example file.txt"',
@@ -217,5 +219,5 @@ const authored=[
     [capstone('Неправильне значення порту','port=broken\n'),capstone('У конфігурації немає доступу для групи',{text:'port=8123\n',mode:'600'})]),
 ];
 
-export const lessons=authored.map(row=>({...row,revision:createHash('sha256').update(JSON.stringify(row)).digest('hex')}));
+export const lessons=authored.map(row=>({...row,steps:guides[row.id],revision:createHash('sha256').update(JSON.stringify(row)).digest('hex')}));
 export const publicLessons=lessons.map(({control,...row})=>row);
