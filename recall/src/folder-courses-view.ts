@@ -1,3 +1,4 @@
+import {recallIcon} from '../../shared/recall-design.mjs';
 import type {DesktopAPI} from './core/contracts';
 import type {FolderCourseLibrary,FolderCourseView,PublicQuestion} from './core/folder-courses';
 import './folder-courses.css';
@@ -71,7 +72,7 @@ export class FolderCoursesView {
     this.root.innerHTML=course?this.coursePage(course,message):`<section class="page-heading"><h1>Курси</h1><p>Мінікурси з папки <code>courses/</code>. Відкриваються вручну.</p></section>
       <div class="folder-course-toolbar"><button type="button" class="button secondary" data-course-refresh ${this.pending?'disabled':''}>Оновити список</button></div>
       ${message}${!this.library&&!this.error?'<p role="status">Шукаю курси…</p>':''}
-      <div class="folder-course-grid">${courses.map(value=>`<article class="panel folder-course-card"><h2>${escape(value.title)}</h2>
+      <div class="folder-course-grid">${courses.map(value=>`<article class="panel folder-course-card recall-block recall-motion-card"><h2>${recallIcon('book')} ${escape(value.title)}</h2>
         <p>${escape(value.description)}</p><p>${value.lessons.filter(complete).length} / ${value.lessons.length} уроків · ${dueQuestions(value).length} до повторення</p>
         <button type="button" class="button primary" data-open-course="${escape(value.id)}">Відкрити курс</button></article>`).join('')}</div>
       ${this.library&&!courses.length?'<p>Поклади папку з файлом <code>course.json</code> в <code>courses/</code> поруч із SQL-Recall.bat.</p>':''}
@@ -107,10 +108,10 @@ export class FolderCoursesView {
     return `<div class="folder-course-toolbar"><button type="button" class="button secondary" data-course-back>← Усі курси</button></div>
       <section class="page-heading"><h1 tabindex="-1">${escape(course.title)}</h1><p>${escape(course.description)}</p></section>
       <nav class="folder-course-toolbar" aria-label="Уроки курсу">${course.lessons.map((value,index)=>`<button type="button" class="button ${!this.review&&lesson.id===value.id?'primary':'secondary'}" data-course-lesson="${escape(value.id)}" ${!this.review&&lesson.id===value.id?'aria-current="step"':''}>${index+1}. ${escape(value.title)}${complete(value)?' ✓':''}</button>`).join('')}
-      <button type="button" class="button ${this.review?'primary':'secondary'}" data-course-review ${this.review?'aria-current="step"':''}>Повторення · ${reviews.length}</button></nav>
+      <button type="button" class="button ${this.review?'primary':'secondary'}" data-course-review ${this.review?'aria-current="step"':''}>${recallIcon('history')} Повторення · ${reviews.length}</button></nav>
       ${message}${this.review
-        ?`<article class="panel folder-course-lesson"><h2>Повторення</h2>${next?`<p>${escape(next.lesson.title)}</p>${this.question(next.lesson.id,next.activity)}`:'<p>Наразі немає вправ до повторення. Пройдені завдання з’являються тут наступного навчального дня.</p>'}</article>`
-        :`<article class="panel folder-course-lesson"><h2>${escape(lesson.title)}</h2>${lessonBody(lesson.body)}</article>
+        ?`<article class="panel folder-course-lesson recall-block"><h2>${recallIcon('book')} Повторення</h2>${next?`<p>${escape(next.lesson.title)}</p>${this.question(next.lesson.id,next.activity)}`:'<p>Наразі немає вправ до повторення. Пройдені завдання з’являються тут наступного навчального дня.</p>'}</article>`
+        :`<article class="panel folder-course-lesson recall-block"><h2>${recallIcon('book')} ${escape(lesson.title)}</h2>${lessonBody(lesson.body)}</article>
           <section aria-label="Перевірка знань">${lesson.activities.map(activity=>this.question(lesson.id,activity)).join('')}</section>`}`;
   }
 
@@ -119,9 +120,9 @@ export class FolderCoursesView {
     const input=activity.kind==='choice'
       ?(activity.options??[]).map(option=>`<label class="folder-course-option"><input type="radio" name="answer" value="${escape(option.id)}" required> ${escape(option.label)}</label>`).join('')
       :`<label class="folder-course-option" for="${formId}-answer">Коротка відповідь</label><input id="${formId}-answer" type="text" name="answer" maxlength="240" required autocomplete="off">`;
-    return `<form class="panel folder-course-question" data-lesson="${escape(lessonId)}" data-activity="${escape(activity.id)}"><fieldset ${this.pending?'disabled':''}>
+    return `<form class="panel folder-course-question recall-block" data-lesson="${escape(lessonId)}" data-activity="${escape(activity.id)}"><fieldset ${this.pending?'disabled':''}>
       <legend>${escape(activity.prompt)}</legend>${input}
-      <div class="folder-course-toolbar"><button class="button primary" type="submit">Перевірити</button>${activity.passed&&!this.review?'<span>✓ Зараховано</span>':''}</div></fieldset>
+      <div class="folder-course-toolbar"><button class="button primary" type="submit">${recallIcon('check')} Перевірити</button>${activity.passed&&!this.review?'<span>✓ Зараховано</span>':''}</div></fieldset>
       <p class="folder-course-feedback" role="status" hidden></p></form>`;
   }
 

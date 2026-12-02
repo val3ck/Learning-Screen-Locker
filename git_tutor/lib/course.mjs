@@ -43,7 +43,32 @@ export const chapters = [
 
 const check = (label, type, ...args) => ({ label, type, args });
 const mission = (id, title, description, checks, hints, files = ['README.md', 'booking.js']) =>
-  ({ id, title, description, checks, hints, files });
+  ({ id, title, description, shortTask: shortTasks[id], checks, hints, files });
+
+const shortTasks = {
+  "init": "Створи репозиторій із гілкою main і перевір, що README.md лишився новим файлом.",
+  "select": "Додай .env до ігнорованих файлів, а .gitignore та feature.txt — до staging.",
+  "first-commit": "Закоміть тільки booking.js і дай коміту змістовну назву.",
+  "changes": "Перенеси в staging тільки booking.js і збережи зміни в README на диску.",
+  "hunks": "Підготуй до коміту тільки перевірку email у booking.js.",
+  "history": "Знайди початковий коміт і поверни його README в робочу копію.",
+  "branch": "Закоміть валідацію на feature/validation, залишивши main на місці.",
+  "merge": "Об’єднай зміни з двох гілок на main.",
+  "abort-merge": "Скасуй перше злиття, повтори його та розв’яжи конфлікт README.",
+  "clone": "Клонуй навчальний репозиторій і перевір адресу origin.",
+  "upstream": "Запуш feature/validation і налаштуй для неї upstream.",
+  "fast-forward": "Забери оновлення з origin і підтягни їх через fast-forward.",
+  "rejected": "Відтвори відхилений push, онови свою гілку та запуш знову.",
+  "rebase-conflict": "Скасуй перший rebase, повтори його та розв’яжи конфлікт README.",
+  "shared-history": "Достав обидві зміни на main зі збереженням опублікованих комітів.",
+  "restore": "Очисть staging, збережи зміни booking.js і відкинь правку README.",
+  "amend": "Онови вміст і повідомлення останнього локального коміту.",
+  "revert": "Скасуй опубліковану зміну README окремим комітом і запуш.",
+  "final-commits": "Зроби два окремі коміти: валідація, потім логування.",
+  "final-remote": "Достав валідацію й зміну README в origin/main.",
+  "stash": "Відклади чернетку, перемкнися на hotfix і поверни чернетку на main.",
+  "reflog": "Знайди втрачений коміт і створи на ньому гілку rescue."
+};
 
 export const course = [
   mission('init', 'Почни репозиторій', 'Тут є README.md. Створи репозиторій із гілкою main і переглянь стан. README поки має лишитися новим файлом.',

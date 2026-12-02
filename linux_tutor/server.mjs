@@ -1,3 +1,4 @@
+import { serveRecallInterface } from '../shared/recall-interface-server.mjs';
 import {spawn} from 'node:child_process';
 import {createHash,randomBytes} from 'node:crypto';
 import {mkdir,readFile,rename,writeFile} from 'node:fs/promises';
@@ -219,6 +220,7 @@ export async function startServer(directory){
     res.setHeader('Referrer-Policy','no-referrer');
     res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'");
     if(req.headers.host!==host)return json(res,403,{error:'Потрібна локальна адреса Recall.'});
+if(await serveRecallInterface(req,res,path.resolve(root,'../shared')))return;
     if(req.method==='GET'&&Object.hasOwn(assets,req.url)){
       const [file,mime]=assets[req.url];
       try{

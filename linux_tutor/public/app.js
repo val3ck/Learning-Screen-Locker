@@ -1,3 +1,6 @@
+import {recallIcon,watchRecallMotion} from '/recall-interface/design.mjs';
+watchRecallMotion();
+
 const token=location.hash.slice(1);
 const root=document.querySelector('#course');
 const session=window.recallLinuxSession;
@@ -65,15 +68,15 @@ async function openTutor(review){
 
 function reportMarkup(){
   if(!report)return '';
-  if(report.technical)return `<section class="report report-warning" aria-labelledby="report-title">
+  if(report.technical)return `<section class="report report-warning recall-result" aria-labelledby="report-title">
     <h2 id="report-title" tabindex="-1">Повтори перевірку</h2><p>${escape(report.message)}</p></section>`;
   const status=report.passed?(report.stage==='local'?'Локальні тести пройшли':'Вправу зараховано'):'Спробуй ще раз';
   const checks=report.checks||[];
   const mismatch=checks.find(check=>!check.passed);
   const index=view.lessons.findIndex(lesson=>lesson.id===selected);
   const canAdvance=report.passed&&current().passed&&index<view.available;
-  return `<section class="report ${report.passed?'report-success':'report-warning'}" aria-labelledby="report-title">
-    <h2 id="report-title" tabindex="-1">${escape(status)}</h2>
+  return `<section class="report recall-result ${report.passed?'report-success':'report-warning'}" aria-labelledby="report-title">
+    <h2 id="report-title" tabindex="-1">${recallIcon(report.passed?'check':'pending')} ${escape(status)}</h2>
     ${mismatch?`<p class="test-name">${escape(mismatch.name)}</p>
       <dl class="test-summary"><div><dt>Очікували</dt><dd>${escape(excerpt(mismatch.expected))}</dd></div>
       <div><dt>Отримали</dt><dd>${escape(excerpt(mismatch.actual))}</dd></div></dl>`:''}
@@ -88,7 +91,7 @@ function reportMarkup(){
 }
 function setupMarkup(){
   return `<section class="setup-screen" aria-labelledby="screen-title">
-    <div class="terminal-mark" aria-hidden="true">$_</div>
+    <div class="terminal-mark recall-course-icon" aria-hidden="true">${recallIcon('terminal')}</div>
     <h1 id="screen-title">${changingDistro?'Налаштування WSL':'Підключення WSL'}</h1>
     <p class="intro">Вибери Linux, у якому будеш практикуватися. Recall підготує окрему папку для кожної вправи.</p>
     <ol class="setup-steps">
@@ -108,16 +111,16 @@ function setupMarkup(){
 function guideMarkup(){
   const steps=guideSteps(), index=position(), step=steps[index], lab=workspace();
   const launcher=lab?`wsl -d '${view.distro}' -u '${lab.user.replaceAll("'", "''")}'`:'';
-  return `<section class="task guide" aria-labelledby="task-heading">
+  return `<section class="task guide recall-block recall-enter" aria-labelledby="task-heading">
     <p class="guide-count">Крок ${index+1} із ${steps.length}</p>
-    <h2 id="task-heading" tabindex="-1">${escape(step.title)}</h2><p>${escape(step.instruction)}</p>
+    <h2 id="task-heading" tabindex="-1">${recallIcon('task')} ${escape(step.title)}</h2><p>${escape(step.instruction)}</p>
     ${step.command?`<div class="step-command"><pre id="step-command" aria-label="Команда в WSL">${escape(step.command)}</pre>
       <button type="button" data-copy="step-command">Скопіювати</button></div>`:''}
     ${index===1?`<details><summary>Як відкрити потрібний WSL</summary>
       <p>Відкрий вкладку PowerShell у Windows Terminal. Запусти команду нижче, потім введи cd з цього кроку.</p>
       <div class="step-command"><pre id="wsl-command">${escape(launcher)}</pre><button type="button" data-copy="wsl-command">Скопіювати</button></div>
       <p>У Windows Terminal можна тримати Recall і цей термінал поруч. Кнопка «Вибрати вікно WSL» зарахує час роботи в терміналі.</p></details>`:''}
-    ${step.expected?`<details class="expected-output" open><summary>Що має вийти</summary><p>${escape(step.expected)}</p></details>`:''}
+    ${step.expected?`<details class="expected-output" open><summary>${recallIcon('check')} Що має вийти</summary><p>${escape(step.expected)}</p></details>`:''}
     <div class="guide-actions actions">
       ${index>0?'<button type="button" id="guide-back">← Назад</button>':''}
       ${index===0?`<button type="button" class="primary" id="prepare">${lab?'Перевірити файли':'Підготувати файли'}</button>`:''}
@@ -147,12 +150,12 @@ function lessonMarkup(lesson){
   const done=view.lessons.filter(row=>row.passed).length;
   const atReview=position()===guideSteps().length-1;
   return `<header class="lesson-toolbar">
-    <label class="lesson-picker">Заняття
+    <label class="lesson-picker">${recallIcon('book')} Заняття
       <select id="lesson">${view.lessons.map((row,index)=>`<option value="${escape(row.id)}" ${row.id===selected?'selected':''} ${index>view.available?'disabled':''}>
         ${index+1}. ${escape(row.title)}${row.passed?' ✓':''}</option>`).join('')}</select>
     </label>
     <div class="progress"><progress value="${done}" max="${view.lessons.length}" aria-label="Прогрес курсу"></progress>
-    <span>${done} із ${view.lessons.length} завершено</span></div>
+    <span>${recallIcon('progress')} ${done} із ${view.lessons.length} завершено</span></div>
   </header>
   <div class="workspace-bar">
     <span class="connected"><span aria-hidden="true"></span>WSL · ${escape(view.distro)}</span>
@@ -173,12 +176,12 @@ function lessonMarkup(lesson){
     <p>Ця команда відкриє окрему оболонку з процесами вправи. Заверши її через exit, коли законспектуєш або збережеш своє рішення.</p>
     <div class="step-command"><pre id="lab-command">${escape(quote(lab.cli)+' lab '+lesson.id)}</pre><button type="button" data-copy="lab-command">Скопіювати</button></div>
   </details>`:''}
-  ${lab&&atReview?`<section class="submission-card" aria-labelledby="submission-title">
-    <h2 id="submission-title">${inline?'<label for="solution">Встав команду з WSL</label>':'Перевір solution.sh із WSL'}</h2>
+  ${lab&&atReview?`<section class="submission-card recall-block recall-enter" aria-labelledby="submission-title">
+    <h2 id="submission-title">${recallIcon('files')} ${inline?'<label for="solution">Встав команду з WSL</label>':'Перевір solution.sh із WSL'}</h2>
     ${inline?`<textarea id="solution" rows="2" spellcheck="false" maxlength="24000" placeholder="Один рядок Bash">${escape(drafts.get(selected))}</textarea>`:
         `<p>Відкрий <code>${escape(lab.folder+'/solution.sh')}</code> у текстовому редакторі. Запиши команди, які відтворюють твоє рішення, і збережи файл. Recall запустить скрипт із новими навчальними даними.</p>`}
     <div class="actions"><button type="button" id="test">Локальні тести</button>
-      <button type="button" class="primary" id="submit">Перевірити й здати</button></div>
+      <button type="button" class="primary" id="submit">${recallIcon('check')} Перевірити й здати</button></div>
     ${wslMarkup(lesson)}
   </section>`:''}
   <div id="report-area" aria-live="polite">${reportMarkup()}</div>`;

@@ -1,3 +1,4 @@
+import { serveRecallInterface } from '../../shared/recall-interface-server.mjs';
 import http from 'node:http';
 import { randomBytes } from 'node:crypto';
 import { mkdir, open, readFile, rename, unlink, writeFile } from 'node:fs/promises';
@@ -48,6 +49,7 @@ const server=http.createServer(async(req,res)=>{
   res.setHeader('X-Neovim-Quest','1');
   if(req.headers.host!==host){json(res,403,{error:'Використай локальну адресу Neovim Quest.'});return;}
   try{
+if(await serveRecallInterface(req,res,path.resolve(root,'../../../shared')))return;
     const url=new URL(req.url,origin);
     if(req.method==='GET'&&url.pathname==='/api/recall/status'){
       const {summary}=await progress.read();

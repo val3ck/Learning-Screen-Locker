@@ -113,7 +113,7 @@ export class Tutor {
     if (done && !this.record.completed) { this.record.completed = true; await this.persist(); }
     const files = await Promise.all(this.mission.files.map(async name => ({ name, text: await readLocalFile(work, name) })));
     return {
-      mission: { id: this.id, title: this.mission.title, description: this.mission.description },
+      mission: { id: this.id, title: this.mission.title, description: this.mission.description, shortTask: this.mission.shortTask },
       chapters: chapters.map(([title, ids]) => ({ title, items: ids.map(id => ({
         id, title: byId.get(id).title, complete: !!this.doc.missions[id]?.completed,
       })) })),

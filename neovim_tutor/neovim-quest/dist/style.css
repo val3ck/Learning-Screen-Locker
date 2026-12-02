@@ -74,3 +74,11 @@
 .recall-vim-session{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 12px;padding:8px 0;border-block:1px solid #314238;font-size:.8rem}
 .recall-vim-session time{margin-inline-start:4px;font-variant-numeric:tabular-nums;color:#c4dbb1}
 #recall-vim-status:not(:empty){flex-basis:100%;color:#e8be92}
+
+.drawer-header nav > button .recall-icon { width:1em; height:1em; }
+.practice-panel.recall-block { border-inline-start-color:var(--recall-course); }
+@media (prefers-reduced-motion:no-preference) {
+  [data-recall-motion="on"] .drawer:not([hidden]) .drawer-header {
+    animation:recall-panel-in var(--recall-motion-panel) var(--recall-motion-ease);
+  }
+}

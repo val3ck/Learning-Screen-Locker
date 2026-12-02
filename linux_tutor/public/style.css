@@ -119,3 +119,7 @@ progress { width: 64px; height: .47rem; accent-color: var(--green); }
 @media (max-width: 580px) {
   .test-summary { grid-template-columns: minmax(0, 1fr); }
 }
+
+.guide-count { color:#745429; }
+.workspace-bar .connected { border-color:color-mix(in srgb,var(--recall-course) 45%,transparent); }
+.report-success h2 > .recall-icon { color:#245e48; }

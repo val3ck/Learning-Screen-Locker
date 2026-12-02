@@ -1,5 +1,11 @@
 import { contextBridge, ipcRenderer } from 'electron';
 
+contextBridge.exposeInMainWorld('recallAppearance', {
+  onMotion(listener:(enabled:boolean)=>void){
+    ipcRenderer.on('recall:interface-motion',(_event,enabled:boolean)=>listener(enabled));
+  },
+});
+
 contextBridge.exposeInMainWorld('recallNode', {
   ready: () => ipcRenderer.invoke('recall:node-ready'),
   subscribe(render: (value: unknown) => void) {

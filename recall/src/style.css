@@ -122,3 +122,16 @@
 .study-subject p,.study-subject ul{margin:8px 0 0}
 .study-subject ul{padding-inline-start:18px;color:var(--muted);font-size:.9rem}
 .study-coverage{margin:12px 0 24px}
+
+/* Recall navigation and course accents */
+.sidebar nav .nav-item { display:flex; align-items:center; gap:10px; font-size:14px; font-weight:550; min-height:44px; }
+.sidebar nav .nav-item > .recall-icon { margin:0; }
+.sidebar-learning h2,.sidebar-learning .sidebar-course small,.sidebar-learning .sidebar-track-time { font-size:12px; }
+.topbar-actions { display:flex; align-items:center; justify-content:end; flex-wrap:wrap; gap:8px; }
+.topbar .recall-motion-toggle { font-size:12px; }
+.track-card[data-recall-course] { border-top:2px solid color-mix(in srgb,var(--recall-course) 53%,#f7f7ed); }
+.track-card-meter::-webkit-progress-value { background:var(--recall-course); }
+@media (max-width:640px) {
+  .topbar { min-height:66px; height:auto; gap:8px; padding-block:8px; }
+  .topbar-actions .local-badge { display:none; }
+}

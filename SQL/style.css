@@ -118,3 +118,11 @@ body.checkpoint #results{max-height:560px}
 .reading #concept{font-size:13px;line-height:1.75}
 .quick-check p{font-size:13px}
 .quick-check summary{font-size:12px}
+
+#lab .recall-icon, .results-top .recall-icon { color:var(--recall-course); }
+[data-tab] > .recall-icon { vertical-align:-.22em; }
+.challenge.recall-block { border-inline-start-color:var(--recall-course); }
+
+@media (max-width:650px) {
+  .sidebar:not(.open) { box-shadow:none; visibility:hidden; }
+}

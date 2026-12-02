@@ -178,7 +178,7 @@ export class NodeNight {
     await access(entry).catch(() => { throw Error('Оновлений Backend Path не знайдено в ' + this.options.coursePath); });
     const child = spawn(process.execPath, [entry], {
       cwd: this.options.coursePath, detached: true, windowsHide: true,
-      stdio: 'ignore', env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
+      stdio: 'ignore', env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', RECALL_DESIGN_STATISTICS:this.options.store.root },
     });
     child.on('error', () => {});
     child.unref();

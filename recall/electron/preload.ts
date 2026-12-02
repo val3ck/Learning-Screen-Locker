@@ -1,6 +1,7 @@
 import {contextBridge,ipcRenderer} from 'electron';
 import type {DesktopAPI} from '../src/core/contracts';
 const api:DesktopAPI={
+  setInterfaceMotion:enabled=>ipcRenderer.invoke('recall:interface-motion',enabled),
   folderCourses:()=>ipcRenderer.invoke('recall:folder-courses'),
   focusFolderCourse:id=>ipcRenderer.invoke('recall:folder-study',id),
   studyStatistics:()=>ipcRenderer.invoke('recall:study-statistics'),

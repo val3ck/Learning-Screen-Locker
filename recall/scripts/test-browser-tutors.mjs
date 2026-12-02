@@ -100,7 +100,8 @@ try{
   assert.equal(settings.startTimes.git,null);assert.equal(settings.startTimes.vim,null);
   assert.deepEqual(settings.tracks.git,{done:0,total:22});
   assert.deepEqual(settings.tracks.vim,{done:0,total:58});
-  assert.equal(await dashboard.locator('.track-card').count(),4);
+  assert.deepEqual(await dashboard.locator('.track-card[data-recall-course]').evaluateAll(cards=>cards.map(card=>card.dataset.recallCourse)),
+    ['english','nodejs','git','vim','linux']);
   await app.evaluate(({BrowserWindow,screen})=>{
     BrowserWindow.prototype.setKiosk=function(){};
     BrowserWindow.prototype.setFullScreen=function(value){this.requestedFullscreen=value;};

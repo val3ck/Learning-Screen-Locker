@@ -2,7 +2,7 @@ import {StudyTimeLog} from './study-time';
 import {englishStudyTime,sqlStudyTime,type StudyStatistics,type StudySubject} from '../src/core/study-statistics';
 import {chatIdentity,chatRouteModel,cleanLunaText,forLunaModel,lunaModel,lunaOptions,lunaPreferences,lunaQuestion} from '../../shared/luna-chat';
 import {defaultStart,englishPauseMinutes,isTrackId,LEARNING_TRACKS,minuteMs,trackDuration,validDurations,validEnglishPauseMinutes,validStarts,type TrackId,type TrackProgress,type TrackStart} from '../src/core/tracks';
-import {app,BrowserWindow,Menu,Tray,nativeImage,ipcMain,powerMonitor,Notification,screen,shell,dialog,protocol,net,globalShortcut} from 'electron';
+import {app,BrowserWindow,webContents,Menu,Tray,nativeImage,ipcMain,powerMonitor,Notification,screen,shell,dialog,protocol,net,globalShortcut} from 'electron';
 import {appendFile,mkdir,readFile,stat} from 'node:fs/promises';
 import {existsSync} from 'node:fs';
 import {spawn} from 'node:child_process';
@@ -295,7 +295,7 @@ async function beginEnglish(mode:'daily'|'practice'|'demo'='practice',notify=tru
 function installEnglish(){if(!demo&&!smoke)try{EnglishInstaller.installEnglish(settings.englishCoursePath!,store.root,path.join(projectRoot,'integration'),path.join(app.isPackaged?process.resourcesPath:path.join(projectRoot,'resources'),'english-checker'));}catch(error){const message='English: '+String(error);if(!store.messages.includes(message))store.messages.push(message);}}
 async function openEnglish(ruleId?:string){
   installEnglish();try{let running=false;try{const result=await fetch('http://localhost:5500/api/recall/status',{signal:AbortSignal.timeout(1200)}).then(r=>r.json()) as any;running=result.moduleId==='english';}catch{}
-    if(!running){const child=spawn(process.execPath,[path.join(settings.englishCoursePath!,'server.js')],{cwd:settings.englishCoursePath,detached:true,windowsHide:true,stdio:'ignore',env:{...process.env,ELECTRON_RUN_AS_NODE:'1'}});child.on('error',()=>{});child.unref();}
+    if(!running){const child=spawn(process.execPath,[path.join(settings.englishCoursePath!,'server.js')],{cwd:settings.englishCoursePath,detached:true,windowsHide:true,stdio:'ignore',env:{...process.env,ELECTRON_RUN_AS_NODE:'1',RECALL_DESIGN_STATISTICS:store.root}});child.on('error',()=>{});child.unref();}
     await shell.openExternal('http://localhost:5500'+(ruleId?'/?rule='+encodeURIComponent(ruleId):''));return {ok:true,message:'English opened in your browser. Recall syncs your progress and recordings. Refresh the page if the server is still starting.'};
   }catch(error){return {ok:false,message:String(error)};}
 }
@@ -306,7 +306,7 @@ async function openCourse(){
   const url=source.url;
   try{
     let running=false;try{const response=await fetch(url+'/api/recall/status',{signal:AbortSignal.timeout(1200)});const result=await response.json() as {recall?:boolean};running=result.recall===true;}catch{}
-    if(!running){const child=spawn(process.execPath,[path.join(settings.coursePath,source.serverEntry)],{cwd:settings.coursePath,detached:true,windowsHide:true,stdio:'ignore',env:{...process.env,ELECTRON_RUN_AS_NODE:'1'}});child.on('error',()=>{});child.unref();}
+    if(!running){const child=spawn(process.execPath,[path.join(settings.coursePath,source.serverEntry)],{cwd:settings.coursePath,detached:true,windowsHide:true,stdio:'ignore',env:{...process.env,ELECTRON_RUN_AS_NODE:'1',RECALL_DESIGN_STATISTICS:store.root}});child.on('error',()=>{});child.unref();}
     await shell.openExternal(url);return {ok:true,message:'Відкрито тренажер. Прогрес із цього браузера синхронізується автоматично. Якщо сервер щойно запустився, онови сторінку.'};
   }catch(error){return {ok:false,message:`Не вдалося відкрити тренажер: ${String(error)}`};}
 }
@@ -418,6 +418,15 @@ async function installHandlers(){
     else await browserTutors.settingChanged(id);
     updateTray();
     return settings.disabledTracks??[];
+  });
+  handle('recall:interface-motion',async (enabled:unknown)=>{
+    if(typeof enabled!=='boolean')throw Error('Некоректне налаштування анімацій.');
+    const previous=settings.interfaceMotion;
+    settings={...settings,interfaceMotion:enabled};
+    try{await store.write('settings.json',settings);}
+    catch(error){if(settings.interfaceMotion===enabled)settings={...settings,interfaceMotion:previous};throw error;}
+    for(const target of webContents.getAllWebContents())if(!target.isDestroyed())target.send('recall:interface-motion',enabled);
+    return enabled;
   });
   handle('recall:node-practice',()=>nodeNight.startPractice());
   handle('recall:browser-practice',(id:unknown)=>{

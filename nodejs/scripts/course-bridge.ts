@@ -10,6 +10,7 @@ import { lessons, lessonById } from '../src/content/catalog';
 import { freshProgress, parseProgress, type Progress } from '../src/lib/progress';
 import { mergeProgress, ProgressConflict } from '../src/lib/progress-merge';
 import { nightPlan, relevantTopics } from '../src/lib/night-plan';
+import { serveRecallInterface } from '../../shared/recall-interface-server.mjs';
 import { readAiEnv } from '../../shared/local-config.mjs';
 
 export const origin = 'http://127.0.0.1:5174';
@@ -242,7 +243,8 @@ export function createCourseBridge(
     catch (error) { if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error; }
     recovered = false;
   }
-  return function bridge(req: IncomingMessage, res: ServerResponse, next: () => void) {
+  return async function bridge(req: IncomingMessage, res: ServerResponse, next: () => void) {
+    if (await serveRecallInterface(req, res, join(root, '../shared'))) return;
     if (!req.url?.startsWith(prefix)) { next(); return; }
     const send = (status: number, data: unknown) => {
       res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });

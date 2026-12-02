@@ -1,3 +1,4 @@
+import { serveRecallInterface } from '../shared/recall-interface-server.mjs';
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { open, readFile, rename, unlink, writeFile } from 'node:fs/promises';
@@ -46,6 +47,7 @@ export async function startServer({ directory = path.join(project, 'data'), port
     res.setHeader('Referrer-Policy', 'no-referrer');
     res.setHeader('Content-Security-Policy', "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
     if (req.headers.host !== host) return json(res, 403, { error: 'Сервер доступний через локальну адресу запуску.' });
+if(await serveRecallInterface(req,res,path.resolve(project,'../shared')))return;
     if (req.method === 'GET' && assets.has(req.url)) {
       const [file, type] = assets.get(req.url);
       try {

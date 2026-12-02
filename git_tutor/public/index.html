@@ -1,39 +1,52 @@
 <!doctype html>
-<html lang="uk">
+<html lang="uk" data-recall-course="git">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="color-scheme" content="dark">
+  <meta name="color-scheme" content="light">
   <title>Git Tutor</title>
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/luna-chat.css">
+  <link rel="stylesheet" href="/recall-interface/design.css">
   <script type="module" src="/app.js"></script>
 </head>
 <body>
   <div class="frame">
     <header class="masthead">
-      <a href="/" class="brand" id="brand"><span aria-hidden="true">›_</span> Git Tutor</a>
+      <a href="/" class="brand" id="brand"><span class="recall-course-icon" data-icon="git"></span> Git Tutor</a>
       <div class="mast-actions">
-        <span id="progress" class="quiet"></span>
-        <button type="button" id="menu" class="menu-button">Довідник і курс <kbd>F2</kbd></button>
+        <span class="progress-label"><span data-icon="progress"></span> <span id="progress" class="quiet"></span></span>
+        <button type="button" id="menu" class="menu-button" data-icon="book">Довідник і курс <kbd>F2</kbd></button>
       </div>
     </header>
     <main>
       <p id="notice" class="notice" role="status" hidden></p>
-      <section class="mission" aria-labelledby="mission-title">
+      <section class="mission recall-block" aria-labelledby="mission-title">
         <div class="brief">
           <p id="chapter" class="chapter"></p>
           <h1 id="mission-title">Готуємо вправу…</h1>
-          <p id="description"></p>
+          <p id="short-task"></p>
         </div>
+        <div class="action-group">
+          <button type="button" id="mission-details" aria-controls="full-mission" aria-expanded="false" data-icon="task">Деталі</button>
+          <button type="button" id="hint" data-icon="hint" disabled>Підказка</button>
+        </div>
+      </section>
+      <section id="full-mission" class="mission-detail recall-enter" hidden>
+        <p id="description"></p>
         <div class="goals">
-          <h2>Що має вийти</h2>
+          <h2 data-icon="check">Що має вийти</h2>
           <ul id="checks"></ul>
         </div>
       </section>
+      <ol id="hints" class="hints" aria-label="Підказки" hidden></ol>
+      <div id="workspace-tabs" class="workspace-tabs" role="tablist" aria-label="Робоча область" hidden>
+        <button type="button" id="terminal-tab" role="tab" aria-selected="true" aria-controls="terminal-panel" data-icon="terminal">Термінал</button>
+        <button type="button" id="files-tab" role="tab" aria-selected="false" aria-controls="files-panel" tabindex="-1" data-icon="files">Файли</button>
+      </div>
       <div class="workspace">
-        <section class="shell panel" aria-labelledby="shell-title">
-          <div class="panel-head"><h2 id="shell-title"><span class="dot"></span> Термінал</h2><span id="operation" class="quiet"></span></div>
+        <section id="terminal-panel" class="shell panel" aria-labelledby="shell-title">
+          <div class="panel-head"><h2 id="shell-title" data-icon="terminal">Термінал</h2><span id="operation" class="quiet"></span></div>
           <div id="terminal" class="terminal" tabindex="0" role="log" aria-label="Вивід Git"></div>
           <form id="command-form" class="prompt">
             <label for="command" id="prompt-label" title="Git-команда">❯</label>
@@ -41,8 +54,8 @@
             <button type="submit" id="run" aria-label="Виконати команду" title="Виконати команду" disabled>↵</button>
           </form>
         </section>
-        <section class="editor-panel panel" aria-labelledby="editor-title">
-          <div class="panel-head"><h2 id="editor-title">Файли вправи</h2><button type="button" id="save" disabled>Зберегти <kbd>Ctrl+S</kbd></button></div>
+        <section id="files-panel" class="editor-panel panel" aria-labelledby="editor-title">
+          <div class="panel-head"><h2 id="editor-title" data-icon="files">Файли вправи</h2><button type="button" id="save" disabled>Зберегти <kbd>Ctrl+S</kbd></button></div>
           <div id="tabs" class="files" aria-label="Файли вправи"></div>
           <div class="editor-body">
             <textarea id="editor" aria-label="Вміст файла" spellcheck="false" wrap="off" maxlength="24000" hidden></textarea>
@@ -54,16 +67,18 @@
       <div class="statusline" id="repo-status" aria-label="Стан репозиторію"></div>
       <section class="action-row" aria-label="Дії вправи">
         <div class="action-group">
-          <button type="button" id="hint" disabled>Підказка</button>
           <button type="button" id="colleague" hidden>Колега запушив</button>
           <button type="button" id="reset" class="subtle" disabled>Скинути вправу</button>
         </div>
         <div class="action-group">
-          <button type="button" id="check" disabled>Перевірити</button>
-          <button type="button" id="next" class="primary" hidden>Далі →</button>
+          <button type="button" class="primary" id="check" data-icon="check" disabled>Перевірити</button>
         </div>
       </section>
-      <ol id="hints" class="hints" aria-label="Підказки" hidden></ol>
+      <section id="check-result" class="check-result recall-block recall-result" aria-labelledby="check-title" hidden>
+        <h2 id="check-title" data-icon="check"><span id="check-status" role="status"></span></h2>
+        <ul id="check-breakdown" class="criteria"></ul>
+        <button type="button" id="next" class="primary" hidden>Далі →</button>
+      </section>
     </main>
   </div>
   <dialog id="drawer" class="drawer" aria-labelledby="drawer-title">
@@ -72,8 +87,8 @@
       <button type="button" data-close-drawer aria-label="Закрити">×</button>
     </div>
     <div class="drawer-tabs" aria-label="Розділ меню">
-      <button type="button" data-drawer-tab="course" aria-pressed="true">Курс</button>
-      <button type="button" data-drawer-tab="manual" aria-pressed="false">Довідник</button>
+      <button type="button" data-icon="courses" data-drawer-tab="course" aria-pressed="true">Курс</button>
+      <button type="button" data-icon="book" data-drawer-tab="manual" aria-pressed="false">Довідник</button>
       <button type="button" data-drawer-tab="luna" aria-pressed="false" hidden>AI</button>
     </div>
     <div class="drawer-content" id="drawer-content"></div>

@@ -1,0 +1,92 @@
+:root {
+  --recall-course: #336650;
+  --recall-motion-quick: 145ms;
+  --recall-motion-panel: 240ms;
+  --recall-motion-ease: cubic-bezier(.2,.75,.28,1);
+}
+[data-recall-course="postgresql"] { --recall-course: #356d8b; }
+[data-recall-course="english"] { --recall-course: #7460a4; }
+[data-recall-course="nodejs"] { --recall-course: #407449; }
+[data-recall-course="git"] { --recall-course: #2c6b51; }
+[data-recall-course="vim"] { --recall-course: #83a99a; }
+[data-recall-course="linux"] { --recall-course: #97713b; }
+
+.recall-icon {
+  display: inline-block;
+  width: 1.16em;
+  height: 1.16em;
+  vertical-align: -.22em;
+  flex: none;
+}
+.recall-icon + :is(span, strong) { margin-inline-start: .35em; }
+:where(button, a, h2, h3, summary, label, .eyebrow, .section-caption) > .recall-icon {
+  margin-inline-end: .4em;
+}
+.recall-course-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 2.55rem;
+  height: 2.55rem;
+  flex: none;
+  border: 1px solid color-mix(in srgb, var(--recall-course) 26%, transparent);
+  border-radius: .75rem;
+  background: color-mix(in srgb, var(--recall-course) 12%, transparent);
+  color: var(--recall-course);
+}
+.recall-course-icon .recall-icon { margin: 0; width: 1.35rem; height: 1.35rem; }
+.recall-block {
+  border-inline-start: 3px solid color-mix(in srgb, var(--recall-course) 65%, transparent);
+}
+.recall-motion-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  justify-content: center;
+  background: #f4f7ed;
+  color: #214b39;
+  border: 1px solid #b9cbb2;
+  border-radius: .6rem;
+  padding: .45rem .65rem;
+  font: inherit;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.recall-motion-toggle[aria-pressed="true"] { background: #214e3b; border-color: #214e3b; color: #fff; }
+.recall-motion-toggle .recall-icon { margin: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .recall-motion-toggle .recall-icon { transition: transform 240ms ease; }
+  .recall-motion-toggle:hover .recall-icon, .recall-motion-toggle:focus-visible .recall-icon {
+    transform: rotate(-12deg) scale(1.12);
+  }
+  [data-recall-motion="on"] :where(button, [role="tab"], .nav-item, .track-card) {
+    transition: translate var(--recall-motion-quick) var(--recall-motion-ease),
+      background-color var(--recall-motion-quick) ease, box-shadow var(--recall-motion-quick) ease;
+  }
+  [data-recall-motion="on"] :where(button:not(:disabled), [role="tab"], .nav-item):active { translate: 0 1px; }
+  [data-recall-motion="on"] :where(button:not(:disabled), .nav-item):hover > .recall-icon {
+    animation: recall-icon-touch var(--recall-motion-panel) var(--recall-motion-ease);
+  }
+  [data-recall-motion="on"] :where(.track-card, .recall-motion-card):hover {
+    box-shadow: 0 7px 21px color-mix(in srgb, var(--recall-course) 15%, transparent);
+    translate: 0 -2px;
+  }
+  [data-recall-motion="on"] :where(.recall-enter, dialog[open], .track-card) {
+    animation: recall-panel-in var(--recall-motion-panel) var(--recall-motion-ease) both;
+  }
+  [data-recall-motion="on"] :where(.recall-result) {
+    animation: recall-result-in 330ms var(--recall-motion-ease) both;
+  }
+  [data-recall-motion="on"] :where(.recall-activity) {
+    animation: recall-icon-touch var(--recall-motion-panel) var(--recall-motion-ease);
+  }
+  [data-recall-motion="on"] progress::-webkit-progress-value { transition: width 310ms var(--recall-motion-ease); }
+}
+@keyframes recall-panel-in {
+  from { opacity: .45; translate: 0 4px; }
+  to { opacity: 1; translate: 0 0; }
+}
+@keyframes recall-result-in {
+  from { translate: 0 5px; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--recall-course) 34%, transparent); }
+  to { translate: 0 0; box-shadow: inset 0 0 0 2px transparent; }
+}
+@keyframes recall-icon-touch { 45% { transform: translateY(-2px) scale(1.13); } }

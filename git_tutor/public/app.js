@@ -1,4 +1,8 @@
 import {tutorChat} from './luna-chat.js';
+import {addRecallIcon, watchRecallMotion} from '/recall-interface/design.mjs';
+
+watchRecallMotion();
+for (const element of document.querySelectorAll('[data-icon]')) addRecallIcon(element, element.dataset.icon);
 const get = id => document.getElementById(id);
 const editor = get('editor'), prompt = get('command'), drawer = get('drawer');
 const resetDialog = get('reset-dialog');
@@ -9,6 +13,52 @@ if (/^[a-f0-9]{48}$/.test(fragment)) {
 }
 const token = sessionStorage.getItem('git-tutor-token') || '';
 let view = null, currentFile = '', dirty = false, busy = false, historyIndex = null, drawerTab = 'course';
+
+const narrow = matchMedia('(max-width: 790px)');
+let workspaceTab = 'terminal';
+const workspaceTabs = ['terminal', 'files'];
+get('mission-details').onclick = () => {
+  const details = get('full-mission');
+  details.hidden = !details.hidden;
+  get('mission-details').setAttribute('aria-expanded', String(!details.hidden));
+};
+
+function showWorkspace(tab = workspaceTab) {
+  workspaceTab = tab;
+  get('workspace-tabs').hidden = !narrow.matches;
+  for (const name of workspaceTabs) {
+    const button = get(name + '-tab');
+    const panel = get(name + '-panel');
+    button.tabIndex = name === tab ? 0 : -1;
+    button.setAttribute('aria-selected', String(name === tab));
+    panel.hidden = narrow.matches && name !== tab;
+    if (narrow.matches) {
+      panel.setAttribute('role', 'tabpanel');
+      panel.setAttribute('aria-labelledby', button.id);
+    } else {
+      panel.removeAttribute('role');
+      panel.setAttribute('aria-labelledby', name === 'terminal' ? 'shell-title' : 'editor-title');
+    }
+  }
+}
+for (const name of workspaceTabs) get(name + '-tab').onclick = () => showWorkspace(name);
+get('workspace-tabs').addEventListener('keydown', event => {
+  if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+  event.preventDefault();
+  showWorkspace(event.key === 'Home' ? 'terminal' : event.key === 'End' ? 'files' :
+    workspaceTab === 'files' ? 'terminal' : 'files');
+  get(workspaceTab + '-tab').focus();
+});
+narrow.addEventListener('change', () => {
+  const active = document.activeElement;
+  if (narrow.matches && active?.closest('#files-panel')) showWorkspace('files');
+  else if (narrow.matches && active?.closest('#terminal-panel')) showWorkspace('terminal');
+  else showWorkspace();
+  if (!narrow.matches && active?.closest('#workspace-tabs')) {
+    (workspaceTab === 'terminal' ? prompt : editor.hidden ? get('editor-title') : editor).focus();
+  }
+});
+showWorkspace();
 
 function node(tag, text, className) {
   const element = document.createElement(tag);
@@ -62,6 +112,7 @@ function drawFiles() {
     const button = node('button', file.name);
     button.type = 'button';
     button.dataset.file = file.name;
+    addRecallIcon(button, 'files');
     button.setAttribute('aria-pressed', String(file.name === currentFile));
     return button;
   }));
@@ -97,6 +148,7 @@ function drawRepo() {
     ...(state.conflicts.length ? [node('span', 'конфлікти ' + state.conflicts.length)] : []),
     ...(state.upstream ? [node('span', '↑ ' + state.upstream)] : []),
   ] : [node('span', 'Робоча папка без репозиторію')];
+  addRecallIcon(parts[0], state.repo ? 'git' : 'files');
   get('repo-status').replaceChildren(...parts);
 }
 
@@ -142,27 +194,40 @@ function drawMenu() {
   ]));
 }
 
+function criteria(checks, announceState = false) {
+  return checks.map(check => {
+    const row = node('li');
+    const caption = check.done ? 'Виконано' : 'Ще потрібно';
+    row.dataset.state = check.done ? 'done' : 'pending';
+    addRecallIcon(row, check.done ? 'check' : 'pending');
+    row.append(node('span', announceState ? caption + ' · ' + check.label : check.label));
+    return row;
+  });
+}
+
+function showCheck(data, reveal = true) {
+  const result = get('check-result');
+  result.dataset.outcome = data.done ? 'passed' : 'retry';
+  get('check-status').textContent = data.done ? 'Вправу виконано' : 'Ще є незавершені критерії';
+  get('check-breakdown').replaceChildren(...criteria(data.checks, true));
+  result.hidden = false;
+  if (reveal) result.scrollIntoView({ block: 'nearest' });
+}
+
 function draw() {
   const chapter = view.chapters.find(group => group.items.some(item => item.id === view.mission.id));
   const main = view.chapters.slice(0, 7).flatMap(group => group.items);
   get('progress').textContent = main.filter(item => item.complete).length + ' / ' + main.length + ' вправ';
   get('chapter').textContent = chapter.title;
   get('mission-title').textContent = view.mission.title;
+  get('short-task').textContent = view.mission.shortTask || view.mission.title;
   get('description').textContent = view.mission.description;
-  get('checks').replaceChildren(...view.checks.map(check => {
-    const row = node('li');
-    if (check.done) row.dataset.done = '';
-    const icon = node('span', check.done ? '✓' : '·', 'goal-icon');
-    icon.setAttribute('aria-hidden', 'true');
-    row.append(icon, node('span', check.label));
-    if (check.done) row.setAttribute('aria-label', 'Виконано: ' + check.label);
-    return row;
-  }));
+  get('checks').replaceChildren(...criteria(view.checks));
   get('hints').replaceChildren(...view.hints.map(text => node('li', text)));
   get('hints').hidden = !view.hints.length;
   get('colleague').hidden = !view.colleagueAvailable;
   const next = nextMission();
-  get('next').hidden = !view.done || !next;
+  get('next').hidden = get('check-result').hidden || !view.done || !next;
   get('next').textContent = view.mission.id === 'final-remote' ? 'Додаткова вправа →' : 'Далі →';
   drawFiles();
   drawTerminal();
@@ -179,7 +244,11 @@ function load(data) {
     dirty = false;
     historyIndex = null;
     prompt.value = '';
+    get('full-mission').hidden = true;
+    get('mission-details').setAttribute('aria-expanded', 'false');
+    get('check-result').hidden = true;
   }
+  if (changed && data.done) showCheck(data, false);
   draw();
 }
 
@@ -205,20 +274,38 @@ async function perform(input, { save = true, focus = false, after } = {}) {
     const data = input ? await api(input) : view;
     if (input?.type === 'reset') { dirty = false; currentFile = ''; }
     if (data) load(data);
-    message(data?.tip || data?.warning || (input?.type === 'check'
-      ? data.done ? 'Вправа виконана.' : 'Залишилися незавершені пункти. Перевір їх у списку.'
-      : ''));
+    if (input?.type === 'reset') {
+      get('check-result').hidden = true;
+      get('next').hidden = true;
+    }
+    if (input?.type === 'check') {
+      showCheck(data);
+      get('next').hidden = !data.done || !nextMission();
+    }
+    message(data?.tip || data?.warning);
     if (after) after();
   } catch (error) {
-    message(error instanceof Error ? error.message : 'Дію не виконано.', true);
+    const explanation = error instanceof Error ? error.message : 'Дію не виконано.';
+    if (input?.type === 'check') {
+      const result = get('check-result');
+      result.dataset.outcome = 'retry';
+      get('check-status').textContent = explanation;
+      get('check-breakdown').replaceChildren();
+      get('next').hidden = true;
+      result.hidden = false;
+      result.scrollIntoView({ block: 'nearest' });
+    } else message(explanation, true);
   } finally {
     busy = false;
     controls();
-    if (focus) prompt.focus({ preventScroll: true });
+    if (focus) {
+      showWorkspace('terminal');
+      prompt.focus({ preventScroll: true });
+    }
   }
 }
 
-get('brand').addEventListener('click', event => { event.preventDefault(); prompt.focus(); });
+get('brand').addEventListener('click', event => { event.preventDefault(); showWorkspace('terminal'); prompt.focus(); });
 get('command-form').addEventListener('submit', event => {
   event.preventDefault();
   const command = prompt.value.trim();

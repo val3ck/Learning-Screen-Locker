@@ -1,5 +1,8 @@
 import {tutorChat} from '/luna-chat.js';
 
+import {watchRecallMotion} from '/recall-interface/design.mjs';
+watchRecallMotion();
+
 const api=window.recallLinuxSession;
 const shell=document.querySelector('.chat-shell');
 let context={id:'linux',text:''};

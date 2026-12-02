@@ -148,7 +148,7 @@ export class BrowserTutors {
   private async ensureEndpoint(tutor:Tutor){
     const existing=await this.endpoint(tutor);
     if(existing)return existing;
-    const env={...process.env,...(tutor.id==='git'?{GIT_TUTOR_DATA_DIR:tutor.data}:tutor.id==='linux'?{LINUX_TUTOR_DATA_DIR:tutor.data}:{VIM_TUTOR_DATA_DIR:tutor.data}),
+    const env={...process.env,RECALL_DESIGN_STATISTICS:this.options.store.root,...(tutor.id==='git'?{GIT_TUTOR_DATA_DIR:tutor.data}:tutor.id==='linux'?{LINUX_TUTOR_DATA_DIR:tutor.data}:{VIM_TUTOR_DATA_DIR:tutor.data}),
       ...(this.options.isolated&&tutor.id==='vim'?{VIM_TUTOR_EPHEMERAL:'1'}:{})};
     const owned=this.options.isolated||tutor.id==='linux';
     const server=spawn('node',[path.join(tutor.root,'server.mjs')],{

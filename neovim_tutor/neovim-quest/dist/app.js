@@ -10,6 +10,9 @@ import {nextPosition as learningPosition} from './progression.js';
 import {runCode} from './runner.js';
 import {connectProgress} from './recall-sync.js';
 
+import {recallIcon,watchRecallMotion} from '/recall-interface/design.mjs';
+watchRecallMotion();
+
 const $ = selector => document.querySelector(selector);
 const html = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const storageKey = 'neovim-quest-v1';
@@ -62,7 +65,7 @@ $('#app').innerHTML = `
     <div class="editor" id="editor" tabindex="0" role="textbox" aria-label="" aria-multiline="true" spellcheck="false"><div class="buffer" id="buffer"></div></div>
     <div id="file-tabs" class="file-tabs" hidden></div>
     <button id="checklist-toggle" class="checklist-toggle" hidden></button>
-    <aside id="practice-panel" class="practice-panel" aria-label="Practice checklist" hidden></aside>
+    <aside id="practice-panel" class="practice-panel recall-block recall-enter" aria-label="Practice checklist" hidden></aside>
     <div class="terminal-footer"><div class="terminal-status"><span id="mode"></span><span id="pending"></span><span id="position"></span></div><div id="command-line" class="command-line" aria-live="polite"></div></div>
     <svg class="coordinate-pointer" id="coordinate-pointer" aria-hidden="true"><path id="pointer-path" pathLength="1"/><circle id="pointer-ring" r="15"/><circle id="pointer-dot" r="2"/></svg>
     <section class="dialogue" id="dialogue" aria-label="" aria-live="polite" aria-atomic="true"><p id="dialogue-text"><span class="text-reserve" aria-hidden="true"></span><span class="text-visual" aria-hidden="true"></span></p></section>
@@ -114,7 +117,8 @@ function localizeChrome() {
   $('.close-menu').setAttribute('aria-label',t('close'));
   document.querySelectorAll('[data-tab]').forEach(b=>{
     if(b.dataset.tab==='luna'){luna?.paintTab(b);return;}
-    b.textContent=t(b.dataset.tab);
+    const icon = {stages:'courses',manual:'book',history:'history'}[b.dataset.tab];
+    b.innerHTML = recallIcon(icon) + ' ' + html(t(b.dataset.tab));
   });
 }
 function renderSpeechText() {
@@ -278,7 +282,7 @@ function sendKey(key){
 function renderExam(){
   const panel=$('#practice-panel'),tabs=$('#file-tabs'),toggle=$('#checklist-toggle');
   if(!examSession){panel.hidden=true;tabs.hidden=true;toggle.hidden=true;return;}
-  panel.hidden=!examPanelOpen;toggle.hidden=false;toggle.textContent=ex('checklist');toggle.setAttribute('aria-expanded',String(examPanelOpen));
+  panel.hidden=!examPanelOpen;toggle.hidden=false;toggle.innerHTML=recallIcon('check')+' '+html(ex('checklist'));toggle.setAttribute('aria-expanded',String(examPanelOpen));
   panel.setAttribute('aria-label',ex('checklist'));
   const coding=examSession.coding;
   const instructions=coding?problemFor(chapter)[language]:chapter===0?ex('movement'):chapter===2?ex('saveHint'):ex('reading');
@@ -287,12 +291,12 @@ function renderExam(){
   let output='';
   if(runnerState?.status==='running')output=`<p class="run-status" role="status">${html(runnerState.message||ex('running'))}</p>`;
   else if(runnerState?.error)output=`<pre class="run-error" role="status">${html(runnerState.error)}</pre>`;
-  else if(runnerState?.result)output=`<div class="test-results" role="status">${runnerState.result.results.map(test=>`<div class="${test.passed?'passed':'failed'}">${test.passed?'✓':'×'} solve(${test.input}) → ${html(test.actual??'—')}${test.passed?'':` ≠ ${test.expected}`}</div>`).join('')}${runnerState.result.output?`<pre>${html(runnerState.result.output)}</pre>`:''}</div>`;
+  else if(runnerState?.result)output=`<div class="test-results recall-result" role="status">${runnerState.result.results.map(test=>`<div class="${test.passed?'passed':'failed'}">${test.passed?'✓':'×'} solve(${test.input}) → ${html(test.actual??'—')}${test.passed?'':` ≠ ${test.expected}`}</div>`).join('')}${runnerState.result.output?`<pre>${html(runnerState.result.output)}</pre>`:''}</div>`;
   const reference=examSession.reference;
   const example=defaultTests(chapter)[3];
-  panel.innerHTML=`<div class="practice-eyebrow">${ex('practice')} ${String(examIndex+1).padStart(2,'0')} / 03</div><h2>${examName(chapter,examIndex,language)}</h2><p class="practice-instructions">${html(instructions)}</p>${langSelect}<ul class="practice-checklist">${goals}</ul>${coding&&examIndex===2?`<p class="custom-test-hint">${ex('customHint')}<code>[{"input":${example.input},"expected":${example.expected}}]</code></p>`:''}${reference?`<button class="reference-button" data-practice-action="reference">${ex(referenceOpen?'hideReference':'reference')}</button>${referenceOpen?`<pre class="reference-code">${html(reference)}</pre>`:''}`:''}${coding?`<button class="run-tests" data-practice-action="run" ${runnerState?.status==='running'?'disabled':''}>${ex(runnerState?.status==='running'?'running':'run')}</button>${output}<p class="runner-provider">${ex('provider')}</p>`:''}${solved?`<p class="practice-next">${ex('next')}</p>`:''}`;
+  panel.innerHTML=`<div class="practice-eyebrow">${ex('practice')} ${String(examIndex+1).padStart(2,'0')} / 03</div><h2>${recallIcon('task')} ${examName(chapter,examIndex,language)}</h2><p class="practice-instructions">${html(instructions)}</p>${langSelect}<ul class="practice-checklist">${goals}</ul>${coding&&examIndex===2?`<p class="custom-test-hint">${ex('customHint')}<code>[{"input":${example.input},"expected":${example.expected}}]</code></p>`:''}${reference?`<button class="reference-button" data-practice-action="reference">${ex(referenceOpen?'hideReference':'reference')}</button>${referenceOpen?`<pre class="reference-code">${html(reference)}</pre>`:''}`:''}${coding?`<button class="run-tests" data-practice-action="run" ${runnerState?.status==='running'?'disabled':''}>${ex(runnerState?.status==='running'?'running':'run')}</button>${output}<p class="runner-provider">${ex('provider')}</p>`:''}${solved?`<p class="practice-next">${ex('next')}</p>`:''}`;
   tabs.hidden=!coding;
-  if(coding)tabs.innerHTML=`<button data-exam-file="main" class="${examSession.activeFile==='main'?'active':''}">${CODE_LANGUAGES[examSession.codeLanguage].file}</button><button data-exam-file="tests" class="${examSession.activeFile==='tests'?'active':''}">tests.json</button>`;
+  if(coding)tabs.innerHTML=`<button data-exam-file="main" class="${examSession.activeFile==='main'?'active':''}">${recallIcon('files')} ${CODE_LANGUAGES[examSession.codeLanguage].file}</button><button data-exam-file="tests" class="${examSession.activeFile==='tests'?'active':''}">${recallIcon('check')} tests.json</button>`;
 }
 function switchExamFile(file){if(!examSession?.coding)return;examSession.switchFile(file);engine=examSession.engine;$('#editor').scrollTop=0;$('#editor').scrollLeft=0;renderBuffer(true);renderExam();persist();focusEditor();}
 async function runExamTests(){
