@@ -1,0 +1,22 @@
+import {contextBridge,ipcRenderer} from 'electron';
+import type {DockerCourseAPI} from '../src/core/docker-course';
+
+const invoke = (action: string, value?: unknown) => ipcRenderer.invoke('recall:docker-course',action,value);
+const course: DockerCourseAPI = {
+  progress:()=>invoke('progress'),
+  distros:()=>invoke('distros'),
+  prepare:distro=>invoke('prepare',distro),
+  select:day=>invoke('select',day),
+  check:day=>invoke('check',day),
+  openSite:day=>invoke('open-site',day),
+};
+contextBridge.exposeInMainWorld('recallDocker',{
+  ...course, terminal:()=>invoke('terminal'), chooseTerminal:()=>invoke('choose-terminal'),
+});
+contextBridge.exposeInMainWorld('recallTutorChat',{
+  ask:(value:unknown)=>invoke('chat',value), preferences:(value?:unknown)=>invoke('preferences',value),
+});
+contextBridge.exposeInMainWorld('recallAppearance',{
+  motion:()=>invoke('motion'),
+  onMotion:(listener:(enabled:boolean)=>void)=>{ipcRenderer.on('recall:interface-motion',(_event,enabled:boolean)=>listener(enabled));},
+});

@@ -2,6 +2,7 @@ import {recallIcon} from '../../shared/recall-design.mjs';
 import type {DesktopAPI} from './core/contracts';
 import type {FolderCourseLibrary,FolderCourseView,PublicQuestion} from './core/folder-courses';
 import './folder-courses.css';
+import {dockerCourseId,dockerCourseTitle} from './core/docker-course';
 
 const escape=(text:string)=>text.replace(/[&<>"']/g,character=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[character]!));
 
@@ -72,7 +73,7 @@ export class FolderCoursesView {
     this.root.innerHTML=course?this.coursePage(course,message):`<section class="page-heading"><h1>Курси</h1><p>Мінікурси з папки <code>courses/</code>. Відкриваються вручну.</p></section>
       <div class="folder-course-toolbar"><button type="button" class="button secondary" data-course-refresh ${this.pending?'disabled':''}>Оновити список</button></div>
       ${message}${!this.library&&!this.error?'<p role="status">Шукаю курси…</p>':''}
-      <div class="folder-course-grid">${courses.map(value=>`<article class="panel folder-course-card recall-block recall-motion-card"><h2>${recallIcon('book')} ${escape(value.title)}</h2>
+      <div class="folder-course-grid">${this.dockerCard(courses.some(value=>value.id===dockerCourseId))}${courses.filter(value=>value.id!==dockerCourseId).map(value=>`<article class="panel folder-course-card recall-block recall-motion-card"><h2>${recallIcon('book')} ${escape(value.title)}</h2>
         <p>${escape(value.description)}</p><p>${value.lessons.filter(complete).length} / ${value.lessons.length} уроків · ${dueQuestions(value).length} до повторення</p>
         <button type="button" class="button primary" data-open-course="${escape(value.id)}">Відкрити курс</button></article>`).join('')}</div>
       ${this.library&&!courses.length?'<p>Поклади папку з файлом <code>course.json</code> в <code>courses/</code> поруч із SQL-Recall.bat.</p>':''}
@@ -89,6 +90,12 @@ export class FolderCoursesView {
   private click(event:MouseEvent){
     const control=(event.target as HTMLElement).closest<HTMLButtonElement>('button');
     if(!control||this.pending)return;
+    if(control.hasAttribute('data-open-docker')){
+      this.message='';
+      this.error=false;
+      void this.api.openDockerCourse().catch(error=>{this.message=(error as Error).message;this.error=true;this.render();});
+      return;
+    }
     if(control.hasAttribute('data-course-refresh')){void this.refresh();return;}
     if(control.dataset.openCourse){this.courseId=control.dataset.openCourse;this.lessonId='';}
     else if(control.hasAttribute('data-course-back'))this.courseId='';
@@ -99,6 +106,17 @@ export class FolderCoursesView {
     this.message='';
     this.render();
     this.root?.querySelector('h1')?.focus();
+  }
+
+  private dockerCard(hasArchive:boolean){
+    return `<article class="panel folder-course-card recall-block recall-motion-card">
+      <h2>${recallIcon('terminal')} ${dockerCourseTitle}</h2>
+      <p>Збери власний образ і запусти готовий бекенд із PostgreSQL у WSL.</p>
+      <p>${this.library?.dockerPracticeDone??0} / 3 практичних вправ · 30 хв на день</p>
+      <div class="folder-course-toolbar">
+        <button type="button" class="button primary" data-open-docker>Відкрити курс</button>
+        ${hasArchive?`<button type="button" class="button secondary" data-open-course="${dockerCourseId}">Попередні уроки й повторення</button>`:''}
+      </div></article>`;
   }
 
   private coursePage(course:FolderCourseView,message:string){

@@ -30,7 +30,7 @@ export interface FolderCourseView {
   lessons:{id:string;title:string;body:string;activities:PublicQuestion[]}[];
 }
 
-export interface FolderCourseLibrary {courses:FolderCourseView[]; issues:string[]}
+export interface FolderCourseLibrary {dockerPracticeDone?:number; courses:FolderCourseView[]; issues:string[]}
 export interface CourseSubmission {courseId:string;lessonId:string;activityId:string;answer:string}
 export interface CourseResult {correct:boolean;feedback:string;course:FolderCourseView}
 

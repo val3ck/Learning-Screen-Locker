@@ -3,6 +3,7 @@ import type {DesktopAPI} from '../src/core/contracts';
 const api:DesktopAPI={
   setInterfaceMotion:enabled=>ipcRenderer.invoke('recall:interface-motion',enabled),
   folderCourses:()=>ipcRenderer.invoke('recall:folder-courses'),
+  openDockerCourse:()=>ipcRenderer.invoke('recall:open-docker-course'),
   focusFolderCourse:id=>ipcRenderer.invoke('recall:folder-study',id),
   studyStatistics:()=>ipcRenderer.invoke('recall:study-statistics'),
   checkFolderCourse:input=>ipcRenderer.invoke('recall:folder-course-check',input),

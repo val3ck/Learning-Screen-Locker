@@ -14,6 +14,17 @@ try{
   assert.equal(await page.locator('#sidebar-tracks li').count(),6);
   await page.getByRole('button',{name:'Курси',exact:true}).click();
   await page.getByRole('heading',{name:'Курси',exact:true}).waitFor();
+  const dockerWindow=app.waitForEvent('window', {predicate:window=>window.url().includes('/docker-course.html')});
+  await page.locator('[data-open-docker]').click();
+  const docker=await dockerWindow;
+  await docker.getByRole('heading',{name:'Docker за 3 дні',exact:true}).waitFor();
+  await docker.getByRole('heading',{name:'Підготовка WSL',exact:true}).waitFor();
+  assert.equal(await docker.locator('.route-card').count(),3);
+  await docker.getByRole('button',{name:'Запитати ШІ'}).click();
+  await docker.getByRole('textbox',{name:'Твоє запитання'}).fill('Що робить docker info?');
+  await docker.getByRole('button',{name:'Запитати',exact:true}).click();
+  await docker.getByText('Почни з поточної вправи й перевір одну дію.').waitFor();
+  await docker.close();
   const pilot=(await page.evaluate(()=>window.recall.folderCourses())).courses.find(course=>course.id==='docker-compose');
   if(pilot){
     await page.locator('[data-open-course="docker-compose"]').click();

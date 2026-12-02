@@ -369,6 +369,7 @@ export class BrowserTutors {
     const win=chat.window;
     if(this.session!==run||!win||win.isDestroyed())return;
     win.show();
+    win.setAlwaysOnTop(true,'screen-saver');
     this.publishChatContext(chat,review);
   }
 
