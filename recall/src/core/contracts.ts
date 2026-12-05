@@ -1,5 +1,5 @@
 import type {LunaModel,LunaOptions,LunaPreferences} from '../../../shared/luna-chat';
-import type {TrackDurations,TrackProgress,TrackStarts,TrackStart,TrackId} from './tracks';
+import type {TrackDurations,TrackProgress,TrackStarts,TrackStart,TrackId,TrackModes} from './tracks';
 export interface Topic {id:string; title:string; chapter:number; prerequisites:string[]}
 export interface Progress {version:1; moduleId:string; catalogVersion:string; confirmedTopicIds:string[]; practiceTopicIds:string[]; completedSourceIds:string[]; syncedAt:string}
 export interface DataTable {name:string; columns:{name:string; type:string}[]; rows:Record<string,unknown>[]}
@@ -33,7 +33,7 @@ export interface LearningModule {
   presentation:{language:string; answerLabel:string; contextLabel:string};
 }
 export interface ModuleState {version:1; moduleId:string; progress:Progress|null; history:Record<string,TopicHistory>; learnedTopicIds?:string[]}
-export interface Settings {version:1; setupComplete:boolean; autoStart:boolean; interfaceMotion?:boolean; statisticsPath:string; coursePath:string; activeModuleId:string; minPracticeMinutes:number; durationMinutes?:TrackDurations; startTimes?:TrackStarts; disabledTracks?:TrackId[]; lunaModels?:Partial<Record<TrackId,LunaModel>>; tutorLunaPreferences?:Partial<Record<'git'|'vim'|'linux'|'docker',LunaPreferences>>; dailyEnabledAfterDay:string; englishEnabled?:boolean;englishPauseMinutes?:number;englishEnabledAfterDay?:string;englishStartHour?:number;englishCoursePath?:string;sqlAIEnabled?:boolean;sqlLearningBonus?:boolean;sqlAIFallback?:boolean;sqlWarnAfter16?:boolean}
+export interface Settings {version:1; setupComplete:boolean; autoStart:boolean; interfaceMotion?:boolean; statisticsPath:string; coursePath:string; activeModuleId:string; minPracticeMinutes:number; durationMinutes?:TrackDurations; startTimes?:TrackStarts; trackModes?:TrackModes; disabledTracks?:TrackId[]; lunaModels?:Partial<Record<TrackId,LunaModel>>; tutorLunaPreferences?:Partial<Record<'git'|'vim'|'linux'|'docker'|'tickets',LunaPreferences>>; dailyEnabledAfterDay:string; englishEnabled?:boolean;englishPauseMinutes?:number;englishEnabledAfterDay?:string;englishStartHour?:number;englishCoursePath?:string;sqlAIEnabled?:boolean;sqlLearningBonus?:boolean;sqlAIFallback?:boolean;sqlWarnAfter16?:boolean}
 export interface ScheduleState {version:1; dayKey:string; eligible:boolean; delayMs:number; activeMs:number; warned:boolean; triggered:boolean; finished:boolean; lastTick:number; snoozedUntil?:number; warningRemainingMs?:number}
 export interface WarningStatus {remainingSeconds:number; shortcutAvailable:boolean; pausedSession:boolean}
 export interface SQLAIStatus {enabled:boolean;lunaConfigured:boolean;fallbackEnabled:boolean;fallbackConfigured:boolean;cached:number;busy:boolean;message:string}
@@ -47,12 +47,15 @@ export interface DesktopAPI {
   focusFolderCourse(id:string|null):Promise<void>;
   folderCourses():Promise<import('./folder-courses').FolderCourseLibrary>;
   openDockerCourse():Promise<void>;
+  openDailyTickets():Promise<void>;
+  openRustWorkshop():Promise<void>;
+  openTrackCourse(id:TrackId):Promise<void>;
   checkFolderCourse(input:import('./folder-courses').CourseSubmission):Promise<import('./folder-courses').CourseResult>;
   bootstrap():Promise<Bootstrap>;
   setInterfaceMotion(enabled:boolean):Promise<boolean>;
   configure(settings:{autoStart:boolean;minPracticeMinutes?:number;sqlWarnAfter16?:boolean}):Promise<void>;
   configureLunaModels(models:Partial<Record<TrackId,LunaModel>>):Promise<void>;
-  configureTracks(settings:{durationMinutes:TrackDurations;startTimes:TrackStarts;englishPauseMinutes?:number}):Promise<void>;
+  configureTracks(settings:{durationMinutes:TrackDurations;startTimes:TrackStarts;trackModes?:TrackModes;englishPauseMinutes?:number}):Promise<void>;
   setTrackEnabled(id:TrackId,enabled:boolean):Promise<TrackId[]>;
   nodePractice():Promise<void>;
   browserPractice(id:'git'|'vim'|'linux'):Promise<void>;

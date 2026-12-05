@@ -95,6 +95,15 @@ async function finishVim(origin){
 }
 try{
   const dashboard=await app.firstWindow();
+
+  await dashboard.locator('#nav-settings').click();
+  for(const id of ['git','vim','linux']){
+    await dashboard.locator('#track-format-'+id).selectOption('daily');
+    await dashboard.locator('#schedule-mode-'+id).selectOption('none');
+  }
+  await dashboard.getByRole('button',{name:'Зберегти розклад'}).click();
+  await dashboard.getByText('Розклад і тривалість збережено.').waitFor();
+  await dashboard.locator('#nav-home').click();
   await dashboard.locator('#start-git').waitFor();
   const settings=await dashboard.evaluate(()=>window.recall.bootstrap());
   assert.equal(settings.startTimes.git,null);assert.equal(settings.startTimes.vim,null);

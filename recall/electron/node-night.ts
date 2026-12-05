@@ -89,6 +89,11 @@ export class NodeNight {
     return this.preview||hour>=22||hour<5;
   }
 
+  async openCourse() {
+    await this.ensureCourse();
+    await shell.openExternal(this.origin+'/#/');
+  }
+
   async startPractice() {
     if(!this.options.enabled())throw Error('Node.js вимкнено в налаштуваннях Recall.');
     if(this.picking||this.invitation||this.browser||!this.options.isAvailable())throw Error('Інша сесія вже триває.');

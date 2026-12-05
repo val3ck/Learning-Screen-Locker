@@ -13,3 +13,43 @@
 .folder-course-question input[type=text] { display:block; width:min(100%,32ch); padding:9px; font:inherit; border:1px solid #a0b092; border-radius:6px; }
 .folder-course-feedback { padding:10px 14px; background:#fff3e5; color:#6c411b; border-radius:6px; }
 .folder-course-card,.folder-course-lesson,.folder-course-question { overflow-wrap:anywhere; }
+
+.folder-course-rust {
+  background: linear-gradient(140deg,#fff5ea 0%,#fcfaf4 66%);
+  border-color: #dfc1ad;
+}
+.folder-course-rust .rust-mark {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 12px;
+  border: 1px solid #dba88a;
+  border-radius: 12px;
+  background: #f8dbca;
+  color: #753018;
+  font: 700 1.15rem/1 Consolas,monospace;
+}
+.folder-course-rust .rust-mark span {
+  position: absolute;
+  top: 3px;
+  right: 4px;
+  font-size: .65rem;
+}
+.folder-course-rust .rust-details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 12px 0 18px;
+  padding: 0;
+  list-style: none;
+  font-size: .9rem;
+  color: #6d3928;
+}
+.folder-course-rust .button.primary {
+  background: #8e381f;
+  border-color: #8e381f;
+  color: white;
+}
+.folder-course-rust .button.primary:hover:not(:disabled) { background: #712b19; }

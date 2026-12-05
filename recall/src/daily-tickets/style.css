@@ -1,0 +1,17 @@
+.ticket-layout{display:grid;gap:1.25rem;grid-template-columns:minmax(14rem,1fr) minmax(0,2fr);max-width:72rem;margin:auto;padding:1.5rem;align-items:start}
+.ticket-board{position:sticky;top:5rem}
+.ticket-board ol{padding-left:1.25rem;margin:1.25rem 0}
+.ticket-board li{padding:.7rem .65rem;border-bottom:1px solid #dae6dd}
+.ticket-board li.selected{background:#e4f0e7;border-radius:.4rem}
+.ticket-board small{display:block;color:#536e5d;margin-top:.2rem}
+.ticket-task h3{margin:1.1rem 0 .45rem}
+.ticket-task ul{padding-left:1.35rem}
+.ticket-task pre,.ticket-status{white-space:pre-wrap;overflow-wrap:anywhere}
+.ticket-path{overflow-wrap:anywhere}
+.ticket-report details{margin:.55rem 0}
+.ticket-expiry{background:#fff9e9}
+.ticket-status:empty{display:none}
+.live-option{display:flex;gap:1rem;align-items:center;justify-content:space-between;padding:.5rem 0}
+#ticket-luna{position:fixed;right:1rem;bottom:1rem;width:min(32rem,calc(100vw - 2rem));max-height:calc(100vh - 2rem);overflow:auto;z-index:2;background:#f4f7f3;padding:1rem;border:1px solid #b0cbb8;border-radius:1rem;box-shadow:0 12px 35px #173d2b25}
+#ticket-luna[hidden],.ticket-expiry[hidden]{display:none}
+@media(max-width:720px){.ticket-layout{grid-template-columns:1fr;padding:.75rem}.ticket-board{position:static}}

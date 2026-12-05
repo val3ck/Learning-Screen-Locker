@@ -55,3 +55,16 @@ export async function resolveBrowserTutorPath(projectRoot:string,packaged:boolea
   for(const folder of candidates)try{await access(path.join(folder,'server.mjs'));return folder;}catch{}
   return null;
 }
+
+export async function resolveRustWorkshopPath(projectRoot:string,packaged:boolean){
+  const suiteRoot=path.resolve(installationRoot(projectRoot,packaged),'..');
+  const candidates=[path.join(suiteRoot,'rust'),path.resolve(suiteRoot,'../PGM/rust'),path.resolve(suiteRoot,'../rust')];
+  const assets=['serve.mjs','www/index.html','www/style.css','www/app.js','www/content.js','www/taskforge-starter.zip'];
+  for(const folder of candidates){
+    try{
+      await Promise.all(assets.map(asset=>access(path.join(folder,asset))));
+      return folder;
+    }catch{/* Try the next installation location. */}
+  }
+  return null;
+}

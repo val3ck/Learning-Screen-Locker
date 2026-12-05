@@ -70,10 +70,10 @@ export class FolderCoursesView {
     const course=courses.find(value=>value.id===this.courseId);
     this.trackCourse(course&&(!this.review||dueQuestions(course).length)?course.id:null);
     const message=this.message?`<p class="notice" role="${this.error?'alert':'status'}">${escape(this.message)}</p>`:'';
-    this.root.innerHTML=course?this.coursePage(course,message):`<section class="page-heading"><h1>Курси</h1><p>Мінікурси з папки <code>courses/</code>. Відкриваються вручну.</p></section>
+    this.root.innerHTML=course?this.coursePage(course,message):`<section class="track-card-section"><h2>Майстерні</h2></section>
       <div class="folder-course-toolbar"><button type="button" class="button secondary" data-course-refresh ${this.pending?'disabled':''}>Оновити список</button></div>
       ${message}${!this.library&&!this.error?'<p role="status">Шукаю курси…</p>':''}
-      <div class="folder-course-grid">${this.dockerCard(courses.some(value=>value.id===dockerCourseId))}${courses.filter(value=>value.id!==dockerCourseId).map(value=>`<article class="panel folder-course-card recall-block recall-motion-card"><h2>${recallIcon('book')} ${escape(value.title)}</h2>
+      <div class="folder-course-grid">${this.dockerCard(courses.some(value=>value.id===dockerCourseId))}${this.rustCard()}${courses.filter(value=>value.id!==dockerCourseId).map(value=>`<article class="panel folder-course-card recall-block recall-motion-card"><h2>${recallIcon('book')} ${escape(value.title)}</h2>
         <p>${escape(value.description)}</p><p>${value.lessons.filter(complete).length} / ${value.lessons.length} уроків · ${dueQuestions(value).length} до повторення</p>
         <button type="button" class="button primary" data-open-course="${escape(value.id)}">Відкрити курс</button></article>`).join('')}</div>
       ${this.library&&!courses.length?'<p>Поклади папку з файлом <code>course.json</code> в <code>courses/</code> поруч із SQL-Recall.bat.</p>':''}
@@ -90,6 +90,10 @@ export class FolderCoursesView {
   private click(event:MouseEvent){
     const control=(event.target as HTMLElement).closest<HTMLButtonElement>('button');
     if(!control||this.pending)return;
+    if(control.hasAttribute('data-open-rust')){
+      void this.openRust();
+      return;
+    }
     if(control.hasAttribute('data-open-docker')){
       this.message='';
       this.error=false;
@@ -106,6 +110,34 @@ export class FolderCoursesView {
     this.message='';
     this.render();
     this.root?.querySelector('h1')?.focus();
+  }
+
+  private async openRust(){
+    this.pending=true;
+    this.error=false;
+    this.message='Відкриваю Rust Workshop…';
+    this.render();
+    try{
+      await this.api.openRustWorkshop();
+      this.message='Rust Workshop відкрито у браузері.';
+    }catch(error){
+      this.message=(error as Error).message.replace(/^Error invoking remote method .*?: Error: /,'');
+      this.error=true;
+    }finally{
+      this.pending=false;
+      this.render();
+      this.root?.querySelector<HTMLButtonElement>('[data-open-rust]')?.focus();
+    }
+  }
+
+  private rustCard(){
+    return `<article class="panel folder-course-card folder-course-rust recall-block recall-motion-card">
+      <span class="rust-mark" aria-hidden="true">rs<span>+</span></span>
+      <h2>Rust Workshop</h2>
+      <p>Від першої програми в Cargo до власного CLI та API в проєкті Taskforge.</p>
+      <ul class="rust-details" aria-label="Зміст курсу"><li>48 тем</li><li>26 вправ із <code>cargo test</code></li></ul>
+      <button type="button" class="button primary" data-open-rust ${this.pending?'disabled':''}>Відкрити Rust Workshop <span aria-hidden="true">↗</span></button>
+    </article>`;
   }
 
   private dockerCard(hasArchive:boolean){

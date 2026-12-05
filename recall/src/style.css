@@ -135,3 +135,7 @@
   .topbar { min-height:66px; height:auto; gap:8px; padding-block:8px; }
   .topbar-actions .local-badge { display:none; }
 }
+
+.track-format { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.track-time-fields { min-width: 0; margin: 0; padding: 0; border: 0; }
+.track-time-fields[hidden] { display: none; }

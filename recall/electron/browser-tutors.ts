@@ -10,6 +10,7 @@ import {LinuxTerminalFocus} from './linux-terminal-focus';
 import type {Store} from './store';
 import {clockDue,kyivDayKey,type ClockTime} from '../src/core/calendar';
 import {SNOOZE_MS} from '../src/core/scheduler';
+import type {TrackMode} from '../src/core/tracks';
 
 export const BROWSER_TUTORS=['git','vim','linux'] as const;
 export type BrowserTutorId=typeof BROWSER_TUTORS[number];
@@ -122,7 +123,7 @@ export class BrowserTutors {
       if(event.sender!==this.invitation?.window.webContents||action!=='start'&&action!=='snooze')throw Error('Невідома дія тренажера.');
       const {tutor,day}=this.invitation;
       this.closeInvitation();
-      if(!this.options.enabled(tutor.id))return;
+      if(!this.options.enabled(tutor.id)||!this.options.startTime(tutor.id))return;
       if(action==='snooze'){
         this.schedule.offers[tutor.id]={day,offered:false,snoozedUntil:Date.now()+SNOOZE_MS};
         await this.save();
@@ -254,7 +255,7 @@ export class BrowserTutors {
     this.options.update();
   }
 
-  async open(id:BrowserTutorId){
+  async open(id:BrowserTutorId,mode:TrackMode='daily'){
     if(!this.options.enabled(id))throw Error('Тренажер вимкнено в налаштуваннях Recall.');
     const tutor=this.tutors[id];
     if(!tutor)throw Error('Не знайдено локальний тренажер. Перевір папку курсу.');
@@ -265,7 +266,7 @@ export class BrowserTutors {
       if(!this.options.enabled(id))return;
       if(!this.options.isAvailable())throw Error('Інша сесія вже почалася.');
       this.options.beforeStart();
-      const fullscreen=id!=='linux'&&(!this.options.isolated||this.options.testGuard);
+      const fullscreen=mode==='daily'&&id!=='linux'&&(!this.options.isolated||this.options.testGuard);
       const area=screen.getPrimaryDisplay().workArea;
       const geometry=fullscreen?screen.getPrimaryDisplay().bounds:id==='linux'
         ?{width:Math.max(560,Math.min(880,Math.floor(area.width*.55))),height:Math.min(850,area.height)}
@@ -273,7 +274,7 @@ export class BrowserTutors {
       const win=this.trusted({...geometry,frame:false,minWidth:560,minHeight:480,title:tutor.title,...(id==='linux'?{backgroundColor:'#f4f8f4'}:{})});
       const site=new WebContentsView({webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false,
         preload:path.join(this.options.preloadRoot,'browser-tutor-site-preload.cjs'),partition:this.options.isolated?'tutor-test-'+id:'persist:recall-tutor-'+id}});
-      const run:Session={tutor,window:win,site,timer:new PracticeTimer(this.options.duration(id)),closing:false,ready:false,...(id==='linux'?{terminal:new LinuxTerminalFocus(),linuxChat:{origin:endpoint.origin}}:{})};
+      const run:Session={tutor,window:win,site,timer:new PracticeTimer(mode==='daily'?this.options.duration(id):null),closing:false,ready:false,...(id==='linux'?{terminal:new LinuxTerminalFocus(),linuxChat:{origin:endpoint.origin}}:{})};
       this.session=run;
       win.contentView.addChildView(site);
       const layout=()=>{
@@ -312,7 +313,7 @@ export class BrowserTutors {
       }finally{load.abort();}
       if(this.session!==run||win.isDestroyed())return;
       run.ready=true;
-      if(!this.options.isolated){this.schedule.offers[id]={day:kyivDayKey(new Date()),offered:true};await this.save();}
+      if(mode==='daily'&&!this.options.isolated){this.schedule.offers[id]={day:kyivDayKey(new Date()),offered:true};await this.save();}
       if(this.session!==run||win.isDestroyed())return;
       if(fullscreen)win.setBounds(screen.getPrimaryDisplay().bounds);
       win.show();

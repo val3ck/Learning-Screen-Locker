@@ -1,4 +1,5 @@
 import {isClockTime,type ClockTime} from './calendar';
+import {ticketTrackTitle} from './daily-tickets';
 
 export const LEARNING_TRACKS = [
   {
@@ -31,12 +32,20 @@ export const LEARNING_TRACKS = [
     progressLabel:'уроків завершено',defaultMinutes:45,minMinutes:15,maxMinutes:120,
     durationHelp:'Активний час у вікні курсу або в обраному терміналі WSL.',
   },
+  {
+    id:'tickets',title:ticketTrackTitle,activity:'Робота з тікетами',defaultStart:'18:30',
+    progressLabel:'тікетів зараховано',defaultMinutes:30,minMinutes:10,maxMinutes:120,
+    durationHelp:'Після завершення часу можна працювати далі або повернутися до тієї ж гілки завтра.',
+  },
 ] as const;
 
 export type TrackId = typeof LEARNING_TRACKS[number]['id'];
 export type TrackStart = ClockTime | 'activity' | null;
 export type TrackStarts = Partial<Record<TrackId,TrackStart>>;
 export type TrackDurations = Partial<Record<TrackId, number>>;
+export type TrackMode = 'daily' | 'course';
+export type TrackModes = Partial<Record<TrackId,TrackMode>>;
+
 export type TrackProgress = Record<TrackId, {done:number; total:number} | null>;
 
 const tracks = new Map<TrackId, typeof LEARNING_TRACKS[number]>(LEARNING_TRACKS.map(track=>[track.id, track]));
@@ -45,6 +54,13 @@ export function isTrackId(value:unknown):value is TrackId {
 }
 export function validDisabledTracks(value:unknown):value is TrackId[] {
   return Array.isArray(value)&&value.length<=tracks.size&&value.every(isTrackId)&&new Set(value).size===value.length;
+}
+export function trackMode(id:TrackId, modes?:TrackModes):TrackMode {
+  return modes?.[id] ?? (id==='git'||id==='vim'||id==='linux'?'course':'daily');
+}
+export function validTrackModes(value:unknown):value is TrackModes {
+  return !!value&&typeof value==='object'&&!Array.isArray(value)&&
+    Object.entries(value).every(([id,mode])=>isTrackId(id)&&(mode==='course'||mode==='daily'));
 }
 export function defaultDuration(id:TrackId):number {
   return tracks.get(id)!.defaultMinutes;

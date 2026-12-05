@@ -22,6 +22,11 @@ void api.state().then(state=>{
   $('title').textContent=state.title;
   $('bar').hidden=false;
   $('finish').onclick=()=>void send('finish',$('finish'));
+  if(state.timed===false){
+    $('clock').hidden=true;
+    $('finish').hidden=false;
+    return;
+  }
   const renderClock=async()=>{
     const state=await api.state();
     const paused=state.pausedUntil!==undefined;

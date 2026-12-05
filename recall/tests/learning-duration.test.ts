@@ -2,16 +2,16 @@ import {PracticeTimer} from '../src/core/practice-timer';
 import {lunaSendKey} from '../../shared/luna-chat';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {LEARNING_TRACKS,minuteMs,trackDuration,validDurations} from '../src/core/tracks';
+import {LEARNING_TRACKS,minuteMs,trackDuration,trackMode,validDurations,validTrackModes} from '../src/core/tracks';
 import {canSurrender} from '../src/core/session';
 import type {SessionRecord} from '../src/core/contracts';
 import {EnglishController,newEnglishDocument,validateEnglishDocument} from '../src/modules/english/controller';
 
 test('Learning tracks have independent defaults and validate whole-minute settings',()=>{
-  assert.deepEqual(LEARNING_TRACKS.map(({id})=>trackDuration(id)),[15,55,60,20,20,45]);
+  assert.deepEqual(LEARNING_TRACKS.map(({id})=>trackDuration(id)),[15,55,60,20,20,45,30]);
   const configured={postgresql:12,english:75,nodejs:25};
   assert.equal(validDurations(configured),true);
-  assert.deepEqual(LEARNING_TRACKS.map(({id})=>trackDuration(id,configured)),[12,75,25,20,20,45]);
+  assert.deepEqual(LEARNING_TRACKS.map(({id})=>trackDuration(id,configured)),[12,75,25,20,20,45,30]);
   assert.equal(trackDuration('postgresql',{english:75}),15);
   for(const invalid of [{postgresql:0},{nodejs:121},{english:'55'},{english:30.5},{unknown:40},[]]){
     assert.equal(validDurations(invalid),false);
@@ -76,4 +76,25 @@ test('Luna uses Ctrl+Enter for text and Enter for code, with IME and newline sho
   assert.equal(lunaSendKey({...event,ctrlKey:true},'code'),false);
   assert.equal(lunaSendKey({...event,shiftKey:true},'code'),false);
   assert.equal(lunaSendKey({...event,isComposing:true},'code'),false);
+});
+
+
+test('Recall defaults to four scheduled tracks and three self-paced courses',()=>{
+  assert.deepEqual(LEARNING_TRACKS.map(({id})=>trackMode(id)),['daily','daily','daily','course','course','course','daily']);
+  assert.equal(trackMode('git',{git:'daily'}),'daily');
+  assert.equal(trackMode('english',{english:'course'}),'course');
+  assert.equal(validTrackModes({git:'daily',english:'course'}),true);
+  assert.equal(validTrackModes({git:'automatic'}),false);
+  assert.equal(validTrackModes({invalid:'course'}),false);
+});
+
+test('self-paced practice records time and can close immediately without a countdown',()=>{
+  const timer=new PracticeTimer(null);
+  assert.equal(timer.canExit,true);
+  assert.equal(timer.view(10).timed,false);
+  timer.pause(false,10,1000);
+  assert.equal(timer.view(10).pausedUntil,undefined);
+  assert.equal(timer.credit(3*60*minuteMs),3*60*minuteMs);
+  assert.equal(timer.view(10).activeMs,3*60*minuteMs);
+  assert.equal(timer.expired,false);
 });

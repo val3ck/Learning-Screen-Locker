@@ -85,6 +85,7 @@ function drawRecallClock(){
   const paused=recallState.pausedUntil!==undefined;
   const left=Math.max(0,Math.ceil((paused?recallState.pausedUntil-Date.now():recallState.remainingMs)/1000));
   const exit=$('[data-action="finish-recall"]'); if(exit)exit.hidden=!recallState.canExit;
+  display.parentElement.hidden=recallState.timed===false;
   const pause=$('[data-action="pause-recall"]');
   if(pause){pause.hidden=!recallState.remainingMs;pause.textContent=paused?(language==='uk'?'Продовжити зараз':'Resume now'):(language==='uk'?'Пауза · ':'Pause · ')+recallState.pauseMinutes+(language==='uk'?' хв':' min');}
   display.textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');
