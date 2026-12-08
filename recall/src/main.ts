@@ -246,6 +246,9 @@ async function run(check:boolean){
   await window.recall.activity('waiting');const waiting=setInterval(()=>void window.recall.activity('waiting'),5000);let result:ExecutionResult;
   try{result=await runner.run(session.tasks[session.currentIndex],session.answers[session.currentIndex],check);}catch(error){result={status:'error',technical:true,message:String(error)};}finally{clearInterval(waiting);await window.recall.activity('interaction');}
   feedback=result;
+  const submitted=session.tasks[session.currentIndex];
+  void window.recall.assistSQL({sessionId:session.id,taskId:submitted.id,answer:session.answers[session.currentIndex],
+    diagnostic:result.diagnostic}).catch(()=>{});
   recordAttempt(session,result,check);
   if(check&&result.status==='correct'&&session.solved.every(Boolean)){
     try {
@@ -352,8 +355,14 @@ function openSharedAiSettings(){
 }
 
 function settings(){
-  shell(`<section class="compact-heading"><div class="eyebrow">ТВІЙ ТЕМП І ТВІЙ ПРОСТІР</div><h1>Налаштування.</h1><a class="button secondary" href="#ai-settings">Ключі, моделі й пріоритети ↓</a></section>${lunaSettings(boot)}${trackVisibilitySettings()}${scheduleSettings()}<section class="panel settings-panel"><h2>Щоденне повторення</h2><label class="setting-row"><div><strong>Запускати разом із Windows</strong><p>Програма чекає у треї та рахує час користування ПК.</p></div><input type="checkbox" id="auto-start" ${boot.settings.autoStart?'checked':''}></label><div class="setting-row"><div><strong>Кількість вправ у SQL-сесії</strong><p>Після основних вправ можливі до двох додаткових, якщо залишився час. У вправі доступна Luna.</p></div><span class="pill">3 + ДО 2 ВПРАВ</span></div><div class="setting-row"><div><strong>Додаткові вправи за швидке проходження</strong><p>За швидшого проходження додається до двох вправ, насамперед на слабкі вивчені теми.</p></div><select id="min-practice">${[5,7,10,15].map(n=>`<option value="${n}" ${boot.settings.minPracticeMinutes===n?'selected':''}>${n} хвилин</option>`).join('')}</select></div><div class="setting-row"><div><strong>Попередження без перемикання фокуса</strong><p>Справа знизу, без перемикання фокуса. Ctrl+Shift+A відкладає запрошення SQL або English на 30 хвилин.</p></div>${button('test-warning','Перевірити попередження','secondary',!dailyTrack('postgresql'))}</div><label class="setting-row"><div><strong>Попереджати перед SQL і після 16:00</strong><p>У режимі за активністю показувати «Готовий?» незалежно від часу доби.</p></div><input type="checkbox" id="sql-warn-after-16" ${boot.settings.sqlWarnAfter16!==false?'checked':''}></label>${button('save-settings','Зберегти налаштування','primary')}</section>${sqlAISettings(boot)}<section class="panel"><h2>Прогрес і файли</h2><p class="muted">Статистика зберігається лише локально:</p><code class="path">${escape(boot.settings.statisticsPath)}</code><div class="button-row">${button('open-course','Відкрити тренажер ↗','secondary')}${button('import-progress','Імпортувати JSON','secondary')}${button('open-statistics','Папка статистики','secondary')}</div></section>`);
+  shell(`<section class="compact-heading"><div class="eyebrow">ТВІЙ ТЕМП І ТВІЙ ПРОСТІР</div><h1>Налаштування.</h1><a class="button secondary" href="#ai-settings">Ключі, моделі й пріоритети ↓</a></section>${lunaSettings(boot)}<section class="panel settings-panel"><h2>Контекстні підказки</h2>
+    <label class="setting-row"><span>Автоматичні підказки й нагадування</span><input id="assist-enabled" type="checkbox"></label>
+    <label class="setting-row"><span>Звук нотифікацій</span><input id="assist-sound" type="checkbox"></label>
+    <p class="muted">Для зовнішнього курсу дозволений кадр може піти до OpenRouter Free. Весь екран включає інші видимі вікна й чернетки.</p>
+    <div class="button-row"><button class="button secondary" id="assist-preview">Прослухати звук</button><button class="button secondary" id="assist-sources">Знайти вікна й екрани</button><label>Знімки <select id="assist-capture"><option value="">Вимкнено</option></select></label></div>
+    <p id="assist-status" role="status"></p></section>${trackVisibilitySettings()}${scheduleSettings()}<section class="panel settings-panel"><h2>Щоденне повторення</h2><label class="setting-row"><div><strong>Запускати разом із Windows</strong><p>Програма чекає у треї та рахує час користування ПК.</p></div><input type="checkbox" id="auto-start" ${boot.settings.autoStart?'checked':''}></label><div class="setting-row"><div><strong>Кількість вправ у SQL-сесії</strong><p>Після основних вправ можливі до двох додаткових, якщо залишився час. У вправі доступна Luna.</p></div><span class="pill">3 + ДО 2 ВПРАВ</span></div><div class="setting-row"><div><strong>Додаткові вправи за швидке проходження</strong><p>За швидшого проходження додається до двох вправ, насамперед на слабкі вивчені теми.</p></div><select id="min-practice">${[5,7,10,15].map(n=>`<option value="${n}" ${boot.settings.minPracticeMinutes===n?'selected':''}>${n} хвилин</option>`).join('')}</select></div><div class="setting-row"><div><strong>Попередження без перемикання фокуса</strong><p>Справа знизу, без перемикання фокуса. Ctrl+Shift+A відкладає запрошення SQL або English на 30 хвилин.</p></div>${button('test-warning','Перевірити попередження','secondary',!dailyTrack('postgresql'))}</div><label class="setting-row"><div><strong>Попереджати перед SQL і після 16:00</strong><p>У режимі за активністю показувати «Готовий?» незалежно від часу доби.</p></div><input type="checkbox" id="sql-warn-after-16" ${boot.settings.sqlWarnAfter16!==false?'checked':''}></label>${button('save-settings','Зберегти налаштування','primary')}</section>${sqlAISettings(boot)}<section class="panel"><h2>Прогрес і файли</h2><p class="muted">Статистика зберігається лише локально:</p><code class="path">${escape(boot.settings.statisticsPath)}</code><div class="button-row">${button('open-course','Відкрити тренажер ↗','secondary')}${button('import-progress','Імпортувати JSON','secondary')}${button('open-statistics','Папка статистики','secondary')}</div></section>`);
   bindTrackVisibility();
+  bindAssistSettings();
   for(const track of LEARNING_TRACKS){
     const mode=$<HTMLSelectElement>('schedule-mode-'+track.id)!;
     const format=$<HTMLSelectElement>('track-format-'+track.id)!;
@@ -419,8 +428,32 @@ function tick(active:boolean,clock?:{id:string;activeMs:number;taskElapsedMs:num
   if($('surrender-message'))$('surrender-message')!.textContent=surrenderMessage(session)||'';
   if(now-lastSavedAt>10000)void persist();
 }
+function bindAssistSettings(){
+  const enabled=$<HTMLInputElement>('assist-enabled')!,sound=$<HTMLInputElement>('assist-sound')!,source=$<HTMLSelectElement>('assist-capture')!,status=$('assist-status')!;
+  const set=async()=>{await window.recall.assistSettings({enabled:enabled.checked,sound:sound.checked});};
+  enabled.onchange=sound.onchange=()=>void set().catch(()=>{status.textContent='Не вдалося зберегти налаштування.';});
+  $('assist-preview')!.onclick=()=>void window.recall.assistPreview().catch(()=>{});
+  $('assist-sources')!.onclick=()=>void window.recall.assistSources().then(sources=>{
+    const prior=source.value;source.replaceChildren(new Option('Вимкнено',''),...sources.map(item=>new Option((item.kind==='screen'?'Весь екран · ':'Вікно · ')+item.name,item.id)));
+    source.value=sources.some(item=>item.id===prior)?prior:'';
+  }).catch(()=>{status.textContent='Не вдалося отримати список вікон.';});
+  source.onchange=()=>void window.recall.assistSource(source.value||null).then(selection=>{status.textContent=selection?'Джерело для цієї сесії · '+selection.name:'Знімки вимкнено.';}).catch(error=>{status.textContent=String(error);});
+  void window.recall.assistSettings().then(current=>{
+    if(!enabled.isConnected)return;
+    enabled.checked=current.settings.enabled;sound.checked=current.settings.sound;
+    if(current.source)source.add(new Option(current.source.name,current.source.id,true,true));
+  }).catch(()=>{});
+}
 async function initialize(){
   if(!window.recall){root.innerHTML='<main style="padding:40px;font:18px system-ui">Відкрий SQL Recall через Windows-програму, а не як окрему вебсторінку.</main>';return;}
+  window.recall.onAssistTarget(target=>{
+    const editor=target.key?document.querySelector<HTMLTextAreaElement>(`[data-en-answer="${CSS.escape(target.key)}"]`):$<HTMLTextAreaElement>('answer');
+    if(!editor){document.querySelector('#feedback')?.scrollIntoView({block:'center'});return;}
+    if(!target.key&&target.offset===undefined){document.querySelector('#feedback')?.scrollIntoView({block:'center'});return;}
+    editor.scrollIntoView({block:'center'});editor.focus();
+    if(target.offset!==undefined){const end=target.offset+(editor.value.slice(target.offset).match(/^\w+/)?.[0]?.length||1);editor.setSelectionRange(target.offset,end);}
+    if(target.quote){const at=editor.value.indexOf(target.quote);if(at>=0&&at===editor.value.lastIndexOf(target.quote))editor.setSelectionRange(at,at+target.quote.length);}
+  });
   await refresh();session=boot.activeSession;if(boot.activeLearningSession?.moduleId==='english')page='english';else if(session&&(!session.paused||dailyTrack('postgresql')))page=session.paused?'paused':'session';render();
   if(page==='session'&&session&&!session.paused)void initializeRunner();
   setInterval(()=>{if(page==='english'&&!(boot.activeLearningSession?.moduleId==='english'&&boot.activeLearningSession.status==='active'))void window.recall.bootstrap().then(next=>{if(page!=='english')return;const changed=boot.english?.readonly!==next.english?.readonly||boot.english?.revision!==next.english?.revision;boot.english=next.english;if(changed)render();}).catch(()=>{});},5000);

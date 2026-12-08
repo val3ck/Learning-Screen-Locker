@@ -1,0 +1,6 @@
+:root{font:14px/1.42 system-ui,sans-serif;color:#203b32;background:#f7faf4}
+*{box-sizing:border-box}body{margin:0}main{padding:13px 15px;border:1px solid #c3d6c5;min-height:100vh}
+header,footer,form{display:flex;align-items:center;gap:8px}header #course{color:#526d62;font-size:.85rem}header #close{margin-left:auto;padding:1px 8px;font-size:17px}
+#who{font-weight:650}p{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 10px;min-height:40px}
+button,input{font:inherit;color:inherit}button{border:1px solid #b5cbb8;border-radius:7px;background:#eaf3e8;padding:4px 8px;cursor:pointer}
+button:hover{background:#dfeddf}form{margin-top:7px}input{flex:1;min-width:0;border:1px solid #9dbda6;border-radius:6px;padding:4px 7px}[hidden]{display:none!important}

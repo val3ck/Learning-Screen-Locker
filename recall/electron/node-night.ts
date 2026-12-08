@@ -1,6 +1,7 @@
 import type {StudyTimeLog} from './study-time';
 import {PracticeTimer} from '../src/core/practice-timer';
 import type {LunaModel} from '../../shared/luna-chat';
+import type {StudyAssist} from './study-assist';
 import {isReviewCode} from '../../shared/node-code-review';
 import { app, BrowserWindow, ipcMain, screen, shell, type IpcMainInvokeEvent } from 'electron';
 import { execFile, spawn } from 'node:child_process';
@@ -60,11 +61,12 @@ export class NodeNight {
   private timer:PracticeTimer|null=null;
   private readonly origin: string;
   private readonly ai: NodeNightAI;
+  private assistRevision=0;
 
   constructor(private options: {
     store: Store; studyTime:StudyTimeLog; coursePath: string; preloadRoot: string; englishAI: any;
     isolated: boolean; isAvailable: () => boolean; onStatus: () => void; report: (message: string) => void;
-    beforeOffer: () => void;
+    beforeOffer: () => void; assist?:StudyAssist;
     canOffer?: () => boolean;
     enabled: () => boolean;
     scheduledTime?: () => ClockTime|null|undefined;
@@ -210,6 +212,14 @@ export class NodeNight {
     if(this.running&&this.timer){
       const ms=this.timer.tick(now.getTime(),active&&this.phase!=='finished'&&(this.phase==='editor'||!!this.browser?.isFocused()));
       if(!this.preview)this.options.studyTime.add('nodejs',ms);
+      const win=this.browser,run=this.running,section=this.phase;
+      if(active&&win&&!win.isDestroyed()&&(section==='learning'||section==='editor')&&this.options.assist?.captureSource){
+        const url=win.webContents.getURL(),id=new URL(url).hash.split('/')[2],lesson=id&&lessonById.get(id);
+        if(lesson)void this.options.assist.external(win,{scope:'node:'+id,revision:String(this.assistRevision),problem:'visual',
+          course:'Node.js',task:lesson.task,detail:'',hint:''},
+          ()=>this.browser===win&&this.running===run&&this.phase===section&&!win.isDestroyed()&&win.webContents.getURL()===url,
+          ()=>{win.show();win.focus();});
+      }
       this.applyDeadline();
       this.publish();
     }
@@ -605,7 +615,20 @@ export class NodeNight {
     });
     ipcMain.handle('recall:node-ready', event => { this.site(event); return this.ready(); });
     ipcMain.handle('recall:node-act', (event, action) => { this.site(event); return this.act(action); });
-    ipcMain.handle('recall:node-review', async (event, input) => {
+    ipcMain.handle('recall:node-assist-clear', event=>{this.site(event);this.assistRevision++;this.options.assist?.clear('node');});
+    ipcMain.handle('recall:node-test-output',(event,input:unknown)=>{
+      this.site(event);
+      const win=this.browser,run=this.running,lessonId=new URL(event.senderFrame!.url).hash.split('/')[2];
+      const lesson=lessonById.get(lessonId??'');
+      if(!win||!run||!lesson||typeof input!=='string'||input.length>4000)return;
+      const failure=input.replace(/\u001b\[[0-9;]*m/g,'').split(/\r?\n/).find(line=>/^(?:\s*(?:not ok\b|✖|AssertionError|TypeError|ReferenceError|SyntaxError))/i.test(line));
+      if(!failure){this.options.assist?.clear('node');return;}
+      this.options.assist?.observe('node',{scope:'node:'+lessonId,revision:input,problem:failure.slice(0,140),course:'Node.js',task:lesson.task,
+        detail:failure.slice(0,140),hint:'Візьми перший тест, що впав. Звір фактичний результат з очікуваним і простеж цей ввід у своїй функції.'},win,
+        ()=>this.running===run&&this.browser===win&&new URL(win.webContents.getURL()).hash.split('/')[2]===lessonId,
+        ()=>win.webContents.send('recall:node-assist-target',{test:true}));
+    });
+    ipcMain.handle('recall:node-review' , async (event, input) => {
       this.site(event);
       const visibleLesson = new URL(event.senderFrame!.url).hash.split('/')[2];
       const lesson = lessonById.get(visibleLesson ?? '');
@@ -614,7 +637,18 @@ export class NodeNight {
         throw Error('Відкрий потрібний урок і встав код для оцінювання в межах ліміту.');
       }
       if (this.preview || this.options.isolated) throw Error('Оцінювання коду доступне у звичайній сесії Node.js.');
-      return this.ai.review(input.code, lesson);
+      const win=this.browser,run=this.running,revision=this.assistRevision;
+      const result=await this.ai.review(input.code,lesson);
+      const issue=result.findings.find((finding:any)=>finding.deduction>0&&finding.location);
+      if(revision!==this.assistRevision)return result;
+      if(win&&issue?.location){
+        const line:number=issue.location.line;
+        this.options.assist?.observe('node',{scope:'node:'+visibleLesson,revision:input.code,problem:issue.severity+':'+line,course:'Node.js',
+          task:lesson.task,detail:issue.explanation,hint:'Глянь рядок '+line+'. Простеж, яке значення сюди приходить у випадку, що не відповідає умові.'},win,
+          ()=>this.running===run&&this.browser===win&&new URL(win.webContents.getURL()).hash.split('/')[2]===visibleLesson,
+          ()=>win.webContents.send('recall:node-assist-target',{line}));
+      }else this.options.assist?.clear('node');
+      return result;
     });
     ipcMain.handle('recall:node-ask', async (event, input) => {
       this.site(event);

@@ -243,3 +243,8 @@ async function start() {
   render();
 }
 void start();
+
+(window as unknown as {recallDocker?:{onAssistTarget?(callback:()=>void):void}}).recallDocker?.onAssistTarget?.(()=>{
+  const target=document.querySelector<HTMLElement>('#report, #docker-course h1');
+  target?.scrollIntoView({block:'center'});target?.focus();
+});

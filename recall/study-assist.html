@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="uk">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'"><title>Підказка Recall</title></head>
+<body>
+  <main>
+    <header><span id="who"></span><span id="course"></span><button id="close" aria-label="Закрити">×</button></header>
+    <p id="message" role="status"></p>
+    <footer><button id="open" hidden>Покажи місце</button><button id="snooze" hidden>Ще 5 хв</button><button id="reply" hidden>Відповісти</button></footer>
+    <form hidden><input id="command" aria-label="Відповідь" maxlength="200" placeholder="Наприклад, не нагадуй до кінця"><button>Надіслати</button></form>
+  </main>
+  <script type="module" src="/src/study-assist-toast.ts"></script>
+</body>
+</html>

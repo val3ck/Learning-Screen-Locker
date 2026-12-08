@@ -11,7 +11,7 @@ const course: DockerCourseAPI = {
   openSite:day=>invoke('open-site',day),
 };
 contextBridge.exposeInMainWorld('recallDocker',{
-  ...course, terminal:()=>invoke('terminal'), chooseTerminal:()=>invoke('choose-terminal'),
+  ...course, onAssistTarget:(callback:()=>void)=>ipcRenderer.on('recall:docker-assist-target',()=>callback()), terminal:()=>invoke('terminal'), chooseTerminal:()=>invoke('choose-terminal'),
 });
 contextBridge.exposeInMainWorld('recallTutorChat',{
   ask:(value:unknown)=>invoke('chat',value), preferences:(value?:unknown)=>invoke('preferences',value),

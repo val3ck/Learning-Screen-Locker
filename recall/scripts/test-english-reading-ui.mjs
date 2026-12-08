@@ -53,6 +53,16 @@ try{
   assert.deepEqual((await page.evaluate(()=>window.recall.englishAI({action:'settings'}))).settings.order,custom);
   await dialog.getByRole('button',{name:'Закрити',exact:true}).click();
   await page.locator('#nav-settings').click();
+  const tone=page.locator('#assist-sound');
+  await tone.uncheck();
+  await page.waitForFunction(async()=>!(await window.recall.assistSettings()).settings.sound);
+  const openingToast=app.waitForEvent('window',{predicate:win=>win!==page,timeout:10000});
+  await page.locator('#assist-preview').click();
+  const toast=await openingToast;
+  await toast.locator('#message').filter({hasText:'Так звучить сповіщення Recall.'}).waitFor();
+  await toast.locator('#close').click();
+  await tone.check();
+  console.log('PASS Recall desktop hint card, sound preview and persistent mute setting.');
   const shared=page.locator('#ai-provider-order [data-provider-order]');
   assert.deepEqual(await shared.evaluateAll(rows=>rows.map(row=>row.dataset.providerOrder)),custom);
   await page.locator('#nav-english').click();

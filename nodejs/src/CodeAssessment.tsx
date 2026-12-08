@@ -1,4 +1,4 @@
-import { Fragment, useId, useState, type FormEvent, type MouseEvent } from 'react';
+import { Fragment, useEffect, useId, useState, type FormEvent, type MouseEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { FileCode2 } from 'lucide-react';
 import {
@@ -71,7 +71,7 @@ function AnnotatedCode({ code, findings }: { code: string; findings: CodeFinding
       {reviewLines(code).map((line, index) => {
         let offset = 0;
         const issues = (byLine.get(index + 1) ?? []).sort((a, b) => a.location!.start - b.location!.start);
-        return <div className="code-review-line" key={index}>
+        return <div className="code-review-line" data-review-line={index+1} tabIndex={-1} key={index}>
           <span aria-hidden="true">{index + 1}</span>
           <code>{issues.map(issue => {
             const { start, end } = issue.location!;
@@ -111,6 +111,13 @@ export function CodeReview({ lesson, onAssessment }: { lesson: string; onAssessm
   const headingId = useId();
   const inputId = useId();
   const [code, setCode] = useState('');
+  const [testOutput,setTestOutput]=useState('');
+  const [testHint,setTestHint]=useState('');
+  const assist=window.recallNode as (typeof window.recallNode & {assistClear?:()=>Promise<void>;assistTest?:(output:string)=>Promise<void>;assistTarget?:(fn:(target:{test?:boolean;line?:number})=>void)=>()=>void});
+  useEffect(()=>assist?.assistTarget?.(target=>{
+    const field=target.test?document.getElementById(inputId+'-tests'):document.querySelector<HTMLElement>(`[data-review-line="${target.line}"]`);
+    field?.scrollIntoView({block:'center'});field?.focus();
+  }),[assist,inputId]);
   const [review, setReview] = useState<{ code: string; result: Assessment } | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
@@ -140,7 +147,7 @@ export function CodeReview({ lesson, onAssessment }: { lesson: string; onAssessm
     <form onSubmit={submit}>
       <label htmlFor={inputId}>Твій код</label>
       <textarea id={inputId} rows={8} spellCheck={false} autoCapitalize="off"
-        aria-describedby={inputId + '-hint'} value={code} onChange={event => setCode(event.target.value)} />
+        aria-describedby={inputId + '-hint'} value={code} onChange={event => {setCode(event.target.value);void assist?.assistClear?.().catch(()=>{});}} />
       <div className="code-review-actions">
         <button className="button primary" type="submit" disabled={pending || !!current || !code.trim() || code.length > NODE_REVIEW_LIMIT}>
           {pending ? 'Оцінюємо…' : current ? 'Цю версію оцінено' : 'Оцінити код'}
@@ -150,6 +157,14 @@ export function CodeReview({ lesson, onAssessment }: { lesson: string; onAssessm
         </small>
       </div>
     </form>
+    {assist?.assistTest&&<details><summary>Результат тесту з термінала</summary>
+      <textarea id={inputId+'-tests'} aria-label="Вивід тесту" rows={4} maxLength={4000} value={testOutput} onChange={event=>{
+        setTestOutput(event.target.value);setTestHint('');void assist.assistClear?.().catch(()=>{});
+      }}/>
+      <button className="button secondary" type="button" disabled={!testOutput.trim()} onClick={()=>void assist.assistTest!(testOutput)
+        .then(()=>setTestHint('Вивід враховано для підказки.')).catch(()=>setTestHint('Не вдалося прочитати вивід тесту.'))}>Врахувати вивід</button>
+      {testHint&&<small role="status">{testHint}</small>}
+    </details>}
     {error && <p role="alert" className="code-review-error">{error} Код залишився в полі.</p>}
     <div aria-live="polite">
       {pending && <p className="code-review-status">Luna читає код і критерії вправи.</p>}

@@ -52,8 +52,22 @@ export async function executeSQL(db:PGlite,task:Task,answer:string,check:boolean
     for(let variant=0;variant<3;variant++){
       await reset(variant);const expected=await capture(p.solution);
       await reset(variant);const actual=await capture(answer);if(variant===0)preview=actual.tables;
-      if(actual.signature!==expected.signature)return {status:'incorrect',message:variant===0?'Результат ще відрізняється. Звір колонки, умови, значення та потрібний порядок.':'На прикладі все збігається, але після зміни даних — ні. Перевір межі, NULL, зв’язки та підрахунки.',tables:preview};
+      if(actual.signature!==expected.signature){
+        const [want,got]=[expected,actual].map(value=>JSON.parse(JSON.parse(value.signature)[0]));
+        const mismatch=JSON.stringify(want.fields)!==JSON.stringify(got.fields)?'columns':
+          want.rows.length!==got.rows.length?'count':JSON.stringify(want.rows)===JSON.stringify(got.rows)?'requirements':p.ordered&&JSON.stringify([...want.rows].sort())===JSON.stringify([...got.rows].sort())?'order':'values';
+        const hints={requirements:'Звір додаткові умови задачі з дією запиту. Перевір випадок, що стосується однієї вимоги.',columns:'Звір назви й порядок колонок із вимогою вправи.',count:'Візьми один зайвий або відсутній рядок і перевір, чому він проходить твої умови.',
+          order:'Перевір порядок рядків і випадок, коли значення однакові.',values:'Візьми один очікуваний рядок і простеж, як формується його значення.'};
+        return {status:'incorrect',message:variant===0?'Результат ще відрізняється. Звір колонки, умови, значення та потрібний порядок.':'На прикладі все збігається, але після зміни даних — ні. Перевір межі, NULL, зв’язки та підрахунки.',tables:preview,diagnostic:{key:mismatch,hint:hints[mismatch]}};
+      }
     }
     return {status:'correct',message:'Правильно на трьох наборах даних. Цю вправу збережено.',tables:preview};
-  }catch(error){return {status:check?'incorrect':'error',message:error instanceof Error?error.message:String(error),tables:preview};}
+   }catch(error){
+    const pg=error as {code?:string;position?:string};
+    const position=Number(pg.position);
+    const offset=!p.transaction&&Number.isSafeInteger(position)&&position>=1&&position<=Array.from(answer).length+1?Array.from(answer).slice(0,position-1).join('').length:undefined;
+    return {status:check?'incorrect':'error',message:error instanceof Error?error.message:String(error),tables:preview,
+      ...(pg.code&&offset!==undefined?{diagnostic:{key:pg.code+':'+(answer.slice(offset).match(/^\w+/)?.[0]??''),offset,
+        hint:'PostgreSQL зупинився на цьому місці. Прочитай повідомлення рушія й звір сусідні слова запиту.'}}:{})};
+  }
 }

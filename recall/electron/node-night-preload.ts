@@ -15,5 +15,8 @@ contextBridge.exposeInMainWorld('recallNode', {
   },
   act: (action: string) => ipcRenderer.invoke('recall:node-act', action),
   ask: (request: unknown) => ipcRenderer.invoke('recall:node-ask', request),
+  assistClear:()=>ipcRenderer.invoke('recall:node-assist-clear'),
+  assistTest:(output:string)=>ipcRenderer.invoke('recall:node-test-output',output),
+  assistTarget:(fn:(target:unknown)=>void)=>{const listener=(_event:unknown,target:unknown)=>fn(target);ipcRenderer.on('recall:node-assist-target',listener);return ()=>ipcRenderer.removeListener('recall:node-assist-target',listener);},
   review: (request: unknown) => ipcRenderer.invoke('recall:node-review', request),
 });
