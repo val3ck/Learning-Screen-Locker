@@ -419,7 +419,7 @@ probe|A limited check used to test whether a service has recovered.`.split('\n')
     if(l.reading.version===2)return l.reading.steps.map(step=>{
       const question=l.reading.questions[step.questionIndex];
       return {key:step.answerKey,taskId:step.id,task:question.openPrompt||question.prompt,
-        context:step.text,requiredFacts:step.requiredFacts||[],intent:'reading-comprehension'};
+        context:step.text,requiredFacts:step.requiredFacts||[],intent:l.reading.format==='retell'?'reading-retell':'reading-comprehension'};
     });
     const legacyChoice=l.reading.questions.every((_,i)=>/^\d+$/.test(session.answers?.['reading-'+i]||'')&&session.results?.['reading-'+i]?.correct&&session.results?.['reading-'+i]?.scope!=='ai');const qItems=legacyChoice?[]:l.reading.questions.map((q,i)=>({key:'reading-'+i,task:(q.openPrompt||q.prompt)+(q.instruction?' Instructions: '+q.instruction:'')+(q.targetForm?' Target structure: '+q.targetForm:'')}));return [...qItems,{key:'retell',task:l.reading.retell}];}if(area==='speaking'){const sc=l.speaking.scenario,frames=(l.speaking.frames||[]).map(f=>f.phrase).join(' | '),mainTask=sc?sc.layerTitle+'. '+sc.context+' Task: '+sc.task+' Cover: '+sc.pointsToCover.join(' ')+(frames?' Recommended native speaking forms: '+frames:''):l.speaking.prompt;const reference={kind:'earlier-work',title:l.title,task:mainTask,answer:session.answers.monologue||''};return [{key:'monologue',task:mainTask,responseMode:session.sources?.monologue==='voice'?'speech-transcript':'typed'},...l.speaking.questions.map((q,i)=>({key:'turn-'+i,task:q,reference,responseMode:session.sources?.['turn-'+i]==='voice'?'speech-transcript':'typed'})),{key:'retry',task:'Give a shorter, clearer version of your main point in your own words.',reference,responseMode:session.sources?.retry==='voice'?'speech-transcript':'typed'}];}if(area==='writing'){const b=writingBrief(l),frames=(l.writing?.frames||[]).map(f=>f.phrase).join(' | ');return [{key:'writing',task:b?b.task+(l.communication?.allowOwnScenario?' Optional source situation: ':' Situation: ')+b.situation+(b.proposal?' Colleague proposes: '+b.proposal:'')+' Required: '+b.requirements.join(' ')+(l.progressionStage>=2&&b.alternative?' Alternative: '+b.alternative:'')+(frames?' Recommended native writing forms: '+frames:''):l.writing.prompt}];}if(area==='listening'&&(l.listening.version===2||l.listening.sourceBound))return l.listening.questions.map((q,i)=>({
       key:'listening-'+i,taskId:q.id,task:q.openPrompt||q.prompt,
@@ -683,7 +683,9 @@ probe|A limited check used to test whether a service has recovered.`.split('\n')
   function refreshSession(session,history=[],catalogue=[]){
     if(!session)return false;
     let changed=false;
-    const sourceLesson=catalogue.find(l=>l.id===session.lessonId);if(!session.lesson.communication&&sourceLesson?.communication){session.lesson.communication=JSON.parse(JSON.stringify(sourceLesson.communication));if(session.answers?.writing?.trim()||session.answers?.monologue?.trim())session.lesson.communication.allowOwnScenario=true;changed=true;}
+    const current=catalogue.find(l=>l.id===session.lessonId);
+    const sourceLesson=current?.connectedPilot?.kind==='workplace-story'&&current.version!==session.lesson.version?undefined:current;
+    if(!session.lesson.communication&&sourceLesson?.communication){session.lesson.communication=JSON.parse(JSON.stringify(sourceLesson.communication));if(session.answers?.writing?.trim()||session.answers?.monologue?.trim())session.lesson.communication.allowOwnScenario=true;changed=true;}
     if(session.status==='active'&&sourceLesson?.listening.version===2&&!sourceLesson.connectedPilot&&session.lesson.listening.version!==2
       &&!session.listens&&!session.transcriptVisible&&!session.listeningUnavailable&&!session.aiAssessments?.listening
       &&!Object.entries(session.answers).some(([key,answer])=>key.startsWith('listening-')&&answer.trim())

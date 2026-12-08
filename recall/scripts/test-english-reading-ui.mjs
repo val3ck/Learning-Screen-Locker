@@ -24,6 +24,9 @@ fixture.document.activeRunId=null;
 const englishDir=path.join(dataDir,'modules','english');
 await fs.mkdir(englishDir,{recursive:true});
 await fs.writeFile(path.join(englishDir,'state.json'),JSON.stringify(fixture.document));
+const privateDir=path.join(dataDir,'private');
+await fs.mkdir(privateDir,{recursive:true});
+await fs.writeFile(path.join(privateDir,'english-ai.json'),JSON.stringify({keys:{'opencode-go':'test-opencode-key'}}));
 const env={...process.env,RECALL_TEST_CLOCK:'1',RECALL_DEMO_DATA_DIR:dataDir};
 delete env.ELECTRON_RUN_AS_NODE;
 const executable=process.env.RECALL_TEST_EXE||createRequire(import.meta.url)('electron');
@@ -66,6 +69,9 @@ try{
   await first.waitFor();
   assert.match(await first.locator('.en-reading-step-title').textContent(),/Reading · 1 of/);
   assert.equal(await page.locator('.en-reading-excerpt').count(),1);
+  const excerpt=await first.locator('.en-reading-excerpt').textContent();
+  assert.equal([...new Intl.Segmenter('en',{granularity:'sentence'}).segment(excerpt)].length,3);
+  assert.match(await first.locator('.en-reading-question h3').textContent(),/Explain what happens in this excerpt/);
   assert.equal(await page.locator('.en-reading-step .en-reading-question').count(),1);
 
   const answer=page.locator('[data-en-answer="reading-0"]');
@@ -74,6 +80,12 @@ try{
   await next.focus();
   await page.keyboard.press('Enter');
   await page.getByRole('heading',{name:/Reading · 2 of/}).waitFor();
+  await englishSettings.getByRole('button',{name:'Open shared AI settings',exact:true}).click();
+  const goRoute=dialog.locator('[data-provider-order="opencode-go"]');
+  assert.match(await goRoute.locator('[data-ai-availability]').textContent(),/Ключ збережено|Підписка активна/);
+  assert.equal(await goRoute.locator('[data-ai-model]').inputValue(),'gpt-6-luna');
+  await dialog.getByRole('button',{name:'Закрити',exact:true}).click();
+  console.log('PASS English provider settings retain connected status and model after saving an answer.');
   assert.equal((await page.evaluate(()=>window.recall.bootstrap())).english.attempt.answers['reading-0'],'The test account cannot save a booking.');
   await page.locator('[data-en-answer="reading-1"]').fill('The booking request returns 403 but the status check returns 200.');
   const previous=page.locator('[data-en-action="reading-prev"]');
@@ -115,7 +127,7 @@ try{
   await clue.waitFor();
   assert.equal(await clue.locator('blockquote').count(),2);
   assert.match(await clue.locator('blockquote').nth(0).textContent(),/403/);
-  assert.match(await clue.locator('blockquote').nth(1).textContent(),/request time/);
+  assert.match(await clue.locator('blockquote').nth(1).textContent(),/compare the two accounts/);
   assert.equal(await page.locator('[data-en-answer="listening-0"]').count(),0);
   await clue.getByRole('button',{name:'Try on my own'}).press('Enter');
   await page.getByText('Write a fresh summary with the clue closed.',{exact:false}).waitFor();

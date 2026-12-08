@@ -296,7 +296,7 @@ test('A pre-update Reading keeps its original question, text and response across
  assert.equal((Course.getLesson(saved.lessonId) as any).reading.version,2);
 });
 
-test('Reading grading and chat use the question and evidence for the visible sentence',()=>{
+test('Reading grading and chat use the task and evidence for the visible excerpt',()=>{
  const c=new EnglishController(newEnglishDocument());c.start();
  const saved=c.document.course.activeSession!;
  saved.lesson=structuredClone(Course.getLesson('daily-005')) as typeof saved.lesson;
@@ -305,12 +305,13 @@ test('Reading grading and chat use the question and evidence for the visible sen
  const answers=Learning.areaItems(saved,'reading').map((a:any)=>({...a,text:'She cannot use the email test account.'}));
  const context=P.context(saved.lesson,'reading',answers);
  const request=P.gradePrompt(context),body=JSON.parse(request.user);
- assert.equal(body.readingFormat,'sentence-cards');
+ assert.equal(body.readingFormat,'excerpt-retell');
  assert.equal(body.readingText,undefined);
  assert.equal(body.conceptBrief,undefined);
  assert.equal(body.answers[0].context,step.text);
  assert.deepEqual(body.answers[0].requiredFacts,step.requiredFacts);
- assert.match(request.system,/Give task fulfilment 4 for a short answer/);
+ assert.match(request.system,/Give task fulfilment 4 for a short answer that conveys the main event or idea accurately/);
+ assert.match(request.system,/Accept a reasonable paraphrase that focuses on another central detail/);
  const chat=Coaching.tutorContext(context,saved,step.answerKey);
  const input=JSON.parse(P.helpPrompt(chat,'What does it ask?').user);
  assert.equal(input.coaching.materials.text,step.text);

@@ -23,7 +23,7 @@ test('Reading shows one stable excerpt-question pair and restores its step and d
   assert.ok(html.includes(first.text));
   assert.ok(!html.includes(second.text));
   assert.match(html,new RegExp(attempt.lesson.reading.questions[0].openPrompt!.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')));
-  assert.doesNotMatch(html,new RegExp(attempt.lesson.reading.questions[1].openPrompt!.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')));
+  assert.doesNotMatch(html,/data-en-answer="reading-1"/);
   assert.throws(()=>controller.dispatch({type:'reading-next'}),/Answer this question/);
   controller.dispatch({type:'answer',key:first.answerKey,value:'The developer is missing test service access.'});
   controller.dispatch({type:'reading-next'});

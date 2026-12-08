@@ -343,7 +343,7 @@ function openSharedAiSettings(){
   modal.innerHTML=`<div class="ai-dialog-actions"><form method="dialog"><button class="button secondary">Закрити</button></form></div>${lunaSettings(boot)}`;
   document.body.append(modal);
   modal.addEventListener('close',()=>modal.remove(),{once:true});
-  bindLunaSettings(boot,config=>{if(boot.english)boot.english.aiSettings=config;},async choices=>{
+  bindLunaSettings(boot,config=>{boot.aiSettings=config;},async choices=>{
     await window.recall.configureLunaModels(choices);
     boot.settings.lunaModels=choices;
     modal.querySelector('#luna-model-status')!.textContent='Моделі Luna збережено.';
@@ -367,7 +367,7 @@ function settings(){
       $<HTMLInputElement>('schedule-time-'+track.id)!.disabled=!showTime;
     });
   }
-  bindLunaSettings(boot,config=>{if(boot.english)boot.english.aiSettings=config;},async choices=>{
+  bindLunaSettings(boot,config=>{boot.aiSettings=config;},async choices=>{
     await window.recall.configureLunaModels(choices);
     await refresh();
     notice='Моделі Luna збережено.';

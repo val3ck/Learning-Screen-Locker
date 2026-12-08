@@ -1,5 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import AI from '../integration/english-ai.cjs';
 import {EnglishController, newEnglishDocument, validateEnglishDocument} from '../src/modules/english/controller';
 import {isSpeakingDialogue, speakingBrief, topicConnection, type SpeakingDialogue} from '../src/modules/english/dialogue';
 import {renderLiveSpeaking} from '../src/modules/english/live-speaking-view';
@@ -7,14 +11,16 @@ import {speakWithLuna} from '../electron/english-dialogue';
 import * as Course from '../src/modules/english/vendor/course';
 import type {EnglishLesson} from '../src/modules/english/types';
 
-test('Luna asks for clarity, follows the learner’s reply, and needs two clear turns to close',async()=>{
-  const lesson=Course.getLesson('daily-030') as EnglishLesson;
-  assert.match(speakingBrief(lesson).opening,/two seconds/);
+test('Luna asks for clarity and follows the learner’s reply in an older exercise',async()=>{
+  const lesson=structuredClone(Course.getLesson('daily-030') as EnglishLesson);
+  assert.match(speakingBrief(lesson).facts,/partial search this week/);
+  assert.match(speakingBrief(lesson).opening,/pick a priority/i);
+  delete lesson.connectedPilot;
   assert.match(topicConnection(lesson),/filtered rows/);
   assert.ok((Course.lessons as EnglishLesson[]).every(l=>topicConnection(l)));
   const pagination=Course.getLesson('daily-033') as EnglishLesson;
-  assert.match(speakingBrief(pagination).facts,/appointment history/);
-  assert.match(speakingBrief(pagination).facts,/offset pages/);
+  assert.match(speakingBrief(pagination).facts,/Finance expects a fixed report/);
+  assert.match(speakingBrief(pagination).facts,/reception prefers the newest records/);
   const grade={scores:{relevance:3,clarity:4,language:3},reason:'Your next step is understandable.',corrections:[]};
   let next:any={status:'clarify',reply:'Which search are you referring to?',feedback:'I could not tell which search you meant.'};
   let sent:any;
@@ -61,6 +67,29 @@ test('Luna asks for clarity, follows the learner’s reply, and needs two clear 
   assert.equal(Object.hasOwn(state,'score'),false);
 });
 
+test('Speaking with its shared provider client accepts a plain-text hint on a saved pilot turn',async t=>{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'recall-speaking-route-'));
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const calls:string[]=[];
+  const result={status:'continue',reply:'Whose access rules would you compare?',feedback:'You identified a possible cause.',
+    hint:'Compare the two roles on the same booking request.',recap:{},
+    review:{scores:{relevance:4,clarity:3,language:3},reason:'You distinguish the booking request from the health check.',corrections:[]}};
+  const ai=new AI.EnglishAI({statisticsPath:root,env:{OPENCODE_API_KEY:'test-opencode-key',OPENAI_API_KEY:'test-openai-key'},
+    fetchImpl:async (url:string)=>{
+      calls.push(url);
+      return Response.json({status:'completed',model:'gpt-6-luna',output:[{type:'message',content:[{type:'output_text',text:JSON.stringify(result)}]}]});
+    }});
+  const lesson=structuredClone(Course.getLesson('daily-006') as EnglishLesson);
+  lesson.connectedPilot={...lesson.connectedPilot!,kind:'booking-handover',facts:'The booking returned 403. The health check returned 200.'};
+  const reply=await speakWithLuna(ai,lesson,'The role might be missing a booking permission. I would compare the roles.');
+  assert.equal(calls.length,1);
+  assert.match(calls[0],/opencode\.ai/);
+  assert.equal(reply.status,'continue');
+  assert.equal(reply.messages.at(-1)?.text,result.reply);
+  assert.equal(reply.hint,result.hint);
+  assert.equal(reply.messages.at(-2)?.review?.grading?.provider,'opencode-go');
+});
+
 test('Speaking keeps a usable reply when optional coaching fields are missing',async()=>{
   const lesson=Course.getLesson('daily-030') as EnglishLesson;
   const config={models:{openai:'gpt-6-luna'}};
@@ -95,7 +124,7 @@ test('Speaking recap carries only confirmed excerpts and the view highlights the
   assert.deepEqual(prompts[1].recap,{action:'change the reminder time'});
   assert.doesNotMatch(JSON.stringify(prompts[1]),/We should change the reminder time|the service is faster/);
   const html=renderLiveSpeaking(c.view(),'');
-  assert.match(html,/Current question/);
+  assert.match(html,/Speaking summary/);
   assert.match(html,/<h2>Talk it through with .*Luna<\/strong><\/h2>/);
   assert.match(html,/❧<\/span>Fable<\/strong>/);
   assert.equal(second.messages.at(-1)?.model,'gpt-6-luna');
@@ -114,7 +143,7 @@ test('Saved Speaking conversations resume and only a completed dialogue opens Wr
   const attempt=c.document.course.activeSession!;
   attempt.blockIndex=5;
   assert.equal(attempt.lesson.blocks[attempt.blockIndex].id,'speaking');
-  const partial:SpeakingDialogue={turn:1,status:'continue',clearReplies:1,messages:[{role:'assistant',text:'What would you check?'}],feedback:'Name a specific signal.'};
+  const partial:SpeakingDialogue={pilot:true,turn:1,status:'continue',clearReplies:1,messages:[{role:'assistant',text:'What would you check?'}],feedback:'Name a specific signal.'};
   attempt.liveSpeaking=partial;
   assert.equal(c.view().canAdvance,false);
   const restored=new EnglishController(validateEnglishDocument(c.document),()=>now);
@@ -126,7 +155,8 @@ test('Saved Speaking conversations resume and only a completed dialogue opens Wr
 });
 
 test('A reminder channel and a plain before-and-after count end the dialogue without another metric question',async()=>{
-  const lesson=Course.getLesson('daily-004') as EnglishLesson;
+  const lesson=structuredClone(Course.getLesson('daily-004') as EnglishLesson);
+  delete lesson.connectedPilot;
   const config={};
   let sent:any;
   const ai={config:()=>config,requestConfig:()=>config,chain:(work:any)=>work('openai',config),generate:async(_id:string,prompt:any)=>{
@@ -148,6 +178,7 @@ test('A reminder channel and a plain before-and-after count end the dialogue wit
 test('An unfinished conversation stops after four replies and an existing loop can be closed without an API request',async()=>{
   const controller=new EnglishController(newEnglishDocument());controller.start();
   const attempt=controller.document.course.activeSession!;attempt.blockIndex=5;
+  delete attempt.lesson.connectedPilot;
   const config={};
   let sent:any;
   const ai={config:()=>config,requestConfig:()=>config,chain:(work:any)=>work('openai',config),generate:async(_id:string,prompt:any)=>{

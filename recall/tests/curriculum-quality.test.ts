@@ -13,7 +13,7 @@ function splitSentences(text: string): string[] {
 
 test('All 84 lessons follow v2 5-layer progressive structure with enriched concept brief and catch-words', () => {
   assert.equal(Course.lessons.length, 84);
-  const spokenTurns=new Set<string>(),detailQuestions=new Set<string>();
+  const spokenTurns=new Set<string>();
   for (const lesson of Course.lessons as any[]) {
     assert.equal(lesson.curriculumVersion, 2, `${lesson.id} retains the curriculum schema`);
     assert.equal(lesson.reading.version, 2, `${lesson.id} must use the paired Reading format`);
@@ -46,11 +46,15 @@ test('All 84 lessons follow v2 5-layer progressive structure with enriched conce
     }
 
     const sentences=new Intl.Segmenter('en',{granularity:'sentence'});
-    for(const q of lesson.reading.questions)assert.ok(q.openPrompt?.endsWith('?')&&q.instruction,`${lesson.id} needs a direct question`);
+    assert.equal(lesson.connectedPilot?.kind,'workplace-story',`${lesson.id} must use a connected story`);
+    assert.equal(lesson.reading.format,'retell');
+    for(const q of lesson.reading.questions)assert.match(q.instruction,/in your own words/);
     for(const [index,step] of lesson.reading.steps.entries()){
       const question=lesson.reading.questions[index];
-      assert.ok(step.text.trim().split(/\s+/).length<=40,`${lesson.id} reading sentence is too long`);
-      assert.equal([...sentences.segment(step.text)].length,1,`${lesson.id} must show one sentence on each step`);
+      const size=[...sentences.segment(step.text)].length;
+      assert.ok(step.text.trim().split(/\s+/).length<=65,`${lesson.id} reading excerpt is too long`);
+      assert.ok(size>=2&&size<=4,`${lesson.id} needs a short multi-sentence excerpt, got ${size}`);
+      assert.ok(!lesson.listening.dialogue.some((turn:any)=>step.text.includes(turn.text)),`${lesson.id} Listening must add a new development`);
       assert.equal(step.questionIndex,index,`${lesson.id} fragment must point to its question`);
       assert.equal(step.answerKey,`reading-${index}`,`${lesson.id} answer key must remain stable`);
       assert.equal(step.questionId,question.id,`${lesson.id} fragment must retain the stable question ID`);
@@ -63,8 +67,7 @@ test('All 84 lessons follow v2 5-layer progressive structure with enriched conce
       assert.equal(q.options[q.correct],q.requiredFacts[0]);
       if(i>0){
         assert.ok(lesson.listening.dialogue[q.evidenceTurn-1]?.text,'Detail needs a specific spoken turn');
-        assert.ok(!detailQuestions.has(q.openPrompt),'Copied listening question in '+lesson.id);
-        detailQuestions.add(q.openPrompt);
+        assert.equal(lesson.listening.dialogue[q.evidenceTurn-1].text,q.requiredFacts[0]);
       }
     }
     assert.ok(Array.isArray(lesson.grammar.nativePatterns) && lesson.grammar.nativePatterns.length >= 3, `${lesson.id} missing grammar.nativePatterns`);
@@ -102,6 +105,11 @@ test('Zero duplicated sentences across Reading, Listening, Speaking, and Writing
   for (const lesson of Course.lessons as any[]) {
     const readingSentences = new Set(splitSentences(lesson.reading.text));
     const listeningSentences = splitSentences(lesson.listening.dialogue.map((d: any) => d.text).join(' '));
+    const grammarSentences = splitSentences(lesson.grammar.context);
+    assert.ok(grammarSentences.length>0, `${lesson.id} Grammar needs a situation to discuss`);
+    for (const s of grammarSentences) {
+      assert.ok(!readingSentences.has(s) && !listeningSentences.includes(s), `${lesson.id} Grammar must give a new development`);
+    }
     const speakingSentences = splitSentences(lesson.speaking.scenario.context);
     const writingSentences = splitSentences(lesson.writing.brief.situation);
 

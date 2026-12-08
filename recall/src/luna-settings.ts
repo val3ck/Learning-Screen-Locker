@@ -1,6 +1,6 @@
 import {LUNA_EFFORTS,LUNA_PROVIDERS,lunaModel,type LunaEffort,type LunaModel,type LunaProvider} from '../../shared/luna-chat';
 import {supportedEfforts as modelEfforts} from '../integration/ai-routing.mjs';
-import type {Bootstrap} from './core/contracts';
+import type {Bootstrap,SharedAISettings as AISettings} from './core/contracts';
 import {LEARNING_TRACKS,type TrackId} from './core/tracks';
 
 const go='opencode-go',defaultModel='gpt-6-luna';
@@ -9,13 +9,7 @@ export const providerName:Record<LunaProvider,string>={
 };
 const effortName={none:'Вимкнено',minimal:'Мінімальний',low:'Низький',medium:'Середній',high:'Високий',xhigh:'Дуже високий',max:'Максимальний'};
 type GoModel={id:string;name:string;efforts?:LunaEffort[];maxOutputTokens?:number;free?:boolean};
-type KeyStatus={id:LunaProvider;configured:boolean;model:string;effort?:LunaEffort};
-type AISettings={
-  providers:KeyStatus[];order?:LunaProvider[];automaticFallback?:boolean;hybridRouting?:boolean;
-  complimentaryEnrolled?:boolean;translationGroqFreeConfirmed?:boolean;cloudVoice?:boolean;
-  openaiRegularModel?:string;openaiHeavyModel?:string;openaiMiniBudget?:number;openaiStandardBudget?:number;
-  openaiUsage?:{used?:{mini:number;standard:number}};
-};
+type KeyStatus=AISettings['providers'][number];
 type Meter={percent:number;resetsAt?:string;status?:'ok'|'rate-limited'};
 type GoAccess={status:'available'|'limited'|'no-access'|'unknown';usage:Partial<Record<'rolling'|'weekly'|'monthly',Meter>>};
 const periods=[['rolling','5 годин'],['weekly','Тиждень'],['monthly','Місяць']] as const;
@@ -136,7 +130,7 @@ function providerExtras(id:LunaProvider,s:AISettings){
 }
 
 export function lunaSettings(boot:Bootstrap){
-  const s:AISettings=boot.english?.aiSettings??{providers:[]};
+  const s:AISettings=boot.aiSettings??{providers:[]};
   const order=fullOrder(s.order);
   return `<section class="panel settings-panel go-settings ai-settings" id="ai-settings" aria-labelledby="ai-settings-title">
     <h2 id="ai-settings-title">Налаштування ШІ</h2>
@@ -191,7 +185,7 @@ export function lunaSettings(boot:Bootstrap){
 }
 
 export function bindLunaSettings(boot:Bootstrap,updateKey:(config:AISettings)=>void,saveChoices:(choices:Partial<Record<TrackId,LunaModel>>)=>Promise<void>){
-  let settings:AISettings=boot.english?.aiSettings??{providers:[]};
+  let settings:AISettings=boot.aiSettings??{providers:[]};
   const api=window.recall.englishAI;
   const form=element<HTMLFormElement>('go-key-form');
   const panel=element<HTMLDetailsElement>('ai-provider-panel');

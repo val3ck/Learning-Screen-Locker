@@ -62,13 +62,16 @@ export async function speakWithLuna(ai:any,lesson:EnglishLesson,text:string,prev
   if(!text.trim()||text.length>SPEAKING_INPUT_LIMIT||text.startsWith('[Local audio recording'))throw Error('Type your reply or review the transcript first.');
   if(speakingDone(previous))throw Error('This conversation is complete.');
   const pilot=!!lesson.connectedPilot;
+  const legacy=lesson.connectedPilot?.kind==='booking-handover';
   const limit=pilot?2:SPEAKING_MAX_REPLIES;
   if((previous?.turn??0)>=limit)throw Error('Use Finish Speaking to keep your feedback and continue.');
   const {facts,goal,opening}=speakingBrief(lesson);
   const turn=(previous?.turn??0)+1,finalReply=turn>=limit;
   const readyAvailable=(previous?.clearReplies??0)>=1;
   const prompt={
-    system:instructions+(pilot?' This booking handover has exactly two learner replies. Ask one short follow-up after the first reply, then close after the second. The 403 applies to booking and the 200 applies to the health check. The cause is unknown. Accept any reasonable next check grounded in the case, such as checking access rules or asking the owner to verify the account. Keep the language feedback separate from how well the learner understood the case.':''),
+    system:instructions+(legacy?' This booking handover has exactly two learner replies. Ask one short follow-up after the first reply, then close after the second. The 403 applies to booking and the 200 applies to the health check. The cause is unknown. Accept any reasonable next check grounded in the case, such as checking access rules or asking the owner to verify the account. Keep the language feedback separate from how well the learner understood the case.':pilot?
+      'This coworker conversation has exactly two learner replies. After the first reply ask one specific follow-up about an unresolved consequence, priority or check in the supplied case. Use the learner’s choice to move the conversation forward. After the second reply close with feedback. Treat new proposed actions as proposals and use only the supplied facts when discussing what already happened.':''),
+
     user:JSON.stringify({level:lesson.level,case:{facts,goal},readyAllowed:readyAvailable,finalReply,
       recap:previous?.recap??{},question:speakingQuestion(lesson,previous),reply:text}),
     maxOutputTokens:4600,
@@ -92,7 +95,7 @@ export async function speakWithLuna(ai:any,lesson:EnglishLesson,text:string,prev
   };
   const result=demo?{...validate({
     status:readyAvailable?'ready':'continue',
-    reply:readyAvailable?'Thanks. I can use that to decide what to do next.':pilot?'What would you ask the service owner to check?':'What evidence would tell you that your proposed check worked?',
+    reply:readyAvailable?'Thanks. I can use that to decide what to do next.':legacy?'What would you ask the service owner to check?':'What evidence would tell you that your proposed check worked?',
     feedback:readyAvailable?'The preview conversation is complete.':'The preview moved on to verification.',
     hint:'Use one observable result to explain how you would verify the change.',
     review:{scores:{relevance:3,clarity:3,language:3},reason:'Sample feedback in the Speaking preview.',corrections:[]},
@@ -110,7 +113,7 @@ export async function speakWithLuna(ai:any,lesson:EnglishLesson,text:string,prev
   };
   const review=result.review?{...result.review,grading}:undefined;
   const clearReplies=(previous?.clearReplies??0)+Number(result.status!=='clarify');
-  const enough=lesson.id==='daily-004'&&clearReplies>=2&&result.status==='continue'&&!!result.recap.action&&!!result.recap.verification;
+  const enough=!pilot&&lesson.id==='daily-004'&&clearReplies>=2&&result.status==='continue'&&!!result.recap.action&&!!result.recap.verification;
   const status=enough?'ready':finalReply&&result.status!=='ready'?'wrapped':result.status;
   const reply=enough?'You chose a reminder change and explained what you would compare. You can move on to Writing.'
     :pilot&&finalReply?'Thanks for the handover. Your feedback is below.'

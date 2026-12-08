@@ -80,7 +80,8 @@ export function speakingQuestion(lesson:EnglishLesson,state?:SpeakingDialogue) {
 export function speakingBrief(lesson: EnglishLesson) {
   if(lesson.connectedPilot){
     const {opening,goal,facts}=lesson.connectedPilot;
-    return {opening,goal,facts,phrases:['The log shows…','It might be…','I’d check whether…']};
+    return {opening,goal,facts,phrases:lesson.connectedPilot.kind==='workplace-story'?
+      lesson.speaking.phrases:['The log shows…','It might be…','I’d check whether…']};
   }
   if (lesson.id === 'daily-004') return {
     opening: 'The team cannot finish every reminder request in one sprint. What would you change first, and why?',

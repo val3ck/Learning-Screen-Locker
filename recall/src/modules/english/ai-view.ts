@@ -67,8 +67,8 @@ function renderReadingSteps(v:EnglishView){
   const step=steps[index];
   if(!step)return '';
   const question=v.lesson.reading.questions[step.questionIndex];
-  const previous=index?button('reading-prev','← Previous sentence'):'';
-  const next=index<steps.length-1?button('reading-next','Next sentence →'):'<p class="en-reading-finish">Check your answers together below.</p>';
+  const previous=index?button('reading-prev','← Previous excerpt'):'';
+  const next=index<steps.length-1?button('reading-next','Next excerpt →'):'<p class="en-reading-finish">Check your answers together below.</p>';
   return `<section class="en-reading-step" aria-labelledby="en-reading-step-title">
     <h2 class="en-reading-step-title" id="en-reading-step-title" tabindex="-1">Reading · ${index+1} of ${steps.length}</h2>
     <div class="en-reading-excerpt" lang="en">${readingExcerpt(step)}</div>
@@ -77,7 +77,7 @@ function renderReadingSteps(v:EnglishView){
       <p class="en-task-instruction">${e(question.instruction)}</p>
       ${answer(v,step.answerKey,'Your answer in English')}
     </section>
-    <nav class="en-reading-navigation" aria-label="Reading sentences">${previous}${next}</nav>
+    <nav class="en-reading-navigation" aria-label="Reading excerpts">${previous}${next}</nav>
   </section>`;
 }
 function framesBox(title:string,frames:any[]|undefined,subtitle='Use one or two of these patterns in your answer.'){if(!frames?.length)return '';return `<aside class="en-native-frames"><strong>${e(title)}</strong><p>${e(subtitle)}</p><div class="en-frames-grid">${frames.map(f=>`<article class="en-frame-item"><span class="en-frame-label">${e(f.label)}</span><code>${e(f.phrase)}</code><p><em>Example:</em> ${e(f.example)}</p></article>`).join('')}</div></aside>`;}

@@ -20,14 +20,15 @@ export interface EnglishGradeJournalEntry {
 export interface EnglishGradeJournal {version:1;entries:EnglishGradeJournalEntry[];prompts:Record<string,string>;inputs:Record<string,string>}
 export interface EnglishLesson {
  productionMode?:'ai-opinion-v1';
- connectedPilot?:{kind:'booking-handover';facts:string;opening:string;goal:string};
+ connectedPilot?:{kind:'booking-handover';facts:string;opening:string;goal:string}|
+  {kind:'workplace-story';facts:string;opening:string;goal:string;transfer:{prompt:string;context:string;answer:string;explanation:string;instruction:string}};
  curriculumVersion?:number;
   guidedTasks?:{version:1;vocabulary:EnglishGuidedTask[];reading:EnglishGuidedTask[];speaking:EnglishGuidedTask[];writing:EnglishGuidedTask[]};
   id:string;version:string;number:number;week:number;day:number;type:'lesson'|'simulation'|'checkpoint';title:string;theme:string;mission:string;level:string;minutes:number;newVocabulary:boolean;
   blocks:{id:string;title:string;minutes:number}[];
   concept:{explanation:string;uk:string;caveat:string;summary?:string;steps?:string[];realWorldWhy?:string;misconception?:string;ukBrief?:string;caseStudy?:{scene:string;problem:string}};
   vocabulary:EnglishWord[];
-   reading:{version?:number;steps?:EnglishReadingStep[];title?:string;genre?:string;guide?:string;text:string;questions:EnglishChoice[];retell:string};
+   reading:{version?:number;format?:'retell';steps?:EnglishReadingStep[];title?:string;genre?:string;guide?:string;text:string;questions:EnglishChoice[];retell:string};
   listening:{version?:number;sourceBound?:boolean;gistHelpTurns?:number[];context?:string;catchWords?:EnglishCatchWord[];dialogue:{speaker:string;text:string}[];questions:EnglishChoice[]};
   grammar:{title:string;explanation:string;context?:string;nativePatterns?:EnglishFrame[];exercises:EnglishChoice[]};
   speaking:{role:string;prompt:string;outline:string[];phrases:string[];questions:string[];optionalQuestion:string;model:string;retry:string;code:string|null;scenario?:{layerTitle:string;context:string;task:string;pointsToCover:string[]};frames?:EnglishFrame[]};
@@ -36,7 +37,7 @@ export interface EnglishLesson {
 export interface EnglishResult {correct:boolean;assisted:boolean;at:string;selfReported?:boolean;ungraded?:boolean;wordingChecked?:boolean;scope?:'rules'|'answer'|'guided'|'wording'|'ai';message?:string}
 export interface EnglishLanguageIssue {message:string;offset:number;length:number;replacements:string[];ruleId:string;category:string}
 export interface EnglishLanguageReport {version:1;source:'local-rules';engine:string;text:string;matches:EnglishLanguageIssue[];checkedAt:string;reviewed:boolean;ignored:boolean;taskMessage?:string}
-export interface EnglishReview {id:string;kind:string;prompt:string;answer:string;explanation:string;unresolved?:boolean;dueDay?:string;lastDay?:string;mixed?:boolean;intervalIndex?:number;independent?:number;assisted?:number}
+export interface EnglishReview {id:string;kind:string;prompt:string;answer:string;explanation:string;context?:string;unresolved?:boolean;dueDay?:string;lastDay?:string;mixed?:boolean;intervalIndex?:number;independent?:number;assisted?:number}
 export interface EnglishFeedback {source:'self'|'ai'|'local';summary:string;corrections:{original:string;improved:string;explanation:string}[];rewrite?:string;skills?:Record<string,number|null>|null}
 export interface EnglishAttempt {
   liveSpeaking?:SpeakingDialogue;
@@ -53,7 +54,6 @@ export interface EnglishView {
  targetMs:number;
  pauseMinutes?:number;
  timedPauseUntil?:number;
- aiSettings?:any;
  speakingModel?:string;
  reviewGroups?:{id:string;title:string;rule:string;count:number;total:number;maintained:boolean;evidence:{episodeId:string;original:string;replacement:string}[]}[];
  reviewGroupMessage?:string;

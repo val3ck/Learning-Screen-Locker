@@ -1,4 +1,4 @@
-import type {LunaModel,LunaOptions,LunaPreferences} from '../../../shared/luna-chat';
+import type {LunaEffort,LunaModel,LunaOptions,LunaPreferences,LunaProvider} from '../../../shared/luna-chat';
 import type {TrackDurations,TrackProgress,TrackStarts,TrackStart,TrackId,TrackModes} from './tracks';
 export interface Topic {id:string; title:string; chapter:number; prerequisites:string[]}
 export interface Progress {version:1; moduleId:string; catalogVersion:string; confirmedTopicIds:string[]; practiceTopicIds:string[]; completedSourceIds:string[]; syncedAt:string}
@@ -41,7 +41,14 @@ export const SQL_CHAT_LIMIT = 5;
 export const SQL_CHAT_QUESTION_LIMIT = 1200;
 export interface SQLChatRequest {sessionId:string;taskId:string;question:string;feedback?:string;luna?:LunaOptions}
 export interface SQLChatReply {answer:string;model:string;provider:string}
-export interface Bootstrap {settings:Settings;chatModels?:{postgresql?:string;english?:string;englishComplex?:string;speaking?:string}; tracks:TrackProgress; startTimes:Record<TrackId,TrackStart>; module:ModuleState; sessions:SessionRecord[]; schedule:ScheduleState; demo:boolean; recoveryMessages:string[]; activeSession:SessionRecord|null; shortcutAvailable:boolean;english?:import('../modules/english/types').EnglishView;activeLearningSession?:import('./learning').LearningEnvelope|null;sqlAI?:SQLAIStatus}
+export interface SharedAISettings {
+  providers:{id:LunaProvider;configured:boolean;model:string;effort?:LunaEffort}[];
+  order?:LunaProvider[];automaticFallback?:boolean;hybridRouting?:boolean;
+  complimentaryEnrolled?:boolean;translationGroqFreeConfirmed?:boolean;cloudVoice?:boolean;
+  openaiRegularModel?:string;openaiHeavyModel?:string;openaiMiniBudget?:number;openaiStandardBudget?:number;
+  openaiUsage?:{used?:{mini:number;standard:number}};
+}
+export interface Bootstrap {settings:Settings;aiSettings?:SharedAISettings;chatModels?:{postgresql?:string;english?:string;englishComplex?:string;speaking?:string}; tracks:TrackProgress; startTimes:Record<TrackId,TrackStart>; module:ModuleState; sessions:SessionRecord[]; schedule:ScheduleState; demo:boolean; recoveryMessages:string[]; activeSession:SessionRecord|null; shortcutAvailable:boolean;english?:import('../modules/english/types').EnglishView;activeLearningSession?:import('./learning').LearningEnvelope|null;sqlAI?:SQLAIStatus}
 export interface DesktopAPI {
   studyStatistics():Promise<import('./study-statistics').StudyStatistics>;
   focusFolderCourse(id:string|null):Promise<void>;

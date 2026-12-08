@@ -7,7 +7,8 @@
         "question": "What makes the dashboard freeze?",
         "points": [
           "It waits for a patient profile before responding."
-        ]
+        ],
+        "detail": "Reception still needs access to appointments while a profile is loading."
       },
       {
         "sentence": "The developer makes the network request asynchronous so the page can still respond to clicks while the request is pending.",
@@ -20,7 +21,8 @@
             "term": "asynchronous",
             "meaning": "Able to let other work continue while a result is pending."
           }
-        ]
+        ],
+        "detail": "The network request can wait in the background while the page handles another click."
       },
       {
         "sentence": "While the profile loads, the dashboard shows a small placeholder where the patient's details will appear.",
@@ -33,16 +35,28 @@
             "term": "placeholder",
             "meaning": "Temporary content that fills a space until the real content is ready."
           }
-        ]
+        ],
+        "detail": "The placeholder tells reception where the profile will appear."
       },
       {
         "sentence": "A test with a slow connection confirms that the receptionist can still open the appointment list before the profile arrives.",
         "question": "What can the receptionist do before the profile arrives in the test?",
         "points": [
           "Open the appointment list."
-        ]
+        ],
+        "detail": "The test measures whether the list opens during the wait. It does not simply wait for both panels to load."
       }
-    ]
+    ],
+    "episode": {
+      "clue": "The list stays responsive, but loading a second patient can fill the profile panel with the first patient's delayed reply.",
+      "implication": "Activity and correctness are separate here. The screen needs to know which patient is selected now.",
+      "plan": "We will check the current patient before displaying a profile response.",
+      "decision": "The receptionist can return to the first patient before either reply arrives. Decide how to test that sequence.",
+      "result": "The profile panel now follows the selection across three quick changes. The appointment list remains usable during loading.",
+      "handoff": "Write a test note that distinguishes responsiveness from showing the correct record.",
+      "transfer": "A music app opens artist details asynchronously. Switching artists quickly can still show the wrong profile.",
+      "grammar": "The browser is waiting for a profile response. If the receptionist changes patients, the selected ID can differ from the ID on the response. The team needs a rule for what can appear on screen."
+    }
   },
   {
     "lessonId": "daily-044",
@@ -52,7 +66,8 @@
         "question": "What makes these two requests independent?",
         "points": [
           "Neither needs the result of the other."
-        ]
+        ],
+        "detail": "Both pieces of data appear on a single staff page. Each has its own panel."
       },
       {
         "sentence": "In the first version, the two requests are sequential because the appointment request starts only after the profile returns.",
@@ -65,7 +80,8 @@
             "term": "sequential",
             "meaning": "Happening in order, with one operation starting after the other finishes."
           }
-        ]
+        ],
+        "detail": "This order makes the total wait include both requests even though they could overlap."
       },
       {
         "sentence": "Nora starts both requests together so they can run concurrently and use the same waiting time.",
@@ -78,16 +94,28 @@
             "term": "concurrently",
             "meaning": "During overlapping periods of time."
           }
-        ]
+        ],
+        "detail": "A separate loading state for each panel lets either one finish first."
       },
       {
         "sentence": "When the appointment request fails, its panel shows an error while the profile still appears.",
         "question": "What does the profile panel do when the appointment request fails?",
         "points": [
           "It still shows the profile."
-        ]
+        ],
+        "detail": "Staff can still see their name and role even if the appointments are unavailable."
       }
-    ]
+    ],
+    "episode": {
+      "clue": "The faster version displays each result independently, but its Retry button reloads both requests.",
+      "implication": "Reloading the profile wastes work and briefly hides information that was already available.",
+      "plan": "We will retry only the failed panel while leaving the successful panel visible.",
+      "decision": "The user's session can expire during the retry. Decide how to show an expired session differently from a panel error.",
+      "result": "The retry loads appointments without hiding the profile. An expired session now takes both panels back to sign-in.",
+      "handoff": "Write a short QA note with the two retry outcomes.",
+      "transfer": "A dashboard loads a balance and a document list together. Retrying a failed list needlessly reloads the balance.",
+      "grammar": "The document panel is ready to retry while the balance stays visible. If the login has expired, a retry cannot finish until the user signs in again."
+    }
   },
   {
     "lessonId": "daily-045",
@@ -103,7 +131,8 @@
             "term": "thread",
             "meaning": "A path of execution that runs instructions in a program."
           }
-        ]
+        ],
+        "detail": "A request can be waiting on the network even when the program thread is free. That creates time for another request."
       },
       {
         "sentence": "Wes calls this concurrency because the requests make progress during overlapping periods.",
@@ -116,7 +145,8 @@
             "term": "concurrency",
             "meaning": "Managing activities whose execution overlaps in time."
           }
-        ]
+        ],
+        "detail": "This helps the service use waiting time without treating the work as CPU instructions running together."
       },
       {
         "sentence": "For CPU-heavy image editing, the team uses two workers on separate cores so both edits can run at the same time.",
@@ -129,7 +159,8 @@
             "term": "cores",
             "meaning": "Processing units that can execute work at the same time."
           }
-        ]
+        ],
+        "detail": "Image edits use the processor heavily. The team gives them a separate test from the network requests."
       },
       {
         "sentence": "The timing trace shows that network requests overlapped on one thread, whereas the image edits ran in parallel on two cores.",
@@ -142,9 +173,20 @@
             "term": "in parallel",
             "meaning": "Actually running at the same time."
           }
-        ]
+        ],
+        "detail": "The trace is evidence for two different kinds of overlap. It shows the time and the place where each task ran."
       }
-    ]
+    ],
+    "episode": {
+      "clue": "The two image workers cut edit time, but reminders slow down when more workers run on the same host.",
+      "implication": "The host still has a limited amount of CPU and memory for all services.",
+      "plan": "We will compare two workers with a larger pool under the same reminder traffic.",
+      "decision": "The team must pick a pool size before the next batch. Say which two measurements should guide that choice.",
+      "result": "Two workers finished the batch in time and kept reminder delays steady. A larger pool made reminders slower.",
+      "handoff": "Explain the chosen pool size and what to watch if the batch grows.",
+      "transfer": "A report service overlaps network calls while PDF rendering uses CPU workers on the same machine.",
+      "grammar": "The trial can run reminder traffic beside a background report, since they are separate jobs. If the pool becomes busy, the team needs to protect reminder work."
+    }
   },
   {
     "lessonId": "daily-046",
@@ -154,7 +196,8 @@
         "question": "Why does the full export crash?",
         "points": [
           "The server tries to hold the entire report in memory."
-        ]
+        ],
+        "detail": "The export covers all bookings for a year. A much smaller export usually completes on the same server."
       },
       {
         "sentence": "Bea streams the report so the server can read and write one chunk at a time.",
@@ -171,23 +214,36 @@
             "term": "chunk",
             "meaning": "One small piece of a larger file or stream."
           }
-        ]
+        ],
+        "detail": "A chunk can be written and released before the next one is read."
       },
       {
         "sentence": "The receptionist can start the download as soon as the first rows are ready, even though later rows are still being read.",
         "question": "When can the receptionist start the download?",
         "points": [
           "When the first rows are ready."
-        ]
+        ],
+        "detail": "The first rows are useful before the end of the file. The whole download still needs to finish."
       },
       {
         "sentence": "After the new export finishes, Bea compares its row count with the database count for the same dates.",
         "question": "How does Bea check whether all rows arrived?",
         "points": [
           "She compares the export count with the database count for the same dates."
-        ]
+        ],
+        "detail": "Matching counts give Bea an end-to-end check. She uses the same date range in both places."
       }
-    ]
+    ],
+    "episode": {
+      "clue": "The stream can export a full year, but closing the download leaves the database query running.",
+      "implication": "The reader needs to learn that the client no longer wants the remaining rows.",
+      "plan": "We will cancel the reader when the connection closes and measure how long it stays open.",
+      "decision": "A slow client is still connected and should be allowed to finish. Decide how to distinguish a slow connection from a canceled one.",
+      "result": "Closing the download now closes the query. A slow active download still produces all rows.",
+      "handoff": "Write a verification note with both cases and the count check for a completed export.",
+      "transfer": "An export streams a large log file, but an abandoned download keeps reading from storage.",
+      "grammar": "The server is counting open downloads. If a user closes the browser, the connection ends. The reader has its own cancellation step before the next download check."
+    }
   },
   {
     "lessonId": "daily-047",
@@ -197,7 +253,8 @@
         "question": "Which part of the export is slower?",
         "points": [
           "The file writer."
-        ]
+        ],
+        "detail": "A fast reader can finish its part before the file is written. On a slow disk the two speeds are far apart."
       },
       {
         "sentence": "The unprocessed rows collect in a buffer, so the export uses more memory the longer the writer falls behind.",
@@ -210,7 +267,8 @@
             "term": "buffer",
             "meaning": "Temporary storage for data that is waiting to be processed."
           }
-        ]
+        ],
+        "detail": "The buffer holds rows that are ready to write. Its size shows whether input is getting too far ahead."
       },
       {
         "sentence": "Sam adds backpressure so the reader pauses when the buffer fills and resumes when there is space.",
@@ -223,16 +281,28 @@
             "term": "backpressure",
             "meaning": "A way for a slow part of a system to make the source slow down."
           }
-        ]
+        ],
+        "detail": "The reader can pause without dropping rows that still belong in the report."
       },
       {
         "sentence": "On a slow test disk, the report still completes and memory stays below the agreed limit.",
         "question": "What shows that the slow writer no longer causes a memory problem?",
         "points": [
           "Memory stays below the agreed limit."
-        ]
+        ],
+        "detail": "The test checks completion and memory. A low memory reading means little if a part of the report was lost."
       }
-    ]
+    ],
+    "episode": {
+      "clue": "The slow-disk run stays within memory limits, but users cannot tell that an export is still active.",
+      "implication": "The reader spends a long time paused while the writer keeps making progress.",
+      "plan": "We will record the number of rows written as a progress signal.",
+      "decision": "The report has no reliable total until the query finishes. Decide how to show useful progress without inventing a percentage.",
+      "result": "The export now shows a rising row count throughout the slow run. It stays within the same memory limit.",
+      "handoff": "Write the support note that explains the new progress signal and how to recognize a stalled export.",
+      "transfer": "A backup waits on slow storage. Its progress bar claims it has stopped even as written bytes increase.",
+      "grammar": "The writer can report its saved row count while the reader is working. If a write fails, the export needs to stop and preserve the last reliable count."
+    }
   },
   {
     "lessonId": "daily-048",
@@ -242,30 +312,44 @@
         "question": "Which quick operation does the dashboard still need?",
         "points": [
           "An appointment count."
-        ]
+        ],
+        "detail": "The count tells staff how busy the clinic is. The full export is useful later and takes more work."
       },
       {
         "sentence": "The engineer requests the count separately, so the dashboard can show it before the export finishes.",
         "question": "Why does the dashboard request the count separately?",
         "points": [
           "It can show the count before the export is complete."
-        ]
+        ],
+        "detail": "The two views now get their results at different times."
       },
       {
         "sentence": "The export sends rows in small batches and slows its reader when the storage service falls behind.",
         "question": "What happens to the reader when storage falls behind?",
         "points": [
           "It slows its reading."
-        ]
+        ],
+        "detail": "The export limits its memory while it waits for storage."
       },
       {
         "sentence": "With a slow storage connection, staff still see the count in under one second.",
         "question": "What result shows that the count is no longer delayed by the export?",
         "points": [
           "It still appears in under one second with slow storage."
-        ]
+        ],
+        "detail": "Staff can use the count during the export. The test checks the quick response and the slower download separately."
       }
-    ]
+    ],
+    "episode": {
+      "clue": "The count is fast, but staff notice that it can change while an export is still running.",
+      "implication": "The count describes the current list, while the export reads from an earlier point in time.",
+      "plan": "We will label the time for each result so staff know which data set it describes.",
+      "decision": "The manager wants to compare the count with the export exactly. Decide what a fixed-time comparison would require.",
+      "result": "Both results show their data time. The manager can now identify when two counts describe different sets of bookings.",
+      "handoff": "Write a short note explaining which time to check before comparing the numbers.",
+      "transfer": "A stock dashboard updates its live count while a warehouse report is still exporting an older set of items.",
+      "grammar": "The dashboard requests bookings and report rows separately. If both reads use one fixed cutoff, the team can compare their totals when the export finishes."
+    }
   },
   {
     "lessonId": "daily-049",
@@ -275,14 +359,16 @@
         "question": "Under what condition does the export run out of memory?",
         "points": [
           "When four files are downloaded together."
-        ]
+        ],
+        "detail": "Each export fits on its own. Running several together raises the amount of memory the service uses at once."
       },
       {
         "sentence": "Each download now streams chunks, but the service still opens too many downloads at the same time.",
         "question": "What problem remains after each download begins to stream?",
         "points": [
           "The service opens too many downloads at once."
-        ]
+        ],
+        "detail": "Streaming limits one file's memory but the number of readers can still grow."
       },
       {
         "sentence": "The service lets two downloads run at a time and puts later requests in a queue until a slot is free.",
@@ -295,16 +381,28 @@
             "term": "queue",
             "meaning": "A list of jobs waiting for a turn to run."
           }
-        ]
+        ],
+        "detail": "A queue gives later users a place while the running work finishes."
       },
       {
         "sentence": "In a four-file test, all downloads finish without a restart and only two are active at once.",
         "question": "What limit does the test confirm?",
         "points": [
           "Only two downloads are active at one time."
-        ]
+        ],
+        "detail": "The test records which files are active at the same moment. It also checks that all four eventually arrive."
       }
-    ]
+    ],
+    "episode": {
+      "clue": "A fifth request can still join the queue even when the user no longer needs the file.",
+      "implication": "An abandoned queued request takes a slot once it reaches the front.",
+      "plan": "We will allow staff to cancel a queued export and skip canceled jobs before reading data.",
+      "decision": "An export may start just as a user presses Cancel. Decide which state the user should see if that happens.",
+      "result": "Canceling a waiting job now leaves the two active exports running and frees its place in the queue.",
+      "handoff": "Write the operator note with when cancellation takes effect and a case to exercise next.",
+      "transfer": "A batch image service limits active jobs. A canceled waiting job still starts when a worker becomes free.",
+      "grammar": "The queue holds a waiting export and a running export. A waiting export can be canceled before a worker starts. The user needs a different response once the export is already running."
+    }
   },
   {
     "lessonId": "daily-050",
@@ -314,7 +412,8 @@
         "question": "What jobs are mixed in the reminder function?",
         "points": [
           "Checks addresses, writes delivery records and sends emails."
-        ]
+        ],
+        "detail": "The reminder function owns three different responsibilities. The team wants to make future edits easier to check."
       },
       {
         "sentence": "Before refactoring, Mira writes tests that record what the function already does with valid and invalid addresses.",
@@ -327,23 +426,36 @@
             "term": "refactoring",
             "meaning": "Changing the structure of code while preserving its intended behaviour."
           }
-        ]
+        ],
+        "detail": "Valid and invalid addresses give Mira a small baseline for the behavior callers rely on."
       },
       {
         "sentence": "She then moves address checks into a separate function without changing the error message a caller receives.",
         "question": "What stays the same after the address check moves?",
         "points": [
           "The error message seen by the caller."
-        ]
+        ],
+        "detail": "The code changes shape internally. The existing caller still gets the same error when the address is invalid."
       },
       {
         "sentence": "The same tests pass before and after the change, including the test that confirms an invalid address is never sent.",
         "question": "Which behaviour does that final test verify?",
         "points": [
           "No email is sent to an invalid address."
-        ]
+        ],
+        "detail": "An unchanged result shows the tests still cover the expected behavior. The message and delivery count are both visible."
       }
-    ]
+    ],
+    "episode": {
+      "clue": "The tests cover wrong addresses, but an empty recipient also triggers a delivery-record write before validation.",
+      "implication": "The record should describe an actual attempt, so the billing report is counting work that never happened.",
+      "plan": "We will add a test for the record count before moving that write behind validation.",
+      "decision": "Support uses records to diagnose mail errors. Decide which errors should have a record and which should appear elsewhere.",
+      "result": "An empty recipient produces no delivery record. An attempted send that fails at the provider still leaves a record for support.",
+      "handoff": "Write a PR description that names the behavior change and each verification.",
+      "transfer": "Refactoring a report job preserves its parser output, but an invalid input still creates a misleading completion record.",
+      "grammar": "The team wants to validate before writing a completion record because the earlier record confused support. That change improves diagnosis, although email errors still need a trace of their own."
+    }
   },
   {
     "lessonId": "daily-051",
@@ -359,14 +471,16 @@
             "term": "unit tests",
             "meaning": "Checks of a small piece of code on its own."
           }
-        ]
+        ],
+        "detail": "The tests use substitutes for database values. That makes the parser easy to test without a real database."
       },
       {
         "sentence": "In production, the database driver returns date objects, so the parser receives a different type than the tests assume.",
         "question": "What type does the production database driver return?",
         "points": [
           "Date objects."
-        ]
+        ],
+        "detail": "A date object and a date string can carry the same information in different forms."
       },
       {
         "sentence": "An integration test sends a real database result through the parser instead of supplying a made-up replacement.",
@@ -379,16 +493,28 @@
             "term": "integration test",
             "meaning": "A check of how real components work together across a boundary."
           }
-        ]
+        ],
+        "detail": "The new test includes the driver as part of the path to the parser."
       },
       {
         "sentence": "The new test fails on the old parser and passes once both supported date types are handled.",
         "question": "What change makes the new test pass?",
         "points": [
           "The parser handles both supported date types."
-        ]
+        ],
+        "detail": "The failure is visible with production-like data. The fix is checked with both inputs."
       }
-    ]
+    ],
+    "episode": {
+      "clue": "The integration test now accepts date objects, but midnight can become the previous day in the report.",
+      "implication": "One conversion uses the server time zone and the report expects the clinic's local date.",
+      "plan": "We will add a fixed midnight input and specify the time zone at the report boundary.",
+      "decision": "The same date is used by two clinics in different zones. Decide what input and expected output would expose the difference.",
+      "result": "The integration test now shows the intended clinic date on both servers.",
+      "handoff": "Write the test update explaining which time zone the report uses and where that choice is verified.",
+      "transfer": "A schedule import accepts calendar objects and strings, but a midnight event is displayed on different days on two machines.",
+      "grammar": "The team plans to pass an explicit time zone at the report boundary. It makes the date predictable, although integrations that rely on a default will need to name their zone."
+    }
   },
   {
     "lessonId": "daily-052",
@@ -398,7 +524,8 @@
         "question": "Why does the sending function grow each time?",
         "points": [
           "It gets another branch for the new channel's rules."
-        ]
+        ],
+        "detail": "The large sender needs to know every channel, even when most reminders go to just one. A new channel changes shared code."
       },
       {
         "sentence": "Lena defines a common interface so email and SMS senders accept the same reminder data.",
@@ -411,7 +538,8 @@
             "term": "interface",
             "meaning": "An agreement about the operations and data a component accepts."
           }
-        ]
+        ],
+        "detail": "The shared reminder data defines what every sender needs from the caller."
       },
       {
         "sentence": "The service chooses a strategy from the patient's settings and passes the reminder to that sender.",
@@ -424,16 +552,28 @@
             "term": "strategy",
             "meaning": "One interchangeable way to carry out a defined job."
           }
-        ]
+        ],
+        "detail": "Choosing the sender separately lets the caller use one path for the send operation."
       },
       {
         "sentence": "When push notifications are added, tests confirm that the email sender still formats the same message.",
         "question": "What stays the same when push notifications are added?",
         "points": [
           "The email sender's message formatting."
-        ]
+        ],
+        "detail": "A test for the older sender protects its behavior when another sender is introduced."
       }
-    ]
+    ],
+    "episode": {
+      "clue": "The new push sender uses the interface, but it can return a result that does not say whether delivery failed.",
+      "implication": "The caller relies on the same success or error shape for every sender.",
+      "plan": "We will agree on that result shape and run a shared contract test on all senders.",
+      "decision": "Push messages may arrive later than email. Choose what status the interface should return when the provider only accepts the message.",
+      "result": "The new result separates accepted from delivered. All channel tests now agree on the shape.",
+      "handoff": "Tell the dashboard developer what the two statuses mean and when to update the display.",
+      "transfer": "A file exporter has common options for PDF and CSV, but the new image exporter reports errors in a different shape.",
+      "grammar": "The team wants a common delivery result because two providers return different status names. A common result simplifies the interface, but it offers less detail about how fast a device will receive the message."
+    }
   },
   {
     "lessonId": "daily-053",
@@ -443,14 +583,16 @@
         "question": "What limits the team's ability to take on new services?",
         "points": [
           "Only two engineers already look after several of them."
-        ]
+        ],
+        "detail": "Refunds change more often than the rest of the application. Each delay has a cost for the team handling payments."
       },
       {
         "sentence": "Putting refunds in a separate service would allow independent releases, but it would add another service to monitor.",
         "question": "What benefit would a separate refunds service offer?",
         "points": [
           "Refunds could be released independently."
-        ]
+        ],
+        "detail": "The new service would require logs, alerts and a separate release process."
       },
       {
         "sentence": "The team chooses a separate refund module inside the existing application to gain a clearer boundary without another deployment.",
@@ -463,16 +605,28 @@
             "term": "module",
             "meaning": "A part of an application organised around a specific responsibility."
           }
-        ]
+        ],
+        "detail": "The module can have its own tests while it still ships with the existing application."
       },
       {
         "sentence": "The team will reconsider the decision if refund releases continue to be delayed by unrelated application changes.",
         "question": "What would make the team reconsider?",
         "points": [
           "Refund releases still being delayed by unrelated changes."
-        ]
+        ],
+        "detail": "The decision includes a condition for revisiting it. The team can compare actual release delays with the expected benefit."
       }
-    ]
+    ],
+    "episode": {
+      "clue": "The refund module tests are quicker, but the last two refund changes still waited for a full release.",
+      "implication": "The team has evidence that clearer code boundaries did not remove the release dependency.",
+      "plan": "We will measure how often a refund must ship out of cycle before proposing a separate deployment.",
+      "decision": "The same two engineers would still be on call. Explain what amount of release delay could justify the extra work.",
+      "result": "The first month shows one delayed refund release. The team keeps the module and schedules another review after peak season.",
+      "handoff": "Write a decision record with the evidence and the condition for reassessment.",
+      "transfer": "A billing team isolates invoices in a module. Invoice fixes still wait for unrelated releases.",
+      "grammar": "A refund fix waited because the shared release was paused. Releasing refunds separately would avoid that wait, although the same operators would have more software to deploy."
+    }
   },
   {
     "lessonId": "daily-054",
@@ -488,30 +642,44 @@
             "term": "monolith",
             "meaning": "An application deployed as one unit, even if it contains several modules."
           }
-        ]
+        ],
+        "detail": "Changing one part currently ships the rest of the platform too. The team wants to know where that causes pain."
       },
       {
         "sentence": "A split would let billing deploy independently, but a booking and its payment would then have to stay consistent across two services.",
         "question": "Which data would have to stay consistent across services?",
         "points": [
           "The booking and its payment."
-        ]
+        ],
+        "detail": "Payment state still has to match the booking that created it."
       },
       {
         "sentence": "The team keeps booking and payment together while moving independent monthly reports into a separate service.",
         "question": "Which feature becomes a separate service?",
         "points": [
           "Monthly reports."
-        ]
+        ],
+        "detail": "Monthly reports read already saved records. Their schedule can change independently of a patient's booking."
       },
       {
         "sentence": "After the change, an issue with the reports no longer requires the team to redeploy booking.",
         "question": "Which deployment is no longer required for a reporting issue?",
         "points": [
           "A booking redeployment."
-        ]
+        ],
+        "detail": "The team checks with a real report-only issue. It observes which parts of the platform were deployed."
       }
-    ]
+    ],
+    "episode": {
+      "clue": "The reporting release no longer touches booking, but its replica sometimes shows fewer recent bookings.",
+      "implication": "The report can tolerate a short delay only if it states when the data was current.",
+      "plan": "We will add a freshness time to reports and keep live booking status on the main service.",
+      "decision": "The clinic manager wants a trustworthy final daily report. Decide when a delayed copy is acceptable and when the report should wait.",
+      "result": "Ordinary reports show their last update time. The final report waits until the data copy has caught up.",
+      "handoff": "Write the operating note that explains the two report modes.",
+      "transfer": "A separate analytics service reads a delayed copy of orders. Its final monthly report is expected to include every sale.",
+      "grammar": "A reporting page will show when its data was last refreshed. That makes the report easier to interpret, but it can still omit a recent appointment because of replication delay."
+    }
   },
   {
     "lessonId": "daily-055",
@@ -521,14 +689,16 @@
         "question": "Which new channel does the partner clinic need?",
         "points": [
           "WhatsApp reminders."
-        ]
+        ],
+        "detail": "The request comes from one partner clinic. Older clinics still rely on the existing senders."
       },
       {
         "sentence": "The developer records the current sender behaviour in tests before changing how the service selects a sender.",
         "question": "What does the developer record before refactoring?",
         "points": [
           "How the existing senders behave."
-        ]
+        ],
+        "detail": "The tests give the developer a way to notice an accidental change to those two channels."
       },
       {
         "sentence": "She puts each sender behind one interface so adding WhatsApp does not require changing email's delivery code.",
@@ -541,16 +711,28 @@
             "term": "interface",
             "meaning": "The common operations and input that each sender agrees to support."
           }
-        ]
+        ],
+        "detail": "The interface defines how the service starts a send. Existing senders keep their own delivery code."
       },
       {
         "sentence": "The team runs the same tests for every sender and finds that the new one reports an error in a different format.",
         "question": "What mismatch do the shared tests find?",
         "points": [
           "The new sender returns errors in a different format."
-        ]
+        ],
+        "detail": "A caller cannot currently handle the new sender's error the same way as existing errors."
       }
-    ]
+    ],
+    "episode": {
+      "clue": "The WhatsApp sender reports a temporary rejection as a generic error.",
+      "implication": "The retry worker needs to know whether another attempt could help.",
+      "plan": "We will map provider errors to the existing temporary and permanent categories.",
+      "decision": "Support needs enough evidence to diagnose provider failures without seeing full message contents. Decide which error detail to keep.",
+      "result": "The error categories now match the other senders. A temporary error retries and a permanent one stops.",
+      "handoff": "Write a review update with the two tests and the error detail support can safely use.",
+      "transfer": "A third payment provider is added behind an interface, but it reports every declined payment as the same error.",
+      "grammar": "The team chose two categories because support needs to know which errors can be retried. Common categories simplify triage, although a vendor’s exact reason may still be needed later."
+    }
   },
   {
     "lessonId": "daily-056",
@@ -560,14 +742,16 @@
         "question": "Why move receipt generation into its own service?",
         "points": [
           "To let it run on a separate schedule."
-        ]
+        ],
+        "detail": "The receipt job has a different schedule from payment processing. Moving it would let the team choose its own run time."
       },
       {
         "sentence": "The reviewer notices that a receipt needs the actual currency information returned by the payments service.",
         "question": "Which information does the receipt depend on?",
         "points": [
           "The currency information from the payments service."
-        ]
+        ],
+        "detail": "The currency used for a receipt must be the currency of the completed payment."
       },
       {
         "sentence": "An integration test runs both services and reveals that the receipt service expects an outdated field name.",
@@ -580,7 +764,8 @@
             "term": "integration test",
             "meaning": "A test that checks how components connect using their real inputs and outputs."
           }
-        ]
+        ],
+        "detail": "Using the real two-service path exposes a mismatch between the producer and the reader."
       },
       {
         "sentence": "The receipt team delays the split until both services agree on a contract and the revised test passes.",
@@ -593,9 +778,20 @@
             "term": "contract",
             "meaning": "An agreement about the data or behavior a service provides."
           }
-        ]
+        ],
+        "detail": "The delay gives both teams time to agree on the field and how to confirm it."
       }
-    ]
+    ],
+    "episode": {
+      "clue": "Both teams agreed on the new field, but old receipt jobs still have the legacy payload sitting in the queue.",
+      "implication": "Those jobs need to finish before the old field disappears from the reader.",
+      "plan": "We will support both field names for one release and count reads of the legacy name.",
+      "decision": "A finance deadline is approaching. Decide which evidence would make you comfortable removing the temporary compatibility code.",
+      "result": "The queue drained and the legacy counter stayed at zero during the next run. The new receipt has the correct currency.",
+      "handoff": "Write the migration note with the conditions for removing legacy support.",
+      "transfer": "An invoice worker changes its message schema while older messages are still waiting in a queue.",
+      "grammar": "The team will temporarily read both field names because the queue still contains old messages. Compatibility keeps those messages useful, although it postpones removing an old code path."
+    }
   },
   {
     "lessonId": "daily-057",
@@ -605,7 +801,8 @@
         "question": "What problem do some users still notice at that request rate?",
         "points": [
           "They wait five seconds for a result."
-        ]
+        ],
+        "detail": "The overall request count looks healthy. Reception reports that the wait is much worse for some searches."
       },
       {
         "sentence": "Throughput tells the team how many requests complete per minute, while latency tells it how long a single request takes.",
@@ -622,7 +819,8 @@
             "term": "latency",
             "meaning": "The time from the start of an operation to its result."
           }
-        ]
+        ],
+        "detail": "Two systems can finish the same number of requests and still give users different waits."
       },
       {
         "sentence": "The team checks the 95th percentile because an average can hide the wait experienced by slower users.",
@@ -635,16 +833,28 @@
             "term": "95th percentile",
             "meaning": "A value at or below which about 95 percent of measurements fall."
           }
-        ]
+        ],
+        "detail": "That number describes the slower end of the distribution. The team records it before changing the query."
       },
       {
         "sentence": "After a query change, the slower requests take less time while throughput stays at two hundred per minute.",
         "question": "Which measurement stays at the same level after the change?",
         "points": [
           "Throughput."
-        ]
+        ],
+        "detail": "The team uses the same traffic profile for both runs. This helps show which measurement really changed."
       }
-    ]
+    ],
+    "episode": {
+      "clue": "The slower requests improved at normal load, but the morning rush still creates a wait at the database pool.",
+      "implication": "The traces show that most of the extra time is spent waiting for a connection rather than running the query.",
+      "plan": "We will measure connection wait and query time separately during tomorrow's replay.",
+      "decision": "The replay can use either the quiet hour or the opening rush. Pick the conditions that would answer the performance question.",
+      "result": "At the opening rush, the replay shows high connection wait but low query time. The team keeps the query change and opens a separate pool ticket.",
+      "handoff": "Write the performance update with the evidence and one measurement for the pool work.",
+      "transfer": "A tracking API handles the same number of parcels every hour, but some clients wait much longer when many drivers sign in.",
+      "grammar": "The trace shows a gap before the database begins the query. The team has not confirmed whether the request is waiting for a connection or something else."
+    }
   },
   {
     "lessonId": "daily-058",
@@ -654,7 +864,8 @@
         "question": "Which repeated operation uses database resources?",
         "points": [
           "Reading unchanged opening hours."
-        ]
+        ],
+        "detail": "Opening hours change rarely. The same values are being fetched over and over during the morning."
       },
       {
         "sentence": "In cache-aside, the application checks a fast cache first and reads the database only if the requested item is absent.",
@@ -667,7 +878,8 @@
             "term": "cache-aside",
             "meaning": "A pattern in which application code checks a cache and fills it from the original source on a miss."
           }
-        ]
+        ],
+        "detail": "A cache hit answers the request without another database read."
       },
       {
         "sentence": "The first request after a cache miss saves the retrieved hours so the next request can use the cached copy.",
@@ -680,16 +892,28 @@
             "term": "cache miss",
             "meaning": "A lookup where the requested value is not already in the cache."
           }
-        ]
+        ],
+        "detail": "A later request saves time only while the copy is still usable."
       },
       {
         "sentence": "The developer confirms that two identical page requests now cause just one database read.",
         "question": "How many database reads do the two requests cause after the change?",
         "points": [
           "One database read."
-        ]
+        ],
+        "detail": "The test checks actual reads from the database rather than only the faster response time."
       }
-    ]
+    ],
+    "episode": {
+      "clue": "A cache miss is handled well, but an empty holiday schedule is loaded from the database on every visit.",
+      "implication": "The code treats an empty schedule as if no cache entry existed.",
+      "plan": "We will store an explicit empty schedule and verify that it is reused.",
+      "decision": "Holiday hours may still change suddenly. Decide how long an empty result can safely be reused.",
+      "result": "Two holiday requests now use one database read. The after-hours team can still force a refresh when the clinic opens unexpectedly.",
+      "handoff": "Write a release note that explains how a valid empty schedule is treated.",
+      "transfer": "A product search caches results, but an empty list is fetched from the database every time.",
+      "grammar": "A request with no results always runs the database query, but a request with one appointment hits the cache. The team is checking whether the application treats those values differently."
+    }
   },
   {
     "lessonId": "daily-059",
@@ -699,7 +923,8 @@
         "question": "Why does the public page keep showing the old time?",
         "points": [
           "It uses a saved copy of the previous schedule."
-        ]
+        ],
+        "detail": "The public page is reading a cached value. Saving the new time changes the database before the visitor sees that change."
       },
       {
         "sentence": "The team invalidates the cache entry after saving the new hours, so the next reader must load fresh data.",
@@ -712,7 +937,8 @@
             "term": "invalidates",
             "meaning": "Marks a cached value as unsuitable for reuse."
           }
-        ]
+        ],
+        "detail": "Invalidating an entry tells the next reader to fetch it again."
       },
       {
         "sentence": "An expiry time also limits how long a cached copy remains available if an update is missed.",
@@ -725,16 +951,28 @@
             "term": "expiry time",
             "meaning": "The time after which a cached value cannot be used."
           }
-        ]
+        ],
+        "detail": "The expiry is a second way for an old value to stop appearing."
       },
       {
         "sentence": "A test edits the hours and immediately reloads the public page to check that the updated time is visible.",
         "question": "What should the reloaded page show?",
         "points": [
           "The updated hours."
-        ]
+        ],
+        "detail": "The tester starts with a cached time, changes it and then verifies what a visitor would read."
       }
-    ]
+    ],
+    "episode": {
+      "clue": "The public page updates after a receptionist's edit, but an overnight import still bypasses invalidation.",
+      "implication": "The form and the import both update opening hours through different paths.",
+      "plan": "We will include invalidation in the import and test that both update paths refresh the public copy.",
+      "decision": "The import updates several clinics at once. Decide which entries should be refreshed without clearing unrelated data.",
+      "result": "The import refreshes only the clinics it changes. An unchanged clinic still gets a cache hit.",
+      "handoff": "Tell operators how the import affects cached hours and which two behaviors were checked.",
+      "transfer": "A staff edit updates cached prices promptly. A bulk import still leaves the old public prices in place.",
+      "grammar": "Staff edits and imported updates reach the same database. Only the staff edits appear on the public page immediately. The team has not traced where each action sends its cache update."
+    }
   },
   {
     "lessonId": "daily-060",
@@ -744,7 +982,8 @@
         "question": "When do the many requests for the schedule arrive?",
         "points": [
           "Just as the cached schedule expires."
-        ]
+        ],
+        "detail": "The schedule normally has many readers and very few changes. Expiry gives many of them an empty cache at the same time."
       },
       {
         "sentence": "A cache stampede happens when all those visitors trigger separate database reads for the same missing value.",
@@ -757,23 +996,36 @@
             "term": "cache stampede",
             "meaning": "A burst of duplicate work when many requests try to refill the same cache entry."
           }
-        ]
+        ],
+        "detail": "A single missing schedule can turn into many identical queries."
       },
       {
         "sentence": "To remove the duplicate work, the application shares the first pending lookup with callers for the same schedule.",
         "question": "Which lookup do later callers share?",
         "points": [
           "The first pending lookup for the same schedule."
-        ]
+        ],
+        "detail": "Each request waits for one shared lookup rather than starting its own."
       },
       {
         "sentence": "With one hundred simultaneous requests, the new version records one database lookup for the schedule.",
         "question": "What result shows that the duplicate work was removed?",
         "points": [
           "One database lookup for one hundred simultaneous requests."
-        ]
+        ],
+        "detail": "The count matters as much as the response time. It shows whether the duplicate database work actually stopped."
       }
-    ]
+    ],
+    "episode": {
+      "clue": "The shared lookup works when the database responds, but its failed lookup stays in memory.",
+      "implication": "Later visitors immediately get the same error even after the database has recovered.",
+      "plan": "We will release the pending lookup when it fails so a later call can start again.",
+      "decision": "The database may still be unhealthy when the first attempt fails. Decide what test would distinguish recovery from a burst of retries.",
+      "result": "A failed lookup no longer sticks around. The next healthy wave shares one new lookup and succeeds.",
+      "handoff": "Write what happens after both successful and failed fills and what the team should count during a failure.",
+      "transfer": "A shared thumbnail fetch prevents duplicate requests, but callers keep seeing an earlier error after the service recovers.",
+      "grammar": "Two callers receive the same error even after the database recovers. The team has not yet checked how long the shared lookup stays stored after an error."
+    }
   },
   {
     "lessonId": "daily-061",
@@ -783,7 +1035,8 @@
         "question": "What is unusual about traffic at nine?",
         "points": [
           "It arrives in a concentrated surge during the first thirty seconds."
-        ]
+        ],
+        "detail": "The same total number of requests can arrive in different patterns. This pattern is concentrated at opening time."
       },
       {
         "sentence": "A load test with evenly spaced requests passes, but it does not reproduce this burst.",
@@ -796,23 +1049,36 @@
             "term": "load test",
             "meaning": "A controlled test of system behavior under a defined amount and pattern of traffic."
           }
-        ]
+        ],
+        "detail": "The old test spread the load over too much time to show the opening problem."
       },
       {
         "sentence": "Zoe replays the opening rush and tracks both response time and failed bookings.",
         "question": "What two results does Zoe track during the new test?",
         "points": [
           "Response time and failed bookings."
-        ]
+        ],
+        "detail": "Response time and failure count capture different stages of the service slowing down."
       },
       {
         "sentence": "The revised test shows that response times rise before requests begin to fail, giving the team an earlier warning signal.",
         "question": "Which change gives the team an early warning?",
         "points": [
           "Response times start rising before requests fail."
-        ]
+        ],
+        "detail": "An earlier warning gives the team time to investigate before bookings fail."
       }
-    ]
+    ],
+    "episode": {
+      "clue": "The replay found the slow point, but it used only one account type and missed the manager view.",
+      "implication": "Managers request a larger result and could hit the same limit sooner.",
+      "plan": "We will include both account types in the next burst and record response times for each.",
+      "decision": "The team has one test window. Decide which mix of requests would best represent opening time.",
+      "result": "Both groups completed the replay. The manager view showed a much higher wait and needs its own target.",
+      "handoff": "Write a performance test summary with separate observations for the two groups.",
+      "transfer": "A dashboard load test covers customers but excludes the staff screen, which loads several larger panels.",
+      "grammar": "The new replay log shows customer and staff requests separately. Only the staff median changed. One short trial is not enough to determine whether account type or time of day caused the difference."
+    }
   },
   {
     "lessonId": "daily-062",
@@ -822,7 +1088,8 @@
         "question": "What causes the noon spike?",
         "points": [
           "The schedule cache expires."
-        ]
+        ],
+        "detail": "The timing of the spike matches a regular event. The team keeps the usual traffic as a comparison."
       },
       {
         "sentence": "The team compares latency with cache misses and finds that they rise at the same moment.",
@@ -835,23 +1102,36 @@
             "term": "cache misses",
             "meaning": "Requests for values that are absent from the cache."
           }
-        ]
+        ],
+        "detail": "The two signals move together, which gives the team a testable idea."
       },
       {
         "sentence": "Instead of refreshing all entries on the hour, the team spreads their expiry times across several minutes.",
         "question": "How does the team change when entries expire?",
         "points": [
           "It spreads expiries across several minutes."
-        ]
+        ],
+        "detail": "Spreading expiry keeps entries refreshed without making every one expire at once."
       },
       {
         "sentence": "In the next replay, the database still refreshes the entries, but its busiest minute has half as many reads.",
         "question": "Which result shows that the reads are better spread out?",
         "points": [
           "The busiest minute has half as many reads."
-        ]
+        ],
+        "detail": "The comparison uses the same rate of visitors. The busiest minute is where the change is most visible."
       }
-    ]
+    ],
+    "episode": {
+      "clue": "The database peak dropped, but truly changed schedules can now wait longer before refresh.",
+      "implication": "Some entries have flexible refresh times, while schedule edits need to appear quickly.",
+      "plan": "We will invalidate edited schedules immediately and leave ordinary expiry spread out.",
+      "decision": "The clinic has a freshness goal for edited times. Decide which two outcomes to measure in the next replay.",
+      "result": "The replay keeps the smaller peak and shows an edited time on the next visit.",
+      "handoff": "Explain how routine expiry and explicit edits now interact, and name the two test checks.",
+      "transfer": "A catalog spreads cache expiry to avoid a noon spike. Staff still need an edited price to appear immediately.",
+      "grammar": "The cache started returning an old schedule after an edit, even though expiry times were spread out. The team needs a check that isolates invalidation from ordinary expiry."
+    }
   },
   {
     "lessonId": "daily-063",
@@ -861,21 +1141,24 @@
         "question": "When does the database still struggle?",
         "points": [
           "When new slots open."
-        ]
+        ],
+        "detail": "Most page views reuse old results. The first visitors to new slots create a workload the existing cache cannot absorb."
       },
       {
         "sentence": "A recorded traffic burst shows that most failing requests ask for slots that are too new to be cached.",
         "question": "Why do the failing requests miss the cache?",
         "points": [
           "They ask for new slots that are not cached yet."
-        ]
+        ],
+        "detail": "The recording identifies the queries that were missing warm results."
       },
       {
         "sentence": "The team tests a separate plan to load upcoming slot lists shortly before bookings become available.",
         "question": "When does the new plan load upcoming slot lists?",
         "points": [
           "Shortly before bookings open."
-        ]
+        ],
+        "detail": "The test reads upcoming data into the cache without changing the booking release time."
       },
       {
         "sentence": "The peak database load falls, but the team also checks that the warm-up does not reveal appointments to users early.",
@@ -888,9 +1171,20 @@
             "term": "warm-up",
             "meaning": "Preloading data or starting work before the expected demand."
           }
-        ]
+        ],
+        "detail": "The team checks both load and visibility. A fast page is not a good outcome if it opens booking early."
       }
-    ]
+    ],
+    "episode": {
+      "clue": "The warm-up cuts database work, but the script sometimes begins before the latest slot import is complete.",
+      "implication": "The cached list could be incomplete at opening if two jobs run in the wrong order.",
+      "plan": "We will start the warm-up after the import reports success and test a delayed import.",
+      "decision": "A delayed import can leave only a minute before opening. Decide what the public page should do if warm-up has not finished.",
+      "result": "In the delayed test, the page fell back to fresh data at opening. The early visibility check still passed.",
+      "handoff": "Write the opening checklist with the import signal and the fallback when it arrives late.",
+      "transfer": "An event site preloads a ticket list, but seat availability is imported just before tickets go on sale.",
+      "grammar": "The cache showed no times for the first minute. The warm-up finished before opening, but the data import may have finished later. The team has not checked the two timestamps side by side."
+    }
   },
   {
     "lessonId": "daily-064",
@@ -906,30 +1200,44 @@
             "term": "cloud infrastructure",
             "meaning": "Computing, storage and network resources supplied by a cloud provider."
           }
-        ]
+        ],
+        "detail": "The migration needs routine work after the first deploy. Backups and costs each need someone who will act on them."
       },
       {
         "sentence": "Ana assigns one person to review cloud costs and another person to verify that backups can be restored.",
         "question": "What does the backup owner have to verify?",
         "points": [
           "That a backup can be restored."
-        ]
+        ],
+        "detail": "Ana makes both owners visible in the migration notes."
       },
       {
         "sentence": "When the monthly spending alert arrives, it includes the service name so the owner can find the cause.",
         "question": "Which information helps the owner investigate the alert?",
         "points": [
           "The name of the service."
-        ]
+        ],
+        "detail": "The alert gives the cost owner a resource to inspect rather than an unexplained total."
       },
       {
         "sentence": "In a recovery drill, the backup owner restores the booking database in a separate environment without interrupting the live service.",
         "question": "How does the team avoid interrupting live bookings during the drill?",
         "points": [
           "It restores the database in a separate environment."
-        ]
+        ],
+        "detail": "The drill verifies data recovery without changing what patients can use. The owner records where the restored data was checked."
       }
-    ]
+    ],
+    "episode": {
+      "clue": "The cost alert identifies the service, but it arrived after a weekend when its owner was away.",
+      "implication": "A useful alert also needs a named backup or on-call route.",
+      "plan": "We will send cost alerts to a shared queue and list a backup contact for each service.",
+      "decision": "The team wants only one person to lead each investigation. Explain how to acknowledge an alert without starting duplicate work.",
+      "result": "In the weekend drill the backup contact acknowledged the alert and the owner saw the same record on Monday.",
+      "handoff": "Write the handover rules for the shared queue and what to check in the next drill.",
+      "transfer": "A cloud project has a backup owner, but urgent storage alerts go only to that person's private inbox.",
+      "grammar": "Cost alerts are currently sent to one owner. Last week a backup contact was added, and the team plans to have alerts delivered to a shared queue."
+    }
   },
   {
     "lessonId": "daily-065",
@@ -939,7 +1247,8 @@
         "question": "What causes the difference between development and production?",
         "points": [
           "The machines run different Node.js versions."
-        ]
+        ],
+        "detail": "The same application code was built on both machines. The runtime version made the environment different."
       },
       {
         "sentence": "The team builds a container image with the same Node.js runtime and an Alpine Linux base for every environment.",
@@ -956,7 +1265,8 @@
             "term": "runtime",
             "meaning": "The software that executes the application's code."
           }
-        ]
+        ],
+        "detail": "The image carries the app and its runtime together."
       },
       {
         "sentence": "The app listens on port 3000 inside the container, while the host publishes it on port 8080.",
@@ -969,16 +1279,28 @@
             "term": "publishes",
             "meaning": "Makes the container's service reachable through a host port."
           }
-        ]
+        ],
+        "detail": "The public port maps traffic from the host to the listener inside the container."
       },
       {
         "sentence": "A release check starts the exact same image on the test host and confirms that the app answers on port 8080.",
         "question": "What does the release check confirm?",
         "points": [
           "The app responds on port 8080."
-        ]
+        ],
+        "detail": "The test uses the exact artifact intended for release. It confirms the external route, not only startup."
       }
-    ]
+    ],
+    "episode": {
+      "clue": "The image works on the test host, but the preview host publishes 8081 instead of 8080.",
+      "implication": "The app still listens on 3000 inside the image. Only the host mapping changed.",
+      "plan": "We will let the release check read the host port from each environment's settings.",
+      "decision": "Support has an old bookmark for the preview host. Decide how to verify both the intended port and the information shown to support.",
+      "result": "The preview check now passes on 8081, while the test host still answers on 8080. The runbook had the old preview address.",
+      "handoff": "Write the deployment note with both addresses and what operators should update.",
+      "transfer": "A service runs inside a container on one fixed port. Two hosts publish it on different external ports.",
+      "grammar": "The service port is published to a host port in each environment. Yesterday the preview mapping was changed, and the smoke test was still pointed at the earlier port."
+    }
   },
   {
     "lessonId": "daily-066",
@@ -994,30 +1316,44 @@
             "term": "instances",
             "meaning": "Separate running copies of a service."
           }
-        ]
+        ],
+        "detail": "Each web instance uses its own pool of database connections. More web copies can increase pressure on the same dependency."
       },
       {
         "sentence": "Adding two web instances shares the incoming traffic, but the new copies still use the same database.",
         "question": "Which resource does the new capacity still depend on?",
         "points": [
           "The same shared database."
-        ]
+        ],
+        "detail": "More instances give the web layer more capacity, and the pool sizes still add together."
       },
       {
         "sentence": "The team reduces the number of database connections each copy can open before adding more copies.",
         "question": "What does the team reduce on each web instance?",
         "points": [
           "The number of database connections it can open."
-        ]
+        ],
+        "detail": "Smaller pools let the team fit more web instances within the database limit."
       },
       {
         "sentence": "Under the same traffic, both web response times and database connection usage improve.",
         "question": "Which two measurements improve in the test?",
         "points": [
           "Web response times and database connection usage."
-        ]
+        ],
+        "detail": "The test uses the same demand before and after the change. Both web and database measurements matter."
       }
-    ]
+    ],
+    "episode": {
+      "clue": "The lower pool limit helps web traffic, but a reporting job uses most connections at noon.",
+      "implication": "The job and the web service share one database limit even though their workloads are scheduled separately.",
+      "plan": "We will move the report out of the busiest period and measure connection wait again.",
+      "decision": "A one-off report may still run at noon. Decide which limit or schedule should protect bookings when that happens.",
+      "result": "The scheduled move removed the noon wait. A manual report still needs a lower connection limit.",
+      "handoff": "Write a capacity note with the working schedule and the limit the report needs.",
+      "transfer": "Adding API copies has helped a checkout service, but a daily export still fills its shared database pool.",
+      "grammar": "Database connections are shared by the API and scheduled reports. The report was moved to the afternoon yesterday, and connection wait is measured separately from query time."
+    }
   },
   {
     "lessonId": "daily-067",
@@ -1033,30 +1369,44 @@
             "term": "canary rollout",
             "meaning": "A release that reaches a small group before it reaches everyone."
           }
-        ]
+        ],
+        "detail": "The other ninety-five percent stay on the old behavior. The small group acts as a controlled release test."
       },
       {
         "sentence": "The team compares booking failures in that group with failures on the old version.",
         "question": "What does the team compare between the two groups?",
         "points": [
           "Their booking failure rates."
-        ]
+        ],
+        "detail": "Comparing both groups helps separate a new issue from a problem affecting everyone."
       },
       {
         "sentence": "Booking failures rise in the small group, so the release manager stops sending new users to the changed version.",
         "question": "What causes the manager to stop the rollout?",
         "points": [
           "Booking failures increase in the small group."
-        ]
+        ],
+        "detail": "Stopping new traffic keeps the problem from reaching a larger group."
       },
       {
         "sentence": "Because most users are still on the old version, the team can investigate while keeping the wider release on hold.",
         "question": "Why can the team investigate without widening the problem?",
         "points": [
           "Most users are still on the old version."
-        ]
+        ],
+        "detail": "The team can compare evidence from both versions before it decides to resume."
       }
-    ]
+    ],
+    "episode": {
+      "clue": "Failures rose mostly for clinics that use weekend hours.",
+      "implication": "The overall rate hides this subset because weekend clinics are a small part of the traffic.",
+      "plan": "We will add a weekend-hours booking to the release checks and keep the canary paused.",
+      "decision": "The release manager wants a clear restart condition. Decide which sample should pass before more users join.",
+      "result": "The new check passes for weekend clinics and the repeated canary holds steady. The team still wants an evening test before wider release.",
+      "handoff": "Write a release decision that gives the evidence and the condition for expanding traffic.",
+      "transfer": "A five-percent rollout of a shipping feature fails mainly for orders from one delivery region.",
+      "grammar": "Each candidate is tested with the same release checklist. Tuesday’s rollout was paused after the first clinic’s limited trial. The team is adding a weekend sample to the check."
+    }
   },
   {
     "lessonId": "daily-068",
@@ -1072,7 +1422,8 @@
             "term": "metric",
             "meaning": "A numerical measurement collected over time."
           }
-        ]
+        ],
+        "detail": "A dashboard metric describes a group of requests. The team needs evidence for one slow booking."
       },
       {
         "sentence": "A trace follows one booking across the web, scheduling and billing services, with timings for each part.",
@@ -1085,7 +1436,8 @@
             "term": "trace",
             "meaning": "A record of one request as it moves through parts of a system."
           }
-        ]
+        ],
+        "detail": "Each timed part of the trace corresponds to work in a service."
       },
       {
         "sentence": "The trace shows a long wait in billing, and a matching log entry records a slow database query there.",
@@ -1098,7 +1450,8 @@
             "term": "log entry",
             "meaning": "A recorded description of an event."
           }
-        ]
+        ],
+        "detail": "The log adds detail to the trace by showing which operation was slow."
       },
       {
         "sentence": "After changing the query, the team checks the billing span in new traces to see whether its duration falls.",
@@ -1111,9 +1464,20 @@
             "term": "span",
             "meaning": "The part of a trace that measures one operation."
           }
-        ]
+        ],
+        "detail": "New traces show whether the time moved in the expected part of the request."
       }
-    ]
+    ],
+    "episode": {
+      "clue": "Billing queries sped up, but some slow requests now spend most of their time in scheduling.",
+      "implication": "The overall metric improved while a different span is still slow for one group of bookings.",
+      "plan": "We will examine scheduling spans for large groups separately from normal bookings.",
+      "decision": "The trace sample is small and mostly from quiet hours. Decide which requests the team should sample next.",
+      "result": "The busy-hour traces show that group bookings wait longer in scheduling. Normal bookings remain steady.",
+      "handoff": "Write a note that tells on-call staff which span and which group to watch next.",
+      "transfer": "A report trace shows the renderer is faster after a fix. Large reports now spend most of their time waiting for storage.",
+      "grammar": "A span is recorded for each part of the booking request. Yesterday a slow group booking was traced, and the scheduling span took more time than billing."
+    }
   },
   {
     "lessonId": "daily-069",
@@ -1123,7 +1487,8 @@
         "question": "Which users begin to see slow responses?",
         "points": [
           "The small group using the new image."
-        ]
+        ],
+        "detail": "Only a small group is running the changed image. The rest of the clinic provides a comparison."
       },
       {
         "sentence": "The release team compares the affected group's latency metrics with the metrics from the previous image.",
@@ -1136,14 +1501,16 @@
             "term": "latency",
             "meaning": "The time that passes before an operation gives a result."
           }
-        ]
+        ],
+        "detail": "The old and new groups are observed during the same period."
       },
       {
         "sentence": "Traces from the new image show that the scheduling service opens a fresh database connection for every booking.",
         "question": "What extra operation appears in every affected booking?",
         "points": [
           "Opening a new database connection."
-        ]
+        ],
+        "detail": "The trace helps separate slow code from slow connection setup."
       },
       {
         "sentence": "The team rolls the canary group back to the previous image and confirms that its response times return to normal.",
@@ -1156,9 +1523,20 @@
             "term": "canary group",
             "meaning": "A small set of users or servers receiving a change first."
           }
-        ]
+        ],
+        "detail": "The rollback reduces the immediate effect. It gives the team time to test the connection behavior separately."
       }
-    ]
+    ],
+    "episode": {
+      "clue": "The next build reuses connections, but the release team sees a rise in open connections while the service is quiet.",
+      "implication": "The pool may keep more connections than a small group needs.",
+      "plan": "We will compare idle connection count and checkout time in a small replay before another canary.",
+      "decision": "The clinic is busiest in ten minutes. Decide whether to test the new pool now or wait for a quieter slot, and say what evidence matters.",
+      "result": "The small replay showed that idle connections settle after the pool limit was reduced. Checkout time improved under load.",
+      "handoff": "Write the next-canary note with both thresholds the release team should watch.",
+      "transfer": "A new worker release fixes slow startup but leaves too many idle database connections open.",
+      "grammar": "The total connection count is measured during the small rollout. On Friday a candidate was paused after the idle count rose. The checkout delay will be tracked in the next trial."
+    }
   },
   {
     "lessonId": "daily-070",
@@ -1168,7 +1546,8 @@
         "question": "What differs between the images even though the tag is the same?",
         "points": [
           "Their runtime versions."
-        ]
+        ],
+        "detail": "A tag can point at different image content at different times. Support had assumed the name alone meant it was the same build."
       },
       {
         "sentence": "To pin the release, the engineer records the image digest, which identifies the exact image content.",
@@ -1181,23 +1560,36 @@
             "term": "image digest",
             "meaning": "A content-based identifier for one exact container image."
           }
-        ]
+        ],
+        "detail": "The same digest always selects the same image content."
       },
       {
         "sentence": "The deployment log shows that the test environment started the recorded digest and production started a different one.",
         "question": "Which environment ran the recorded digest?",
         "points": [
           "The test environment."
-        ]
+        ],
+        "detail": "The log now lets the engineer compare what actually ran against what was approved."
       },
       {
         "sentence": "After starting the recorded image in production, the engineer checks both the published port and the runtime version.",
         "question": "Which two details does the engineer verify in production?",
         "points": [
           "The published port and the runtime version."
-        ]
+        ],
+        "detail": "The image has started, and the engineer checks it from outside. The runtime check confirms the expected version was loaded."
       }
-    ]
+    ],
+    "episode": {
+      "clue": "A later build records the right digest, but an operator cannot tell which change produced the image.",
+      "implication": "The team needs a link from the digest back to the source revision and checks.",
+      "plan": "We will record the commit and test run together with the digest in the release note.",
+      "decision": "A rebuild can produce a new digest for the same commit. Decide which details the release record needs to identify the approved build.",
+      "result": "The release note now links the exact digest with its commit and build run. The deployment log agrees with that record.",
+      "handoff": "Write a handover that tells support how to match a deployed image with its build.",
+      "transfer": "Two release notes point at one source commit but different images. The team needs to know which build passed its checks.",
+      "grammar": "Each container image is identified by a digest. The approved one was tested on a clean host yesterday. Build and test records are collected for the release note."
+    }
   },
   {
     "lessonId": "daily-071",
@@ -1207,7 +1599,8 @@
         "question": "Which action is part of the receptionist's job?",
         "points": [
           "Reading booking details."
-        ]
+        ],
+        "detail": "Reception needs certain patient information to do its work. Billing settings belong to a different role."
       },
       {
         "sentence": "The team applies least privilege by giving the receptionist account permission to read bookings only.",
@@ -1220,7 +1613,8 @@
             "term": "least privilege",
             "meaning": "Granting only the permissions a person or service needs to do its job."
           }
-        ]
+        ],
+        "detail": "The team grants the smallest set of actions that lets reception do the job."
       },
       {
         "sentence": "The server checks authorisation before editing billing, even when a trusted screen sends the request.",
@@ -1233,16 +1627,28 @@
             "term": "authorisation",
             "meaning": "A check that an identified person or service may perform a requested action."
           }
-        ]
+        ],
+        "detail": "A server-side check applies wherever the request came from."
       },
       {
         "sentence": "A test confirms that the account can open bookings but receives a denial when it requests a billing change.",
         "question": "What happens when the receptionist account requests a billing change?",
         "points": [
           "The request is denied."
-        ]
+        ],
+        "detail": "Both roles are tested on both screens. That makes an accidental grant more visible."
       }
-    ]
+    ],
+    "episode": {
+      "clue": "A new receptionist also needs to update a patient's contact number, which the current role cannot do.",
+      "implication": "Giving full billing access would add an unrelated action to the role.",
+      "plan": "We will add a narrow contact-edit permission and keep the read-only and billing checks.",
+      "decision": "Support wants reception to fix contact numbers without changing payment details. Choose a test for each action.",
+      "result": "Reception can update the phone number and still cannot edit billing. The manager retains billing access.",
+      "handoff": "Write a permissions review with the allowed action and two denied actions worth verifying.",
+      "transfer": "Library staff should update a member's email address without gaining the ability to erase charges.",
+      "grammar": "The receptionist needs to correct a phone number. The account already sees contact details, and the proposed permission should leave billing changes unavailable."
+    }
   },
   {
     "lessonId": "daily-072",
@@ -1252,7 +1658,8 @@
         "question": "How does the search feature currently build its command?",
         "points": [
           "It puts the search text directly into the command string."
-        ]
+        ],
+        "detail": "Search text is data that comes from a user. A person's name may include quote marks as part of the name."
       },
       {
         "sentence": "The reviewer asks for a parameterised query, where the database receives the search value separately from the SQL instructions.",
@@ -1265,23 +1672,36 @@
             "term": "parameterised query",
             "meaning": "A query that sends input values separately from the fixed SQL statement."
           }
-        ]
+        ],
+        "detail": "The query and the value have different jobs. A parameter keeps the value in its own place."
       },
       {
         "sentence": "The developer also limits the database account to reading, because the search feature never needs to write data.",
         "question": "Why is the database account limited to reading?",
         "points": [
           "Search has no need to write data."
-        ]
+        ],
+        "detail": "The read-only account can perform the lookup without gaining unrelated permissions."
       },
       {
         "sentence": "A regression test checks that a patient's name containing an apostrophe still matches correctly after the change.",
         "question": "Which ordinary input does the regression test use?",
         "points": [
           "A patient's name containing an apostrophe."
-        ]
+        ],
+        "detail": "The test checks real search behavior for an ordinary punctuation mark. Users should still find the correct person."
       }
-    ]
+    ],
+    "episode": {
+      "clue": "The name test passes, but a search by surname still does an exact match and misses a name typed with different letter case.",
+      "implication": "The team agreed on case-insensitive search for names. The current test only covers punctuation.",
+      "plan": "We will add case variations to the same regression suite while keeping data and SQL separate.",
+      "decision": "Some names include accents as well as mixed case. Decide which behavior the product team should specify before adding more cases.",
+      "result": "The case-insensitive cases pass and the existing apostrophe case still works. Accent behavior is now documented for a separate review.",
+      "handoff": "Write a safe search QA note with the two behaviors proved and the product question still open.",
+      "transfer": "A directory search now handles punctuation correctly, but people still get different results based on capitalization.",
+      "grammar": "The search accepts punctuation and treats the text as data. The team still needs to define how capitalization works. A search should never need to rewrite the SQL based on the typed name."
+    }
   },
   {
     "lessonId": "daily-073",
@@ -1297,7 +1717,8 @@
             "term": "credential",
             "meaning": "Information that lets a person or program prove it is allowed to connect."
           }
-        ]
+        ],
+        "detail": "The commit has already been copied to other machines. The email credential needs to be treated as exposed."
       },
       {
         "sentence": "The team revokes the exposed credential because removing it from today's files does not erase older copies.",
@@ -1310,7 +1731,8 @@
             "term": "revokes",
             "meaning": "Cancels a credential so it can no longer be used."
           }
-        ]
+        ],
+        "detail": "Revoking the old credential stops it from being accepted in future requests."
       },
       {
         "sentence": "The deployment reads the replacement from a secret store and gives access only to the service that sends emails.",
@@ -1323,16 +1745,28 @@
             "term": "secret store",
             "meaning": "A place that stores sensitive values and restricts who can read them."
           }
-        ]
+        ],
+        "detail": "The system can load the new value when it starts. The repository only needs the reference to it."
       },
       {
         "sentence": "A release check confirms that the application can send a test email with the new credential and the old credential is rejected.",
         "question": "What does the service do with the old credential after replacement?",
         "points": [
           "It rejects it."
-        ]
+        ],
+        "detail": "The release check verifies that sending works and that the old access is gone. Both results matter."
       }
-    ]
+    ],
+    "episode": {
+      "clue": "The main service uses the new credential, but a scheduled test job still uses an old local configuration.",
+      "implication": "The job needs the same managed reference as the service to keep future rotations consistent.",
+      "plan": "We will connect the scheduled job to the secret store and test it using its own service identity.",
+      "decision": "The test job needs only access to a test inbox. Decide what access check should keep it away from live email.",
+      "result": "The scheduled test sends to the test inbox. Its identity cannot use the live account.",
+      "handoff": "Write the rotation handover with both verified identities and the job that still needs periodic review.",
+      "transfer": "A reporting credential has been rotated in the application, but a scheduled report job still loads the revoked value.",
+      "grammar": "The scheduler now has its own service identity. It needs permission to use the test inbox, and it should never be able to send through the live provider."
+    }
   },
   {
     "lessonId": "daily-074",
@@ -1342,7 +1776,8 @@
         "question": "What important action has nobody tested?",
         "points": [
           "Recovering a database from a backup."
-        ]
+        ],
+        "detail": "A successful backup job records that it wrote a file. The clinic still needs to know whether that file can restore its service."
       },
       {
         "sentence": "During a restore drill, Priya loads yesterday's backup into a separate database and opens a sample appointment.",
@@ -1355,23 +1790,36 @@
             "term": "restore drill",
             "meaning": "A practice recovery performed to see whether the steps work."
           }
-        ]
+        ],
+        "detail": "A separate database makes it possible to inspect the backup without disturbing live appointments."
       },
       {
         "sentence": "The restored appointment is intact, but the whole database takes longer to recover than the service can tolerate.",
         "question": "What failure does the drill expose?",
         "points": [
           "Restoring the database takes longer than the service can tolerate."
-        ]
+        ],
+        "detail": "The recovery budget is a time limit for getting useful service back after a failure."
       },
       {
         "sentence": "The team improves the recovery steps and runs the drill again to see whether it can now restore within the agreed time.",
         "question": "What timing goal does the second drill verify?",
         "points": [
           "Restoring within the agreed recovery time."
-        ]
+        ],
+        "detail": "Repeating the same drill gives the team comparable results. They also check the restored booking again."
       }
-    ]
+    ],
+    "episode": {
+      "clue": "The next restore finishes faster, but the team finds that one new appointment is missing because the backup predates it.",
+      "implication": "The service needs an agreed limit for how recent the restored data must be.",
+      "plan": "We will test recovery with more recent backups and measure both elapsed time and the data cutoff.",
+      "decision": "A more frequent backup can raise storage costs. Decide which two recovery requirements should guide the trade-off.",
+      "result": "The newest drill meets both the time and data-age targets. The team will repeat it after a backup schedule change.",
+      "handoff": "Write the drill summary with both recovery targets and what would trigger another test.",
+      "transfer": "A shop can restore quickly from its nightly backup but would lose orders placed that morning.",
+      "grammar": "The restore test may write to a separate database. The account does not need production access, and its job must preserve the latest backup for comparison."
+    }
   },
   {
     "lessonId": "daily-075",
@@ -1387,14 +1835,16 @@
             "term": "incident review",
             "meaning": "A review of what went wrong and how to reduce the chance of it happening again."
           }
-        ]
+        ],
+        "detail": "The review starts with what patients and staff actually noticed. The first report gives the team a time to compare with its logs."
       },
       {
         "sentence": "The timeline shows that an alert reached an unattended queue, so the engineers did not notice the delay for twenty minutes.",
         "question": "Why did the alert fail to help immediately?",
         "points": [
           "It went to a queue that nobody was watching."
-        ]
+        ],
+        "detail": "The delay between delivery and awareness is part of the incident. A working alert can still reach the wrong people."
       },
       {
         "sentence": "The team improves alert ownership by assigning one on-call engineer to each queue.",
@@ -1407,16 +1857,28 @@
             "term": "on-call",
             "meaning": "Responsible for responding when something goes wrong."
           }
-        ]
+        ],
+        "detail": "The named responder can acknowledge the alert or hand it over."
       },
       {
         "sentence": "A follow-up drill verifies that the next reminder alert reaches a named responder within five minutes.",
         "question": "What does the follow-up drill measure?",
         "points": [
           "Whether a named responder gets the alert within five minutes."
-        ]
+        ],
+        "detail": "The drill uses the same alert path as the original incident. It records the time to acknowledgement."
       }
-    ]
+    ],
+    "episode": {
+      "clue": "The alert reaches a named responder, but a shift change can leave two people thinking the other one owns it.",
+      "implication": "Acknowledging the message and accepting ownership need to be visible to both shifts.",
+      "plan": "We will add a named acknowledgement to shift handover and test it during a changeover.",
+      "decision": "The departing engineer has two minutes left. Decide what information the incoming responder needs to take over.",
+      "result": "In the handover drill, one person accepted ownership before the previous shift left. The alert timeline shows both actions.",
+      "handoff": "Write the updated incident follow-up with the evidence and who should check it in another shift.",
+      "transfer": "A support alert reaches the right queue, but two teams each assume the other team is handling it.",
+      "grammar": "The alert can be read by both teams. The receiving responder needs to confirm ownership, while people outside the shift do not have to handle the alert."
+    }
   },
   {
     "lessonId": "daily-076",
@@ -1426,30 +1888,44 @@
         "question": "Who should be able to see financial records?",
         "points": [
           "The billing team only."
-        ]
+        ],
+        "detail": "Both teams use the same service. Their work requires access to different information."
       },
       {
         "sentence": "The service checks permissions on the server and rejects requests for financial records from receptionist accounts.",
         "question": "What does the server do with a receptionist's request for financial records?",
         "points": [
           "It rejects the request."
-        ]
+        ],
+        "detail": "The response is denied before the service reads the protected data for reception."
       },
       {
         "sentence": "The team also tries a backup restore with a temporary recovery account that can access only the isolated restore environment.",
         "question": "What can the temporary account access?",
         "points": [
           "Only the isolated restore environment."
-        ]
+        ],
+        "detail": "The recovery account has a specific job and a restricted environment."
       },
       {
         "sentence": "Before signing off, the reviewer verifies that the standard receptionist account cannot open financial records in the restored copy either.",
         "question": "What must stay protected in the restored copy?",
         "points": [
           "Financial records must remain inaccessible to a receptionist account."
-        ]
+        ],
+        "detail": "The restore has to preserve the same access rules that apply to the live service. The reviewer tests a real role after recovery."
       }
-    ]
+    ],
+    "episode": {
+      "clue": "The restored copy keeps the right roles, but the temporary recovery account remains active after the drill.",
+      "implication": "The recovery job should finish by removing or expiring that extra access.",
+      "plan": "We will add an account-expiry check at the end of the drill.",
+      "decision": "The database might need a second restore attempt. Decide how the team should request access again without keeping it open.",
+      "result": "The recovery account now expires after the drill. A fresh request is logged for a second restore attempt.",
+      "handoff": "Write a sign-off note that covers restored access rules and cleanup of the temporary account.",
+      "transfer": "A test transfer uses a temporary admin account. The transfer succeeds, but the account remains active afterward.",
+      "grammar": "A temporary account can restore data to the test database. The restore must record when it finishes, and the account should not remain active for later work."
+    }
   },
   {
     "lessonId": "daily-077",
@@ -1459,14 +1935,16 @@
         "question": "Why is the contact service unable to send messages?",
         "points": [
           "It is still using a revoked credential."
-        ]
+        ],
+        "detail": "The error begins just after the new service starts. The release team checks what changed with its access."
       },
       {
         "sentence": "The incident timeline connects the failure to the application starting before the replacement credential was installed.",
         "question": "Which two events happened in the wrong order?",
         "points": [
           "Application startup and installation of the replacement credential."
-        ]
+        ],
+        "detail": "The new application was ready before its replacement credential was available."
       },
       {
         "sentence": "The team adds a release check that verifies contact service access before enabling reminder delivery.",
@@ -1479,16 +1957,28 @@
             "term": "release check",
             "meaning": "A verification step that can stop a change from going live."
           }
-        ]
+        ],
+        "detail": "The new check runs before patients can receive any reminders. It needs a positive access result before continuing."
       },
       {
         "sentence": "In the next practice run, the release stops before enabling delivery when the credential is missing.",
         "question": "How does the release behave when the credential is missing?",
         "points": [
           "It stops before enabling reminder delivery."
-        ]
+        ],
+        "detail": "The missing credential now has a predictable result during a practice release. The existing service stays available."
       }
-    ]
+    ],
+    "episode": {
+      "clue": "The release stops as intended, but its message does not tell the operator which service is missing access.",
+      "implication": "The operator has to read several logs to find the failing dependency.",
+      "plan": "We will name the affected service in the release output and include a link to its owner instructions.",
+      "decision": "The message must help without displaying the credential. Decide what parts of a failed check are safe and useful to include.",
+      "result": "The rehearsal identifies the contact service and its owner. It keeps the release stopped until access is checked again.",
+      "handoff": "Write the incident follow-up with what the message contains and when operators should retry.",
+      "transfer": "A deployment check blocks a missing storage credential but gives an operator only a generic failure message.",
+      "grammar": "The release check needs to tell the operator which service failed. It can link to instructions for its owner, but it should never show a credential in the output."
+    }
   },
   {
     "lessonId": "daily-078",
@@ -1504,7 +1994,8 @@
             "term": "replica",
             "meaning": "A copy of data kept on another server."
           }
-        ]
+        ],
+        "detail": "The booking page can read a copy of the data to answer faster. That copy can lag behind the service that accepts reservations."
       },
       {
         "sentence": "The write is complete on the primary database, while the replica needs more time to receive the update.",
@@ -1517,23 +2008,36 @@
             "term": "primary database",
             "meaning": "The database that accepts the original write in this setup."
           }
-        ]
+        ],
+        "detail": "A completed write does not imply that every reader has seen it yet."
       },
       {
         "sentence": "The team makes booking decisions use the primary database even though the browse page can tolerate a short delay.",
         "question": "Where does the system check the final booking decision?",
         "points": [
           "On the primary database."
-        ]
+        ],
+        "detail": "The primary makes the final booking decision from current data. The browse page still gains from reading a copy."
       },
       {
         "sentence": "A test delays updates to the replica and confirms that a second patient cannot reserve the occupied slot.",
         "question": "What outcome must remain impossible during the delay?",
         "points": [
           "A second patient reserving the already occupied slot."
-        ]
+        ],
+        "detail": "The test makes the delay visible on purpose. Its key result is that only one reservation exists."
       }
-    ]
+    ],
+    "episode": {
+      "clue": "The conflict prevents a duplicate booking, but the page keeps advertising the slot after the conflict.",
+      "implication": "The refresh reads the same delayed copy, so the user gets the same choice again.",
+      "plan": "We will refresh the affected slot from the primary after a conflict.",
+      "decision": "Reading everything from the primary could raise load. Decide which data needs a fresh read and why.",
+      "result": "After a conflict, the slot disappears immediately and the rest of the browse list still comes from the replica.",
+      "handoff": "Document the read rule and the test that proves an occupied slot disappears.",
+      "transfer": "A store shows inventory from a delayed copy. An order is rejected at checkout, but the product still appears available on refresh.",
+      "grammar": "A delayed replica can still show the released appointment as available. The server has two options after a conflict: refresh only that slot from the primary or direct every refresh there."
+    }
   },
   {
     "lessonId": "daily-079",
@@ -1543,7 +2047,8 @@
         "question": "Why does the provider stay busy after a temporary error?",
         "points": [
           "Many clients retry at the same moment."
-        ]
+        ],
+        "detail": "The provider's temporary error can clear. Retrying all requests together increases pressure while it is trying to recover."
       },
       {
         "sentence": "The team adds backoff, increasing the waiting time after each failed attempt.",
@@ -1556,7 +2061,8 @@
             "term": "backoff",
             "meaning": "Increasing the delay between repeated attempts after failures."
           }
-        ]
+        ],
+        "detail": "A longer delay gives the provider a better chance to recover between attempts."
       },
       {
         "sentence": "A small random delay called jitter spreads the retries so the clients do not all try again together.",
@@ -1569,16 +2075,28 @@
             "term": "jitter",
             "meaning": "A small random variation added to a delay."
           }
-        ]
+        ],
+        "detail": "Random variation matters when many clients start their retry at the same moment."
       },
       {
         "sentence": "In a provider outage drill, the team measures whether clients stop after the retry limit instead of continuing indefinitely.",
         "question": "What behaviour does the drill check at the retry limit?",
         "points": [
           "Clients stop retrying."
-        ]
+        ],
+        "detail": "The drill records when requests stop. A limited retry budget protects both services during a long failure."
       }
-    ]
+    ],
+    "episode": {
+      "clue": "The clients stop after their limit, but an operator cannot see how many reminders have run out of attempts.",
+      "implication": "A reminder that needs help must be distinguishable from one that is only waiting.",
+      "plan": "We will record exhausted retries separately and make that count visible to support.",
+      "decision": "Support may want to replay a failed batch. Decide what to check before retrying it after the provider recovers.",
+      "result": "The drill shows a count of exhausted reminders. Support replayed a small sample after checking that those messages were still due.",
+      "handoff": "Write the support procedure with a condition for replay and the result to confirm.",
+      "transfer": "A batch import retries temporary storage failures. After all attempts, waiting and permanently failed files look the same.",
+      "grammar": "A provider can stay unavailable after the retry limit. The system could keep those jobs in the pending list or give them a distinct failed status that support can review."
+    }
   },
   {
     "lessonId": "daily-080",
@@ -1594,14 +2112,16 @@
             "term": "webhook",
             "meaning": "A message sent over HTTP to notify another system about an event."
           }
-        ]
+        ],
+        "detail": "The payment provider can repeat a delivery without repeating the payment. A missing acknowledgement is enough to trigger a second delivery."
       },
       {
         "sentence": "Each delivery carries the same event identifier, so the booking service can recognise that it has already processed the payment.",
         "question": "What lets the service recognise the duplicate payment event?",
         "points": [
           "The event identifier stays the same."
-        ]
+        ],
+        "detail": "The shared identifier lets the service compare both deliveries with its stored records."
       },
       {
         "sentence": "The service uses the identifier to make processing idempotent, so the repeated delivery leaves the intended effect unchanged.",
@@ -1614,16 +2134,28 @@
             "term": "idempotent",
             "meaning": "Producing the same intended effect when the same operation is repeated."
           }
-        ]
+        ],
+        "detail": "Repeating the request should leave payment state as it was after the first successful delivery."
       },
       {
         "sentence": "A replay test sends both deliveries and confirms that the database contains one payment record.",
         "question": "How many payment records should the replay produce?",
         "points": [
           "One payment record."
-        ]
+        ],
+        "detail": "The test counts stored payments rather than only comparing response codes. It confirms that the duplicate had no additional effect."
       }
-    ]
+    ],
+    "episode": {
+      "clue": "The sequential replay passes, but two copies delivered together can both start before the first one records its result.",
+      "implication": "The check needs protection from two requests acting on the same identifier at once.",
+      "plan": "We will repeat the replay with two simultaneous deliveries and verify the database count.",
+      "decision": "The customer expects a successful acknowledgement for a harmless duplicate. Decide how to test that as well as the stored state.",
+      "result": "The simultaneous replay leaves one payment and both deliveries receive an acknowledgement. The staff dashboard shows it once.",
+      "handoff": "Write the payment review note with the sequential and simultaneous checks.",
+      "transfer": "An event receiver ignores duplicates one at a time. Two workers may still process one event at the same moment.",
+      "grammar": "Two deliveries with one event ID can reach different workers at the same time. The team can prevent duplicate rows by enforcing the ID at the database boundary."
+    }
   },
   {
     "lessonId": "daily-081",
@@ -1633,7 +2165,8 @@
         "question": "Which action remains unfinished when the service crashes?",
         "points": [
           "Publishing the reminder event."
-        ]
+        ],
+        "detail": "The patient has a real reservation. The missing message shows where the save and the publish can get separated."
       },
       {
         "sentence": "With a transactional outbox, the same database transaction saves the reservation and an event for later delivery.",
@@ -1646,23 +2179,36 @@
             "term": "transactional outbox",
             "meaning": "A table of events saved in the same transaction as the data change they describe."
           }
-        ]
+        ],
+        "detail": "The event is saved along with the booking. If the booking does not commit, the event is not saved either."
       },
       {
         "sentence": "After the service restarts, a worker can read the saved event and publish it to the reminder queue.",
         "question": "What allows the worker to publish the event after a restart?",
         "points": [
           "The event was saved before the restart."
-        ]
+        ],
+        "detail": "A later worker can resume delivery after restart using the stored event."
       },
       {
         "sentence": "The recovery test restarts the service immediately after commit and verifies that the worker still sends the reminder event.",
         "question": "When does the test restart the service?",
         "points": [
           "Immediately after the database commit."
-        ]
+        ],
+        "detail": "Restarting after commit simulates the moment between saving the record and sending the message."
       }
-    ]
+    ],
+    "episode": {
+      "clue": "The recovery test publishes the reminder, but the worker stops again before recording that it sent the event.",
+      "implication": "The queue may receive a second copy when the worker retries the same saved event.",
+      "plan": "We will keep the event ID through delivery and test that the sender handles a repeated event once.",
+      "decision": "The queue status can lag behind the database. Decide which outcome proves a patient saw only one reminder.",
+      "result": "The replay found two deliveries of the same event to the sender, but only one reminder reached the test inbox.",
+      "handoff": "Write a recovery note that distinguishes deliveries from visible reminders.",
+      "transfer": "An outbox sends an invoice event, then its worker restarts before it records delivery.",
+      "grammar": "A worker can stop after publishing and before recording delivery. A retry can reuse the event ID, or it can accidentally make the downstream sender see a new event."
+    }
   },
   {
     "lessonId": "daily-082",
@@ -1672,7 +2218,8 @@
         "question": "Why do other operations suffer when the SMS provider is slow?",
         "points": [
           "Slow calls tie up resources shared with other work."
-        ]
+        ],
+        "detail": "The booking form and the reminder provider share some application resources. Slow reminders can hurt even users who are only booking."
       },
       {
         "sentence": "A circuit breaker opens after a run of failed calls and temporarily stops sending new requests to the provider.",
@@ -1685,7 +2232,8 @@
             "term": "circuit breaker",
             "meaning": "A safeguard that pauses calls to a failing service."
           }
-        ]
+        ],
+        "detail": "An open breaker gives the dependency time to recover without accepting a new stream of calls."
       },
       {
         "sentence": "After a wait, the breaker sends a probe request to check whether the provider has recovered.",
@@ -1698,16 +2246,28 @@
             "term": "probe request",
             "meaning": "A small test request used to check whether a service is responding again."
           }
-        ]
+        ],
+        "detail": "A probe gets fresh evidence before resuming normal traffic."
       },
       {
         "sentence": "During a simulated outage, the booking page stays usable even though SMS reminders are temporarily unavailable.",
         "question": "Which part of the system stays usable in the outage?",
         "points": [
           "The booking page."
-        ]
+        ],
+        "detail": "The test separates the user-facing booking result from the delayed reminder result."
       }
-    ]
+    ],
+    "episode": {
+      "clue": "The booking page stays quick during the outage, but the first successful probe releases more work than the provider can handle.",
+      "implication": "The provider has recovered enough for one probe, although its normal capacity may take longer to return.",
+      "plan": "We will resume queued reminders in small batches and watch their error rate.",
+      "decision": "Reception expects urgent reminders to be sent first. Decide how to ramp up without letting the backlog hide urgent work.",
+      "result": "The batch ramp kept bookings responsive and error rates low. The oldest low-priority reminders still waited longer.",
+      "handoff": "Write a recovery update with what worked and what priority rule should be tested next.",
+      "transfer": "A shipping provider passes its first health check after an outage but fails again when a full backlog is released.",
+      "grammar": "The provider currently handles five queued messages per minute without errors. The team is considering doubling the first batch or increasing the size only after measuring the next batch."
+    }
   },
   {
     "lessonId": "daily-083",
@@ -1723,7 +2283,8 @@
             "term": "outbox",
             "meaning": "A durable place for events that have yet to be delivered."
           }
-        ]
+        ],
+        "detail": "The saved events survive the outage. The team needs to control when they are sent after the provider returns."
       },
       {
         "sentence": "Workers apply backoff with jitter to avoid sending every waiting event immediately after the provider returns.",
@@ -1736,23 +2297,36 @@
             "term": "jitter",
             "meaning": "A small random change in timing that spreads requests out."
           }
-        ]
+        ],
+        "detail": "Spacing the attempts gives the provider time to accept work again."
       },
       {
         "sentence": "A delivery may still repeat when its acknowledgement is late, so the service recognises previously sent events by ID.",
         "question": "How does the service tell that an event was already sent?",
         "points": [
           "It checks the event's ID."
-        ]
+        ],
+        "detail": "Keeping the same ID lets the sender recognize the original message even after a retry."
       },
       {
         "sentence": "The recovery drill tracks how quickly the queue drains and checks that patients receive only one reminder per event.",
         "question": "Which duplicate effect does the recovery drill check for?",
         "points": [
           "A patient receiving more than one reminder for the same event."
-        ]
+        ],
+        "detail": "The drill checks speed and duplicate behavior. A fast drain that repeats messages would not be a success."
       }
-    ]
+    ],
+    "episode": {
+      "clue": "Most waiting events now complete, but some are reminders for appointments that have already passed.",
+      "implication": "Replaying every event could send an outdated reminder with no useful action left for the patient.",
+      "plan": "We will skip expired reminders during recovery and count them separately.",
+      "decision": "One clinic still wants late delivery for certain notices. Decide how to distinguish those notices from appointment reminders.",
+      "result": "The drill skips expired reminders and sends current notices once. Support can see which records were skipped.",
+      "handoff": "Write the recovery report with the rule and a check for the clinic that accepts late notices.",
+      "transfer": "A delivery queue comes back online after a long outage. Some saved notifications refer to orders already collected.",
+      "grammar": "A reminder can expire while a queue is offline. Sending it after its appointment would confuse the patient, but some other messages remain relevant after a delay."
+    }
   },
   {
     "lessonId": "daily-084",
@@ -1762,7 +2336,8 @@
         "question": "Which downstream service is offline during the drill?",
         "points": [
           "The reminder service."
-        ]
+        ],
+        "detail": "The drill combines a crash with an unavailable dependency. The team checks both the reservation and the reminder after recovery."
       },
       {
         "sentence": "The event remains in the transactional outbox, so recovery does not depend on repeating the original booking request.",
@@ -1775,7 +2350,8 @@
             "term": "transactional outbox",
             "meaning": "A durable event record saved together with the original database change."
           }
-        ]
+        ],
+        "detail": "The worker can find the saved event later. The patient does not submit another booking to recover it."
       },
       {
         "sentence": "The circuit breaker waits before it sends a probe to the reminder service, which prevents new calls while the service is already failing.",
@@ -1788,15 +2364,27 @@
             "term": "probe",
             "meaning": "A limited test to see whether the dependency is usable again."
           }
-        ]
+        ],
+        "detail": "Waiting before a probe reduces work sent to the unhealthy service."
       },
       {
         "sentence": "The drill passes when one reservation is saved and exactly one reminder arrives after both services recover.",
         "question": "What two counts show that the drill passes?",
         "points": [
           "One saved reservation and one delivered reminder."
-        ]
+        ],
+        "detail": "The team counts bookings and delivered reminders independently. It also checks what the patient could do while the provider was unavailable."
       }
-    ]
+    ],
+    "episode": {
+      "clue": "The basic drill passed, but a longer outage shows that the success dashboard hides reminders that are still pending.",
+      "implication": "The dashboard counts the booking as complete before it displays the recovery state of the notice.",
+      "plan": "We will show booking success and reminder state separately during the next full drill.",
+      "decision": "The incident lead needs a simple signal for when recovery is over. Decide which two measures should reach their targets first.",
+      "result": "The dashboard now shows one saved booking and a pending reminder during the outage. After recovery, it shows one delivered reminder and an empty queue.",
+      "handoff": "Write the final drill handover with the evidence and a follow-up test for a much longer outage.",
+      "transfer": "A checkout service recovers orders before it can send receipts. The operator needs to know when receipt delivery has caught up.",
+      "grammar": "The first recovery drill restored bookings before reminders. The incident lead needs a signal that distinguishes an open booking service from a reminder queue that has caught up."
+    }
   }
 ]

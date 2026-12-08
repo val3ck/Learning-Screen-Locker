@@ -87,18 +87,21 @@ test('Listening opens detail cards only after the saved gist earns 3/4 for under
   assert.equal(c.assessmentBundle('listening').answers.length,1);
   assert.equal(session.answers['listening-1'],'A specific detail from the dialogue.');
 });
-test('New Listening replaces only untouched legacy audio',()=>{
+test('Connected stories keep the saved version of active Listening even before playback',()=>{
   for(const listened of [false,true]){
     const {c}=fixture();
     const session=c.document.course.activeSession!;
+    session.lesson.version='2.2.0';
+    delete session.lesson.connectedPilot;
     delete session.lesson.listening.version;
     session.lesson.listening.dialogue=[{speaker:'Old',text:'Saved legacy dialogue.'}];
     session.listens=listened?1:0;
     session.answers['reading-0']='Saved reading draft.';
     const restored=new EnglishController(c.document,()=>at()).document.course.activeSession!;
     assert.equal(restored.answers['reading-0'],'Saved reading draft.');
-    assert.equal(restored.lesson.listening.version,listened?undefined:2);
-    if(listened)assert.equal(restored.lesson.listening.dialogue[0].text,'Saved legacy dialogue.');
+    assert.equal(restored.lesson.listening.version,undefined);
+    assert.equal(restored.lesson.listening.dialogue[0].text,'Saved legacy dialogue.');
+    assert.equal(restored.lesson.connectedPilot,undefined);
   }
 });
 test('Saved Tasks and blockers questions stay within what its original dialogue says',()=>{
@@ -147,27 +150,28 @@ function pilotFixture(){
   return {c,session,nextDay};
 }
 
-test('The booking pilot is one connected lesson and queues one fresh review for the following lesson',()=>{
+test('A connected lesson queues its own new transfer situation for the following lesson',()=>{
   const {c,session,nextDay}=pilotFixture();
-  assert.deepEqual(Course.lessons.filter((lesson:any)=>lesson.connectedPilot).map((lesson:any)=>lesson.id),['daily-006']);
+  assert.equal(Course.lessons.filter((lesson:any)=>lesson.connectedPilot?.kind==='workplace-story').length,84);
   assert.equal(session.lesson.type,'simulation');
   assert.match(session.lesson.reading.text,/cannot create an appointment/);
-  assert.match(session.lesson.listening.dialogue[1].text,/returned 200/);
+  assert.match(session.lesson.listening.dialogue[0].text,/returned 200/);
   assert.match(session.lesson.grammar.exercises[0].targetForm!,/might/);
-  assert.match(session.lesson.connectedPilot!.goal,/practical next check/);
+  assert.match(session.lesson.connectedPilot!.goal,/what you would ask them to compare/);
   completeLesson(c);
   assert.equal(c.document.course.sessions.length,1);
   assert.equal(c.document.course.sessions[0].lessonId,'daily-006');
   c.finish('completed');
   nextDay();
   const legacy='2026-11-01';
-  const review=c.document.course.reviews['booking-handover-transfer'];
+  const review=c.document.course.reviews['story-transfer-daily-006'];
   for(let i=0;i<10;i++)c.document.course.reviews['old-'+i]={...review,id:'old-'+i,kind:'coaching',prompt:'Explain old example '+i,unresolved:true,dueDay:legacy,lastDay:legacy};
   c.start('daily');
   const fresh=c.document.course.activeSession!;
   assert.equal(fresh.lessonId,'daily-001');
-  assert.equal(fresh.reviews[0].id,'booking-handover-transfer');
-  assert.match(fresh.reviews[0].prompt,/slow search/);
+  assert.equal(fresh.reviews[0].id,'story-transfer-daily-006');
+  assert.match(fresh.reviews[0].prompt,/export might be refused/);
+  assert.match(fresh.reviews[0].context!,/support dashboard/);
   assert.equal((fresh.reviews[0] as any).sourceReference,undefined);
 });
 

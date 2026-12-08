@@ -17,7 +17,7 @@ test('All 84 lessons have contextual choices and gradual A2 → B1 → B2 practi
     for(const q of questions(lesson)){assert.equal(new Set(q.options).size,q.options.length);assert.ok(q.options[q.correct]);assert.ok(q.options.every(o=>!banned.test(o)));total++;longest+=Number(q.options[q.correct].length>Math.max(...q.options.filter((_,i)=>i!==q.correct).map(o=>o.length)));}
   }
   assert.ok(longest/total<0.7,'the longest answer must not reveal the key');
-  assert.equal(lessons[0].writing.targetWords,'35–60');assert.equal(lessons[83].writing.targetWords,'150–200');assert.ok(lessons.every(lesson=>lesson.reading.steps?.length===4));
+  assert.equal(lessons[0].writing.targetWords,'15–35');assert.equal(lessons[83].writing.targetWords,'55–90');assert.ok(lessons.every(lesson=>lesson.reading.steps?.length===4));
 });
 test('Order varies by attempt, has no run of three identical keys and remains reproducible',()=>{
   const patterns=new Set<string>(),counts=[0,0,0];

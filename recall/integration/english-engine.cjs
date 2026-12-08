@@ -130,7 +130,7 @@
   const pilotTransferId="booking-handover-transfer";
   function selectReviews(state,day,limit=8){
     return course.learning.uniqueReviews(Object.values(state.reviews).filter(item=>item.dueDay<=day)
-      .sort((a,b)=>Number(b.id===pilotTransferId&&b.independent===undefined)-Number(a.id===pilotTransferId&&a.independent===undefined)||Number(b.unresolved)-Number(a.unresolved)||a.dueDay.localeCompare(b.dueDay)||a.id.localeCompare(b.id))).slice(0,limit).map(clone);
+      .sort((a,b)=>Number(b.pilotTransfer&&b.lastDay===after(day,-1)&&b.independent===undefined)-Number(a.pilotTransfer&&a.lastDay===after(day,-1)&&a.independent===undefined)||Number(b.unresolved)-Number(a.unresolved)||a.dueDay.localeCompare(b.dueDay)||a.id.localeCompare(b.id))).slice(0,limit).map(clone);
   }
   function seedReviews(lesson){
     return lesson.vocabulary.slice(0,3).map((word,i)=>{const task=course.learning.wordTask(word);return {id:`warmup-${lesson.id}-${i}`,kind:'vocabulary',prompt:task.prompt,answer:word.en,explanation:word.example,clue:task.clue,instruction:task.instruction};});
@@ -282,7 +282,14 @@
       }
       if(s.lesson.guidedTasks?.version===1)for(const area of ['vocabulary','reading','speaking','writing'])for(const t of s.lesson.guidedTasks[area]){const r=s.results[t.key];if(r?.correct&&r.assisted)schedule({id:'guided-'+s.lessonId+'-'+t.key,kind:t.kind==='gap'?'grammar':'reconstruction',prompt:t.prompt,answer:t.answer,explanation:t.explanation,lessonId:s.lessonId,sourceKey:t.key},false);}
       for(const issue of s.languageHistory||[])if(issue.improved)schedule({id:`wording-${s.lessonId}-${issue.ruleId}-${normal(issue.original).replace(/[^a-z]+/g,'-').slice(0,30)}`,kind:'grammar',prompt:`Replace the incorrect wording: “${issue.original}”. ${issue.message}`,answer:issue.improved,explanation:issue.message,lessonId:s.lessonId,sourceKey:issue.key},false);
-      if(s.lesson.connectedPilot&&!this.state.reviews[pilotTransferId]){
+      const connected=s.lesson.connectedPilot;
+      if(connected?.kind==='workplace-story'){
+        const id='story-transfer-'+s.lessonId;
+        if(!this.state.reviews[id])this.state.reviews[id]={
+          ...connected.transfer,id,kind:'coaching',lessonId:s.lessonId,pilotTransfer:true,
+          intervalIndex:0,dueDay:after(day,1),lastDay:day,unresolved:true,
+        };
+      }else if(connected&&!this.state.reviews[pilotTransferId]){
         this.state.reviews[pilotTransferId]={
           id:pilotTransferId,kind:'coaching',lessonId:s.lessonId,pilotTransfer:true,
           prompt:'Suggest one possible cause of the slow search and say what you would check. Write one or two sentences.',
