@@ -199,7 +199,7 @@ export class BrowserTutors {
       if(this.guard.active&&run.timer.expired)this.release();
     }
     const day=kyivDayKey(now);
-    if(this.invitation&&this.invitation.day!==day)this.closeInvitation();
+    if(this.invitation&&(this.invitation.day!==day||!this.options.isAvailable()))this.closeInvitation();
     if(this.options.isolated||this.checking||!active||this.busy||!this.options.isAvailable()||now.getTime()<this.probeAt)return;
     const tutor=BROWSER_TUTORS.map(id=>this.tutors[id]).find(t=>{
       if(!t)return false;

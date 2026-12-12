@@ -33,7 +33,7 @@ export interface LearningModule {
   presentation:{language:string; answerLabel:string; contextLabel:string};
 }
 export interface ModuleState {version:1; moduleId:string; progress:Progress|null; history:Record<string,TopicHistory>; learnedTopicIds?:string[]}
-export interface Settings {version:1; studyAssist?:import('./study-assist').AssistSettings; setupComplete:boolean; autoStart:boolean; interfaceMotion?:boolean; statisticsPath:string; coursePath:string; activeModuleId:string; minPracticeMinutes:number; durationMinutes?:TrackDurations; startTimes?:TrackStarts; trackModes?:TrackModes; disabledTracks?:TrackId[]; lunaModels?:Partial<Record<TrackId,LunaModel>>; tutorLunaPreferences?:Partial<Record<'git'|'vim'|'linux'|'docker'|'tickets',LunaPreferences>>; dailyEnabledAfterDay:string; englishEnabled?:boolean;englishPauseMinutes?:number;englishEnabledAfterDay?:string;englishStartHour?:number;englishCoursePath?:string;sqlAIEnabled?:boolean;sqlLearningBonus?:boolean;sqlAIFallback?:boolean;sqlWarnAfter16?:boolean}
+export interface Settings {version:1; studyAssist?:import('./study-assist').AssistSettings; recallCalendar?:import('./calendar').RecallCalendar; setupComplete:boolean; autoStart:boolean; interfaceMotion?:boolean; statisticsPath:string; coursePath:string; activeModuleId:string; minPracticeMinutes:number; durationMinutes?:TrackDurations; startTimes?:TrackStarts; trackModes?:TrackModes; disabledTracks?:TrackId[]; lunaModels?:Partial<Record<TrackId,LunaModel>>; tutorLunaPreferences?:Partial<Record<'git'|'vim'|'linux'|'docker'|'tickets',LunaPreferences>>; dailyEnabledAfterDay:string; englishEnabled?:boolean;englishPauseMinutes?:number;englishEnabledAfterDay?:string;englishStartHour?:number;englishCoursePath?:string;sqlAIEnabled?:boolean;sqlLearningBonus?:boolean;sqlAIFallback?:boolean;sqlWarnAfter16?:boolean}
 export interface ScheduleState {version:1; dayKey:string; eligible:boolean; delayMs:number; activeMs:number; warned:boolean; triggered:boolean; finished:boolean; lastTick:number; snoozedUntil?:number; warningRemainingMs?:number}
 export interface WarningStatus {remainingSeconds:number; shortcutAvailable:boolean; pausedSession:boolean}
 export interface SQLAIStatus {enabled:boolean;lunaConfigured:boolean;fallbackEnabled:boolean;fallbackConfigured:boolean;cached:number;busy:boolean;message:string}
@@ -50,6 +50,10 @@ export interface SharedAISettings {
 }
 export interface Bootstrap {settings:Settings;aiSettings?:SharedAISettings;chatModels?:{postgresql?:string;english?:string;englishComplex?:string;speaking?:string}; tracks:TrackProgress; startTimes:Record<TrackId,TrackStart>; module:ModuleState; sessions:SessionRecord[]; schedule:ScheduleState; demo:boolean; recoveryMessages:string[]; activeSession:SessionRecord|null; shortcutAvailable:boolean;english?:import('../modules/english/types').EnglishView;activeLearningSession?:import('./learning').LearningEnvelope|null;sqlAI?:SQLAIStatus}
 export interface DesktopAPI {
+  recallCalendar(value:import('./calendar').RecallCalendar):Promise<void>;
+  assistTest():Promise<string>;
+  assistMcp(enabled:boolean):Promise<{url:string;token:string}|null>;
+  onAssistCard(callback:(card:{text:string;focus:boolean})=>void):()=>void;
   assistSettings(value?:import('./study-assist').AssistSettings):Promise<{settings:import('./study-assist').AssistSettings;source:{id:string;name:string}|null}>;
   assistSources():Promise<{id:string;name:string;kind:'window'|'screen'}[]>;
   assistSource(id:string|null):Promise<{id:string;name:string}|null>;

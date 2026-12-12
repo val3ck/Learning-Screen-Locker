@@ -53,6 +53,15 @@ try{
   assert.deepEqual((await page.evaluate(()=>window.recall.englishAI({action:'settings'}))).settings.order,custom);
   await dialog.getByRole('button',{name:'Закрити',exact:true}).click();
   await page.locator('#nav-settings').click();
+  const month=page.locator('#recall-month');
+  await month.fill('2026-12');
+  const calendarDay=page.getByRole('button',{name:'2026-12-14 · Активний день',exact:true});
+  await calendarDay.click();
+  await page.locator('#recall-date-mode').selectOption('false');
+  await page.getByRole('button',{name:'2026-12-14 · Відпочинок',exact:true}).waitFor();
+  await page.locator('#recall-save-calendar').click();
+  await page.waitForFunction(async()=>(await window.recall.bootstrap()).settings.recallCalendar.dates['2026-12-14']===false);
+  console.log('PASS Recall month grid marks off days and saves a per-date override.');
   const tone=page.locator('#assist-sound');
   await tone.uncheck();
   await page.waitForFunction(async()=>!(await window.recall.assistSettings()).settings.sound);
@@ -144,6 +153,25 @@ try{
   assert.equal(await page.locator('[data-en-answer="listening-0"]').inputValue(),'They have a problem and agree on a next step.');
   assert.equal(await page.locator('[data-en-answer="listening-1"]').count(),0);
   console.log('PASS English Listening UI: audio prerequisite, text alternative, two pilot clue lines and an independent retry before details.');
+  await app.evaluate(({ipcMain})=>{
+    const channel='recall:english-ai',original=ipcMain._invokeHandlers.get(channel);
+    const bootstrap=ipcMain._invokeHandlers.get('recall:bootstrap');
+    ipcMain.removeHandler(channel);
+    ipcMain.handle(channel,async(event,input)=>{
+      if(input.action!=='grade')return original(event,input);
+      await new Promise(resolve=>{globalThis.finishRecallGrade=resolve;});
+      return {view:(await bootstrap(event)).english};
+    });
+  });
+  await checkSummary.click();
+  await page.getByRole('button',{name:'Checking in the background…'}).waitFor({timeout:3000});
+  await page.locator('[data-en-action="select-block"][data-index="2"]').click({timeout:3000});
+  await page.locator('[data-en-answer="reading-0"]').fill('I can edit this draft while Listening is checked.');
+  await page.waitForFunction(async()=>(await window.recall.bootstrap()).english.attempt.answers['reading-0']==='I can edit this draft while Listening is checked.',null,{timeout:3000});
+  await app.evaluate(()=>globalThis.finishRecallGrade());
+  await page.waitForFunction(()=>document.activeElement?.dataset.enAnswer==='reading-0');
+  assert.equal(await page.locator('[data-en-answer="reading-0"]').inputValue(),'I can edit this draft while Listening is checked.');
+  console.log('PASS background English assessment leaves navigation and saving drafts responsive.');
   assert.deepEqual(errors,[]);
   console.log('PASS English Reading UI: one excerpt/question per step, keyboard navigation, saved drafts, narrow viewport, 200% zoom.');
 }finally{

@@ -16,7 +16,7 @@ import type {Bootstrap,ModuleState,ScheduleState,SessionRecord,Settings} from '.
 import {getModule} from '../src/modules/registry';
 import {tickSchedule,snoozeSchedule,WARNING_MS,automaticDayAllowed,hasFinishedToday,completeScheduleForDay} from '../src/core/scheduler';
 import {createSession,updateHistory,canSurrender,sqlDuration,addSpeedBonus,isStaleSessionUpdate,availableTopicIds,learnedTopics} from '../src/core/session';
-import {dayKey,formatClockTime,isClockTime,kyivDayKey} from '../src/core/calendar';
+import {dayKey,formatClockTime,isClockTime,kyivDayKey,scheduledRecallDay,validRecallCalendar} from '../src/core/calendar';
 import {FocusClock} from '../src/core/learning';
 import {BrowserTutors,BROWSER_TUTORS} from './browser-tutors';
 import {homedir} from 'node:os';
@@ -37,6 +37,7 @@ import {speakWithLuna} from './english-dialogue';
 import {eveningSchedule,tickEvening,snoozeEvening,type EveningSchedule} from '../src/core/evening';
 import EnglishInstaller from '../integration/install-english.cjs';
 import {StudyAssist} from './study-assist';
+import {RecallMcp} from './recall-mcp';
 import {AssistReminder} from '../src/core/study-assist';
 import {WarningPanel} from './warning-panel';
 import {FocusGuard} from './focus-guard';
@@ -140,6 +141,29 @@ function updateTray(){
   tray.setContextMenu(Menu.buildFromTemplate([{label:focusTaskActive()?'Повернутися до задачі':'Відкрити SQL Recall',click:showDashboard},{label:'Пара / демонстрація — відкласти на 30 хв',visible:dailyTrack('postgresql')||warningModule==='english'&&warningPanel?.visible,enabled:!focusTaskActive(),click:()=>void snoozeDaily().catch(reportBackgroundError)},{label:'Потренуватися зараз',visible:trackEnabled('postgresql'),enabled:!taskBusy(),click:()=>void (dailyTrack('postgresql')?begin('practice'):openTrackCourse('postgresql')).catch(reportBackgroundError)},{label:'English · почати / продовжити',visible:trackEnabled('english'),enabled:!taskBusy(),click:()=>void (dailyTrack('english')?beginEnglish():openTrackCourse('english')).catch(error=>{store.messages.push(String(error));showDashboard();})},{label:'Node.js · повернутися до уроку',visible:trackEnabled('nodejs')&&!!nodeNight?.canResume,click:()=>nodeNight.resume()},{label:'Node.js · потренуватися',visible:trackEnabled('nodejs'),enabled:!taskBusy(),click:()=>void (dailyTrack('nodejs')?nodeNight.startPractice():openTrackCourse('nodejs')).catch(error=>{store.messages.push(String(error));showDashboard();})},{label:'Node.js · налаштування',visible:trackEnabled('nodejs'),enabled:!taskBusy(),click:()=>nodeNight.openSettings()},...BROWSER_TUTORS.map(id=>({label:id==='git'?'Git Tutor · потренуватися':id==='linux'?'Linux і Bash · потренуватися':'Neovim Quest · потренуватися',visible:trackEnabled(id),enabled:!taskBusy(),click:()=>void browserTutors.open(id,trackMode(id,settings.trackModes)).catch(error=>{store.messages.push(String(error));showDashboard();})})),{label:'Завершити програму',enabled:!focusTaskActive(),click:()=>app.quit()}]));
 }
 let studyAssist:StudyAssist;
+const calendarActive=(now=new Date())=>scheduledRecallDay(now,settings.recallCalendar);
+function showAssistCard(text:string){if(window&&!window.isDestroyed())window.webContents.send('recall:assist-card',{text,focus:false});}
+async function recallTool(name:string,args:Record<string,unknown>){
+  const en=englishNative&&englishHost.running()?englishHost.controller.snapshot():null;
+  const sql=activeSession&&!activeSession.endedAt&&!activeSession.paused?activeSession:null;
+  if(name==='recall_status')return {course:en?'english':sql?'postgresql':null,activeMs:en?.activeMs??sql?.activeMs??null,
+    paused:!!(en?.payload.pauseUntil??sql?.pauseUntil),calendarActive:calendarActive()};
+  if(name==='recall_show_help'){
+    if(typeof args.text!=='string'||!args.text.trim()||args.text.length>1200||!window||window.isDestroyed())throw Error('Відкрий Recall і передай короткий текст.');
+    showAssistCard(args.text.trim());return {shown:true};
+  }
+  if(name==='recall_timer'){
+    const minutes=args.minutes??englishPauseMinutes(settings.englishPauseMinutes);
+    if(!['pause','resume'].includes(String(args.action))||typeof minutes!=='number'||!Number.isInteger(minutes)||minutes<1||minutes>20)throw Error('Вкажи pause або resume і від 1 до 20 хвилин.');
+    const until=args.action==='pause'?Date.now()+minutes*minuteMs:undefined;
+    if(en){englishHost.setInPlaceBreak(until);mediaUntil=0;waitingUntil=0;clock.reset();emit('english');}
+    else if(sql){sql.pauseUntil=until;clock.reset();await store.saveSession(sql);emit('sql-state');}
+    else throw Error('Потрібне активне заняття English або SQL.');
+    return {paused:!!until,minutes:until?minutes:0};
+  }
+  throw Error('Невідома дія Recall.');
+}
+const recallMcp=new RecallMcp(recallTool);
 let warningPanel:WarningPanel,shortcutAvailable=false,warningPreview=false,previewUntil=0,snoozing=false;
 const SNOOZE_SHORTCUT='Control+Shift+A';
 const launchLock=demo||smoke||app.requestSingleInstanceLock();
@@ -181,7 +205,7 @@ async function snoozeDaily():Promise<Bootstrap>{
 }
 async function startDailyNow(){
   const target=warningModule;const preview=warningPreview;warningPreview=false;hideWarning();warningModule='postgresql';
-  if(!dailyTrack(preview?'postgresql':target)){disarmShortcut();return;}
+  if(!preview&&!calendarActive()||!dailyTrack(preview?'postgresql':target)){disarmShortcut();return;}
   if(target==='english'&&!preview){englishSchedule.offered=false;await store.write('schedules/english.json',englishSchedule);await beginEnglish('daily');return;}
   if(preview){disarmShortcut();await begin(demo?'demo':'practice');return;}
   schedule={...schedule,snoozedUntil:undefined,warned:true,warningRemainingMs:0,triggered:true};
@@ -419,6 +443,13 @@ async function installHandlers(){
   });
   handle('recall:study-statistics',()=>studyStatistics(courses));
   handle('recall:folder-course-check',input=>courses.submit(input));
+  handle('recall:calendar',async(value:unknown)=>{
+    if(!validRecallCalendar(value))throw Error('Некоректний календар.');
+    settings={...settings,recallCalendar:value};await store.write('settings.json',settings);
+    if(!calendarActive()&&!warningPreview){hideWarning();disarmShortcut();studyAssist.reset();}
+  });
+  handle('recall:assist-test',()=>studyAssist.test());
+  handle('recall:assist-mcp',(enabled:unknown)=>{if(typeof enabled!=='boolean')throw Error('Некоректний режим MCP.');return enabled?recallMcp.start():recallMcp.stop().then(()=>null);});
   handle('recall:assist-settings',async(value?:unknown)=>{
     if(value!==undefined){
       const input=value as {enabled?:unknown;sound?:unknown};
@@ -656,6 +687,11 @@ async function installHandlers(){
       const context=Coaching.tutorContext(bundle,practice?{lastAnswerKey:'practice',aiAssessments:{practice:englishHost.controller.snapshot()?.payload.practice?.aiAssessment}}:s,request.targetKey);
       const opts=lunaOptions(request.luna);
       const question=lunaQuestion(request.question,'Share one useful English tip related to this exercise.');
+      const pause=question.question.match(/^\/?(?:пауза|зупини таймер|pause)(?:\s+(?:на\s+)?(\d+)(?:\s*(?:хв|minutes))?)?$/iu);
+      if(pause||/^(?:продовжити таймер|resume timer)$/iu.test(question.question)){
+        const result=await recallTool('recall_timer',{action:pause?'pause':'resume',...(pause?.[1]?{minutes:Number(pause[1])}:{})}) as {paused:boolean;minutes:number};
+        return {hint:{hint:result.paused?'Таймер на паузі '+result.minutes+' хв.':'Таймер продовжено.',provider:'local'},view:englishHost.view()};
+      }
       const config=englishAI.config();
       const keys=Object.values(config.keys) as string[];
       context.conversation=question.btw||area==='speaking'?[]:request.luna?opts.history.map(turn=>({...turn,text:cleanLunaText(turn.text,450,keys)})):request.context;
@@ -667,6 +703,10 @@ async function installHandlers(){
         nextStep:'Explain what you expect to observe.',
         provider:'demo',model:choice?.model??'gpt-6-luna',
       }}:await englishAI.hint(context,cleanLunaText(question.question,1500,keys),aiConfig(context,'hint'));
+      if(/(?:спрост[іи]|простіш|на сторінц|додай кнопк|simplify|show help)/iu.test(question.question)&&englishHost.controller.snapshot()?.id===runId&&
+        (practice||englishHost.controller.document.course.activeSession?.blockIndex===s?.blockIndex)){
+        showAssistCard([result.hint.clarification,result.hint.hint,result.hint.nextStep].filter(Boolean).join(' ').slice(0,1200));
+      }
       return {...result,view:englishHost.aiChange(c=>{
         if(c.snapshot()?.id!==runId||c.document.course.activeSession?.id!==attemptId)throw Error('The active lesson changed.');
         const a=(practice?c.snapshot()?.payload.practice:c.document.course.activeSession) as any;
@@ -699,6 +739,7 @@ async function installHandlers(){
         }else studyAssist.clear('english');
       }
       if(s&&area!=='practice')await store.write('modules/english/ai-reports/'+Date.now()+'-'+area+'.json',{...result.assessment,attemptId:s.id});
+      if(!demo&&!smoke)studyAssist.notify(window,'English','Перевірку завершено. Відгук є у вправі.');
       return {...result,view};
     }
     throw Error('Unknown AI action.');
@@ -753,7 +794,7 @@ async function tick(){
     void browserTutors?.tick(now,!pausePending&&!locked&&!suspended&&idle<300).catch(error=>store.messages.push(String(error)));
     const folderMs=folderClock.sample(performance.now(),active&&!pausePending&&!!openFolderCourse&&!!window?.isFocused()&&!taskBusy());
     if(openFolderCourse)studyTime.add(`folder:${openFolderCourse}`,folderMs);
-    const canAssist=!locked&&!suspended&&!pausePending&&!quitting&&!systemEnding;
+    const canAssist=calendarActive(now)&&!locked&&!suspended&&!pausePending&&!quitting&&!systemEnding;
     const externalCourse=openFolderCourse,courseWindow=window;
     const folderCanAssist=canAssist&&!taskBusy()&&!!externalCourse&&!!courseWindow;
     const folderDue=folderReminder.due(now.getTime(),folderCanAssist,folderMs>0);
@@ -766,6 +807,20 @@ async function tick(){
         command=>{if(command==='mute')folderReminder.mute();else if(command==='snooze')folderReminder.snooze(Date.now());else folderReminderReview=true;},folderReminderReview);
     }
     dockerCourse?.tick(active&&!pausePending&&!taskBusy(),canAssist&&!taskBusy());
+    const currentEnglish=englishNative?englishHost.controller.document.course.activeSession:null;
+    const currentSql=activeSession&&!activeSession.endedAt&&!activeSession.paused&&activeSession.pauseUntil===undefined?activeSession:null;
+    if(canAssist&&window?.isFocused()&&studyAssist.captureSource&&typeof currentEnglish?.blockIndex==='number'&&englishHost.controller.snapshot()?.payload.pauseUntil===undefined){
+      const attempt=currentEnglish,id=attempt.id,block=attempt.blockIndex,win=window,draft=JSON.stringify(attempt.answers);
+      const task=attempt.lesson.blocks[block];
+      if(task)void studyAssist.external(win,{scope:'english:'+id+':'+block,revision:String(block),problem:'visual',course:'English',
+        task:attempt.lesson.title+' / '+task.title,detail:'',hint:''},
+        ()=>englishNative&&englishHost.controller.document.course.activeSession?.id===id&&
+          englishHost.controller.document.course.activeSession?.blockIndex===block&&JSON.stringify(englishHost.controller.document.course.activeSession?.answers)===draft&&englishHost.controller.snapshot()?.payload.pauseUntil===undefined,()=>showDashboard());
+    }else if(canAssist&&window?.isFocused()&&studyAssist.captureSource&&currentSql){
+      const sql=currentSql,index=sql.currentIndex,win=window,task=sql.tasks[index],draft=sql.answers[index];
+      if(task&&!sql.solved[index])void studyAssist.external(win,{scope:'sql:'+sql.id+':'+index,revision:sql.answers[index],problem:'visual',course:'SQL',task:task.brief,detail:'',hint:''},
+        ()=>activeSession?.id===sql.id&&activeSession.currentIndex===index&&activeSession.answers[index]===draft&&!activeSession.endedAt&&!activeSession.solved[index]&&activeSession.pauseUntil===undefined,()=>showDashboard());
+    }
     studyAssist?.tick();
     dailyTickets?.tick(now,active&&!pausePending&&!taskBusy());
     void studyTime.checkpoint(now.getTime()).catch(reportBackgroundError);
@@ -782,7 +837,7 @@ async function tick(){
     }else if(!demo&&settings.setupComplete){
       if(hasFinishedToday(sessions,now)&&!focusTaskActive())schedule=completeScheduleForDay(schedule,now);
       if(trackEnabled('postgresql')&&!taskBusy()&&!locked&&!suspended)void sqlAI.prepare(moduleState,sessions).catch(reportBackgroundError);
-      const canSchedule=dailyTrack('postgresql')&&!pausePending&&starts.postgresql!==null&&!browserTutors?.busy&&!nodeNight?.busy&&!englishNative&&!(warningPanel.visible&&warningModule==='english')&&automaticDayAllowed(now,settings.dailyEnabledAfterDay)&&!!availableTopicIds(moduleState).length&&(!activeSession||!!activeSession.endedAt||!!activeSession.paused);
+      const canSchedule=calendarActive(now)&&dailyTrack('postgresql')&&!pausePending&&starts.postgresql!==null&&!browserTutors?.busy&&!nodeNight?.busy&&!englishNative&&!(warningPanel.visible&&warningModule==='english')&&automaticDayAllowed(now,settings.dailyEnabledAfterDay)&&!!availableTopicIds(moduleState).length&&(!activeSession||!!activeSession.endedAt||!!activeSession.paused);
       const result=tickSchedule(schedule,{now,active,returned,hasProgress:canSchedule,warningVisible:warningPanel.visible&&warningModule==='postgresql',start:starts.postgresql,warnAfter16:settings.sqlWarnAfter16!==false});schedule=result.state;
       if(!englishNative&&active&&canSchedule&&warningModule!=='english'&&schedule.warned&&!schedule.triggered&&!schedule.finished&&!schedule.snoozedUntil){armShortcut();warningPanel.show(warningStatus());warningPanel.update(warningStatus());}
       else if(!focusSurface&&warningModule!=='english'){hideWarning();disarmShortcut();}
@@ -793,7 +848,7 @@ async function tick(){
         else if(schedule.triggered)schedule={...schedule,triggered:false,warningRemainingMs:undefined};
       }
     }
-    if(dailyTrack('english')&&!browserTutors?.busy&&!nodeNight?.busy&&!demo&&settings.setupComplete&&isClockTime(starts.english)&&englishAI.settings().configured){
+    if(calendarActive(now)&&dailyTrack('english')&&!browserTutors?.busy&&!nodeNight?.busy&&!demo&&settings.setupComplete&&isClockTime(starts.english)&&englishAI.settings().configured){
       const result=tickEvening(englishSchedule,{now,active,busy:pausePending||taskBusy()||englishHost.readonly()||warningPanel.visible&&warningModule==='postgresql',enabledAfterDay:settings.englishEnabledAfterDay!,done:englishHost.done(),warningVisible:warningPanel.visible&&warningModule==='english',returned,start:starts.english});englishSchedule=result.state;englishOptional=result.optional;
       if(result.action==='warn'){warningModule='english';armShortcut();warningPanel.show(warningStatus());warningPanel.update(warningStatus());}
       if(result.action==='start'&&!quitting){hideWarning();disarmShortcut();await beginEnglish('daily');}
@@ -814,6 +869,7 @@ async function tick(){
 async function shutdown(){
   const cleanup=[
     ()=>tickWork,
+    ()=>recallMcp.stop(),
     ()=>hideWarning(),
     ()=>disarmShortcut(),
     ()=>nodeNight?.stop(),
@@ -883,7 +939,7 @@ if(launchLock)void app.whenReady().then(async()=>{
   const sqlChatClient=new AI.EnglishAI({statisticsPath:store.root,env:{},goSource:englishAI,fetchImpl:(url:string,options:RequestInit)=>fetch(url,{...options,signal:options.signal??AbortSignal.timeout(12_000)})});
   sqlChat=new SQLChat(sqlChatClient,()=>englishAI.config(),()=>settings.sqlAIFallback!==false,demo||smoke,()=>lunaModel(settings.lunaModels?.postgresql));
   studyAssist=new StudyAssist({preloadRoot:__dirname,settings:()=>settings.studyAssist??{enabled:true,sound:true},
-    active:()=>!locked&&!suspended&&!quitting&&!systemEnding&&!warningPanel?.visible&&Date.now()>waitingUntil&&Date.now()>mediaUntil,config:()=>englishAI.config(),demo:demo||smoke});
+    active:()=>calendarActive()&&!locked&&!suspended&&!quitting&&!systemEnding&&!warningPanel?.visible&&Date.now()>waitingUntil&&Date.now()>mediaUntil,config:()=>englishAI.config(),demo:demo||smoke});
   warningPanel=new WarningPanel(__dirname,()=>{void snoozeDaily().catch(()=>failOpen());});
   nodeNight=new NodeNight({
     store, studyTime, coursePath:await resolveNodePath(projectRoot,app.isPackaged,settings.coursePath), preloadRoot:__dirname, englishAI, assist:studyAssist,
@@ -893,7 +949,7 @@ if(launchLock)void app.whenReady().then(async()=>{
     pauseMinutes:()=>englishPauseMinutes(settings.englishPauseMinutes),
     enabled:()=>trackEnabled('nodejs'),
     scheduledTime:()=>{const value:TrackStart|undefined=settings.startTimes?.nodejs;return value===null||isClockTime(value)?value:undefined;},
-    canOffer:()=>dailyTrack('nodejs')&&!warningPanel.visible,
+    canOffer:()=>calendarActive()&&dailyTrack('nodejs')&&!warningPanel.visible,
     isolated:demo||smoke,
     testPort:demo&&process.env.RECALL_TEST_CLOCK==='1'?Number(process.env.RECALL_TEST_NODE_PORT):undefined,
     exerciseGuard:demo&&process.env.RECALL_TEST_NODE_GUARD==='1',
@@ -952,7 +1008,7 @@ if(launchLock)void app.whenReady().then(async()=>{
     pauseMinutes:()=>englishPauseMinutes(settings.englishPauseMinutes),
     enabled:trackEnabled,
     startTime:id=>{const start=settings.startTimes?.[id];return dailyTrack(id)&&isClockTime(start)?start:null;},
-    isAvailable:()=>!locked&&!suspended&&!quitting&&!nativeTaskBusy()&&!nodeNight.busy&&!warningPreview&&!warningPanel.visible,
+    isAvailable:()=>calendarActive()&&!locked&&!suspended&&!quitting&&!nativeTaskBusy()&&!nodeNight.busy&&!warningPreview&&!warningPanel.visible,
     beforeStart:()=>{hideWarning();disarmShortcut();},
     update:()=>{updateTray();emit('progress');},
     warn:message=>{store.messages.push(message);showDashboard();emit('progress');},
@@ -965,7 +1021,7 @@ if(launchLock)void app.whenReady().then(async()=>{
     enabled:()=>trackEnabled('tickets'),
     minutes:()=>dailyTrack('tickets')?trackDuration('tickets',settings.durationMinutes):null,
     start:()=>{const start=startTimes().tickets;return dailyTrack('tickets')&&isClockTime(start)?start:null;},
-    canInvite:()=>!demo&&!smoke&&settings.setupComplete&&!quitting&&!warningPanel.visible,
+    canInvite:()=>calendarActive()&&!demo&&!smoke&&settings.setupComplete&&!quitting&&!warningPanel.visible,
     chat:value=>tutorChat('tickets',value),preferences:value=>tutorPreferences('tickets',value),
     updated:()=>emit('progress')});
   await dailyTickets.init();

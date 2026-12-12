@@ -17,3 +17,22 @@ export function clockDue(now:Date,time:ClockTime) {
   return learningMinute(p.hour*60+p.minute)>=learningMinute(hour*60+minute);
 }
 export function isLateHour(hour:number){return hour>=23||hour<5;}
+
+export interface RecallCalendar {weekdays:number[];dates:Record<string,boolean>}
+export function validRecallDate(value:unknown):value is string {
+  if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;
+  const date=new Date(value+'T00:00:00Z');
+  return Number.isFinite(+date)&&date.toISOString().slice(0,10)===value;
+}
+export function validRecallCalendar(value:unknown):value is RecallCalendar {
+  const calendar=value as RecallCalendar;
+  return !!calendar&&Array.isArray(calendar.weekdays)&&calendar.weekdays.length<=7&&
+    calendar.weekdays.every(day=>Number.isInteger(day)&&day>=0&&day<=6)&&!!calendar.dates&&
+    typeof calendar.dates==='object'&&!Array.isArray(calendar.dates)&&Object.entries(calendar.dates).length<=730&&
+    Object.entries(calendar.dates).every(([day,enabled])=>validRecallDate(day)&&typeof enabled==='boolean');
+}
+export function scheduledRecallDay(now:Date,calendar?:RecallCalendar) {
+  if(!calendar)return true;
+  const key=kyivDayKey(now);
+  return calendar.dates[key]??calendar.weekdays.includes(new Date(key+'T00:00:00Z').getUTCDay());
+}

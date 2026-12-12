@@ -139,3 +139,10 @@
 .track-format { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
 .track-time-fields { min-width: 0; margin: 0; padding: 0; border: 0; }
 .track-time-fields[hidden] { display: none; }
+
+.recall-month-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:.35rem;max-width:29rem;margin:.8rem 0}
+.recall-month-grid span{text-align:center;font-size:.83rem;font-weight:650}
+.recall-month-grid button{min-height:2rem;border:1px solid #b9ccb7;border-radius:.4rem;background:#e2f0df;color:#203b32;cursor:pointer}
+.recall-month-grid button[data-enabled=false]{background:#f2f3ef;color:#57625b;border-style:dashed}
+.recall-month-grid button[aria-pressed=true]{outline:2px solid #3b7454;outline-offset:1px}
+.recall-month-grid button[aria-current=date]{font-weight:750;text-decoration:underline}

@@ -358,11 +358,16 @@ function settings(){
   shell(`<section class="compact-heading"><div class="eyebrow">ТВІЙ ТЕМП І ТВІЙ ПРОСТІР</div><h1>Налаштування.</h1><a class="button secondary" href="#ai-settings">Ключі, моделі й пріоритети ↓</a></section>${lunaSettings(boot)}<section class="panel settings-panel"><h2>Контекстні підказки</h2>
     <label class="setting-row"><span>Автоматичні підказки й нагадування</span><input id="assist-enabled" type="checkbox"></label>
     <label class="setting-row"><span>Звук нотифікацій</span><input id="assist-sound" type="checkbox"></label>
-    <p class="muted">Для зовнішнього курсу дозволений кадр може піти до OpenRouter Free. Весь екран включає інші видимі вікна й чернетки.</p>
+    <p class="muted">Під час активної вправи дозволений кадр може піти до OpenRouter Free. Весь екран включає інші видимі вікна й чернетки.</p>
     <div class="button-row"><button class="button secondary" id="assist-preview">Прослухати звук</button><button class="button secondary" id="assist-sources">Знайти вікна й екрани</button><label>Знімки <select id="assist-capture"><option value="">Вимкнено</option></select></label></div>
-    <p id="assist-status" role="status"></p></section>${trackVisibilitySettings()}${scheduleSettings()}<section class="panel settings-panel"><h2>Щоденне повторення</h2><label class="setting-row"><div><strong>Запускати разом із Windows</strong><p>Програма чекає у треї та рахує час користування ПК.</p></div><input type="checkbox" id="auto-start" ${boot.settings.autoStart?'checked':''}></label><div class="setting-row"><div><strong>Кількість вправ у SQL-сесії</strong><p>Після основних вправ можливі до двох додаткових, якщо залишився час. У вправі доступна Luna.</p></div><span class="pill">3 + ДО 2 ВПРАВ</span></div><div class="setting-row"><div><strong>Додаткові вправи за швидке проходження</strong><p>За швидшого проходження додається до двох вправ, насамперед на слабкі вивчені теми.</p></div><select id="min-practice">${[5,7,10,15].map(n=>`<option value="${n}" ${boot.settings.minPracticeMinutes===n?'selected':''}>${n} хвилин</option>`).join('')}</select></div><div class="setting-row"><div><strong>Попередження без перемикання фокуса</strong><p>Справа знизу, без перемикання фокуса. Ctrl+Shift+A відкладає запрошення SQL або English на 30 хвилин.</p></div>${button('test-warning','Перевірити попередження','secondary',!dailyTrack('postgresql'))}</div><label class="setting-row"><div><strong>Попереджати перед SQL і після 16:00</strong><p>У режимі за активністю показувати «Готовий?» незалежно від часу доби.</p></div><input type="checkbox" id="sql-warn-after-16" ${boot.settings.sqlWarnAfter16!==false?'checked':''}></label>${button('save-settings','Зберегти налаштування','primary')}</section>${sqlAISettings(boot)}<section class="panel"><h2>Прогрес і файли</h2><p class="muted">Статистика зберігається лише локально:</p><code class="path">${escape(boot.settings.statisticsPath)}</code><div class="button-row">${button('open-course','Відкрити тренажер ↗','secondary')}${button('import-progress','Імпортувати JSON','secondary')}${button('open-statistics','Папка статистики','secondary')}</div></section>`);
+    <div class="button-row"><button class="button secondary" id="assist-test">Перевірити OpenRouter</button><button class="button secondary" id="assist-mcp-start">Увімкнути локальний MCP</button><button class="button secondary" id="assist-mcp-stop">Вимкнути MCP</button></div>
+    <input id="assist-mcp-config" aria-label="Конфігурація MCP" readonly hidden><p id="assist-status" role="status"></p></section>
+    <section class="panel settings-panel"><h2>Календар Recall</h2><p>Автоматичні заняття й нагадування працюють у вибрані дні. Відлік нового дня починається о 05:00 за Києвом. Вправи можна починати вручну щодня.</p>
+    <div class="button-row" role="group" aria-label="Дні тижня">${['Пн','Вт','Ср','Чт','Пт','Сб','Нд'].map((label,index)=>`<label><input type="checkbox" data-recall-weekday value="${(index+1)%7}"> ${label}</label>`).join('')}</div>
+    <div class="button-row"><label>Місяць <input id="recall-month" type="month"></label><span class="muted">● Активний день · ○ Відпочинок</span></div><div id="recall-month-days" class="recall-month-grid" aria-label="Дні місяця"></div><div class="button-row"><label>Дата <input id="recall-date" type="date"></label><label>Виняток <select id="recall-date-mode"><option value="default">За днями тижня</option><option value="true">Recall увімкнено</option><option value="false">День відпочинку</option></select></label><button class="button primary" id="recall-save-calendar">Зберегти календар</button></div><p id="recall-calendar-status" role="status"></p></section>${trackVisibilitySettings()}${scheduleSettings()}<section class="panel settings-panel"><h2>Щоденне повторення</h2><label class="setting-row"><div><strong>Запускати разом із Windows</strong><p>Програма чекає у треї та рахує час користування ПК.</p></div><input type="checkbox" id="auto-start" ${boot.settings.autoStart?'checked':''}></label><div class="setting-row"><div><strong>Кількість вправ у SQL-сесії</strong><p>Після основних вправ можливі до двох додаткових, якщо залишився час. У вправі доступна Luna.</p></div><span class="pill">3 + ДО 2 ВПРАВ</span></div><div class="setting-row"><div><strong>Додаткові вправи за швидке проходження</strong><p>За швидшого проходження додається до двох вправ, насамперед на слабкі вивчені теми.</p></div><select id="min-practice">${[5,7,10,15].map(n=>`<option value="${n}" ${boot.settings.minPracticeMinutes===n?'selected':''}>${n} хвилин</option>`).join('')}</select></div><div class="setting-row"><div><strong>Попередження без перемикання фокуса</strong><p>Справа знизу, без перемикання фокуса. Ctrl+Shift+A відкладає запрошення SQL або English на 30 хвилин.</p></div>${button('test-warning','Перевірити попередження','secondary',!dailyTrack('postgresql'))}</div><label class="setting-row"><div><strong>Попереджати перед SQL і після 16:00</strong><p>У режимі за активністю показувати «Готовий?» незалежно від часу доби.</p></div><input type="checkbox" id="sql-warn-after-16" ${boot.settings.sqlWarnAfter16!==false?'checked':''}></label>${button('save-settings','Зберегти налаштування','primary')}</section>${sqlAISettings(boot)}<section class="panel"><h2>Прогрес і файли</h2><p class="muted">Статистика зберігається лише локально:</p><code class="path">${escape(boot.settings.statisticsPath)}</code><div class="button-row">${button('open-course','Відкрити тренажер ↗','secondary')}${button('import-progress','Імпортувати JSON','secondary')}${button('open-statistics','Папка статистики','secondary')}</div></section>`);
   bindTrackVisibility();
   bindAssistSettings();
+  bindRecallCalendar();
   for(const track of LEARNING_TRACKS){
     const mode=$<HTMLSelectElement>('schedule-mode-'+track.id)!;
     const format=$<HTMLSelectElement>('track-format-'+track.id)!;
@@ -428,10 +433,52 @@ function tick(active:boolean,clock?:{id:string;activeMs:number;taskElapsedMs:num
   if($('surrender-message'))$('surrender-message')!.textContent=surrenderMessage(session)||'';
   if(now-lastSavedAt>10000)void persist();
 }
+function bindRecallCalendar(){
+  const calendar=structuredClone(boot.settings.recallCalendar??{weekdays:[0,1,2,3,4,5,6],dates:{}});
+  const date=$<HTMLInputElement>('recall-date')!,override=$<HTMLSelectElement>('recall-date-mode')!,status=$('recall-calendar-status')!;
+  const days=[...document.querySelectorAll<HTMLInputElement>('[data-recall-weekday]')];
+  for(const day of days)day.checked=calendar.weekdays.includes(Number(day.value));
+  const syncDate=()=>{override.value=calendar.dates[date.value]===undefined?'default':String(calendar.dates[date.value]);};
+  const month=$<HTMLInputElement>('recall-month')!,grid=$('recall-month-days')!;
+  const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Kyiv'}).format(new Date());
+  const paint=()=>{
+    const match=/^(\d{4})-(0[1-9]|1[0-2])$/.exec(month.value);
+    if(!match)return;
+    const [year,index]=match.slice(1).map(Number);
+    const offset=(new Date(Date.UTC(year,index-1,1)).getUTCDay()+6)%7,length=new Date(Date.UTC(year,index,0)).getUTCDate();
+    grid.innerHTML=['Пн','Вт','Ср','Чт','Пт','Сб','Нд'].map(day=>'<span>'+day+'</span>').join('')+'<i></i>'.repeat(offset);
+    for(let day=1;day<=length;day++){
+      const key=month.value+'-'+String(day).padStart(2,'0'),weekday=new Date(Date.UTC(year,index-1,day)).getUTCDay();
+      const enabled=(date.value===key&&override.value!=='default')?override.value==='true':
+        calendar.dates[key]??days.some(control=>control.checked&&Number(control.value)===weekday);
+      const button=document.createElement('button');button.type='button';button.dataset.enabled=String(enabled);
+      button.textContent=String(day);button.setAttribute('aria-label',key+' · '+(enabled?'Активний день':'Відпочинок'));
+      button.setAttribute('aria-pressed',String(date.value===key));
+      if(key===today)button.setAttribute('aria-current','date');
+      button.onclick=()=>{date.value=key;syncDate();paint();grid.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus();};
+      grid.append(button);
+    }
+  };
+  date.value=today;month.value=today.slice(0,7);
+  date.onchange=()=>{if(date.value)month.value=date.value.slice(0,7);syncDate();paint();};
+  month.onchange=paint;override.onchange=paint;
+  for(const day of days)day.onchange=paint;
+  syncDate();paint();
+  $('recall-save-calendar')!.onclick=()=>{calendar.weekdays=days.filter(day=>day.checked).map(day=>Number(day.value));
+    if(date.value){if(override.value==='default')delete calendar.dates[date.value];else calendar.dates[date.value]=override.value==='true';}
+    void window.recall.recallCalendar(calendar).then(()=>{boot.settings.recallCalendar=structuredClone(calendar);status.textContent='Календар збережено.';paint();}).catch(error=>{status.textContent=String(error);});
+  };
+}
 function bindAssistSettings(){
   const enabled=$<HTMLInputElement>('assist-enabled')!,sound=$<HTMLInputElement>('assist-sound')!,source=$<HTMLSelectElement>('assist-capture')!,status=$('assist-status')!;
   const set=async()=>{await window.recall.assistSettings({enabled:enabled.checked,sound:sound.checked});};
   enabled.onchange=sound.onchange=()=>void set().catch(()=>{status.textContent='Не вдалося зберегти налаштування.';});
+  $('assist-test')!.onclick=()=>{status.textContent='Перевіряю OpenRouter Free…';void window.recall.assistTest().then(result=>{status.textContent=result;}).catch(error=>{status.textContent=String(error);});};
+  const mcp=$<HTMLInputElement>('assist-mcp-config')!;
+  for(const [id,enabled] of [['assist-mcp-start',true],['assist-mcp-stop',false]] as const)$(id)!.onclick=()=>void window.recall.assistMcp(enabled).then(info=>{
+    mcp.hidden=!info;mcp.value=info?JSON.stringify({url:info.url,headers:{Authorization:'Bearer '+info.token}}):'';if(info)mcp.select();
+    status.textContent=info?'Локальний MCP запущено. Скопіюй конфігурацію у свій клієнт.':'Локальний MCP зупинено.';
+  }).catch(error=>{status.textContent=String(error);});
   $('assist-preview')!.onclick=()=>void window.recall.assistPreview().catch(()=>{});
   $('assist-sources')!.onclick=()=>void window.recall.assistSources().then(sources=>{
     const prior=source.value;source.replaceChildren(new Option('Вимкнено',''),...sources.map(item=>new Option((item.kind==='screen'?'Весь екран · ':'Вікно · ')+item.name,item.id)));
@@ -446,6 +493,16 @@ function bindAssistSettings(){
 }
 async function initialize(){
   if(!window.recall){root.innerHTML='<main style="padding:40px;font:18px system-ui">Відкрий SQL Recall через Windows-програму, а не як окрему вебсторінку.</main>';return;}
+  window.recall.onAssistCard(card=>{
+    const area=document.querySelector('.en-exercise, .task-panel, main.main');if(!area)return;
+    document.getElementById('recall-live-help')?.remove();
+    const panel=document.createElement('aside');panel.className='notice';panel.id='recall-live-help';panel.tabIndex=-1;
+    const message=document.createElement('p');message.textContent=card.text;
+    const close=document.createElement('button');close.className='button secondary';close.textContent='Прибрати пояснення';close.onclick=()=>panel.remove();
+    const focus=document.createElement('button');focus.className='button secondary';focus.textContent='До відповіді';
+    focus.onclick=()=>document.querySelector<HTMLElement>('textarea[data-en-answer], #answer')?.focus();
+    panel.append(message,focus,close);area.prepend(panel);if(card.focus)panel.focus({preventScroll:true});
+  });
   window.recall.onAssistTarget(target=>{
     const editor=target.key?document.querySelector<HTMLTextAreaElement>(`[data-en-answer="${CSS.escape(target.key)}"]`):$<HTMLTextAreaElement>('answer');
     if(!editor){document.querySelector('#feedback')?.scrollIntoView({block:'center'});return;}

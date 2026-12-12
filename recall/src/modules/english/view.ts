@@ -14,6 +14,8 @@ const duration=(ms:number)=>`${Math.floor(ms/60000)}:${String(Math.floor(ms/1000
 const btn=(action:string,label:string,extra='',primary=false)=>`<button class="button ${primary?'primary':'secondary'}" data-en-action="${action}" ${extra}>${label}</button>`;
 export class EnglishScreen {
   private aiPending=false;
+  private grading=new Set<string>();
+  private disposed=false;
   private pending=new Map<string,string>();private timer:ReturnType<typeof setTimeout>|null=null;private queue:Promise<unknown>=Promise.resolve();
   private recorder:MediaRecorder|null=null;private recordingKey='';private recordingDone:Promise<void>|null=null;private stopRecordingResolve:(()=>void)|null=null;
   private audioUrls=new Map<string,string>();private speechToken:object|null=null;private mediaTimer:ReturnType<typeof setInterval>|null=null;private lastClock=Date.now();private recordingTimeout:ReturnType<typeof setTimeout>|null=null;
@@ -37,11 +39,11 @@ export class EnglishScreen {
     }catch{/* The explicit Load mistakes action remains available. */}
   }
   private message(text:string){const n=this.root.querySelector<HTMLElement>('#en-notice');if(n){n.textContent=text;n.hidden=false;}}
-  render(){const shortBreak=this.state.run?.status==='active'&&this.state.run.payload.pauseUntil!==undefined;this.root.innerHTML=renderEnglishScreen({...this.state,speakingModel:this.chatModels.speaking},this.recordingKey,this.inspectedReports,this.selectedWork)+(shortBreak?'':renderSharedAISettings());if(this.state.readonly)for(const element of this.root.querySelectorAll<HTMLInputElement|HTMLTextAreaElement|HTMLButtonElement>('input,textarea,button'))if(!['open-browser','import','home','check-saved','view-saved','open-review','review-groups','review-group-ai','shared-ai-settings'].includes(element.dataset.enAction||''))element.disabled=true;if(!shortBreak)this.root.querySelector('.en-screen')?.insertAdjacentHTML('afterbegin',renderTranslatorTools());this.bind();enhanceEnglishAnswers(this.root);installContextTranslator(this.root,request=>window.recall.englishTranslate(request));this.luna.sync(this.state);const log=this.root.querySelector('.en-dialogue-log');if(log)log.scrollTop=log.scrollHeight;void this.restoreAudio();}
+  render(){const shortBreak=this.state.run?.status==='active'&&this.state.run.payload.pauseUntil!==undefined;this.root.innerHTML=renderEnglishScreen({...this.state,speakingModel:this.chatModels.speaking},this.recordingKey,this.inspectedReports,this.selectedWork)+(shortBreak?'':renderSharedAISettings());if(this.state.readonly)for(const element of this.root.querySelectorAll<HTMLInputElement|HTMLTextAreaElement|HTMLButtonElement>('input,textarea,button'))if(!['open-browser','import','home','check-saved','view-saved','open-review','review-groups','review-group-ai','shared-ai-settings'].includes(element.dataset.enAction||''))element.disabled=true;if(!shortBreak)this.root.querySelector('.en-screen')?.insertAdjacentHTML('afterbegin',renderTranslatorTools());this.bind();this.updateGradeButtons();enhanceEnglishAnswers(this.root);installContextTranslator(this.root,request=>window.recall.englishTranslate(request));this.luna.sync(this.state);const log=this.root.querySelector('.en-dialogue-log');if(log)log.scrollTop=log.scrollHeight;void this.restoreAudio();}
   private bind(){
     const speed=this.root.querySelector<HTMLSelectElement>('[data-en-listening-rate]');if(speed)speed.onchange=()=>{const rate=Number(speed.value);if(![0.75,0.85,1].includes(rate))return;try{localStorage.setItem('english-listening-rate',String(rate));}catch{}if(this.nativeSpeechAudio){this.nativeSpeechAudio.preservesPitch=true;this.nativeSpeechAudio.playbackRate=rate;}};
     for(const field of this.root.querySelectorAll<HTMLInputElement|HTMLTextAreaElement>('[data-en-answer]'))field.addEventListener(field instanceof HTMLInputElement?'change':'input',()=>{this.pending.set(field.dataset.enAnswer!,field.value);const row=this.root.querySelector('[data-en-report-key="'+CSS.escape(field.dataset.enAnswer!)+'"]');if(row){const status=row.querySelector('.en-answer-status');if(status){status.className='en-answer-status needs-work';status.textContent='Edited — previous feedback kept; resubmit this answer';}const title=this.root.querySelector('.en-ai-report>h3');if(title)title.textContent='Draft changed — check the edited answer';for(const b of this.root.querySelectorAll<HTMLButtonElement>('[data-en-action=advance],[data-en-action=complete-lesson]'))b.disabled=true;}void window.recall.activity('interaction');void this.run(()=>this.flush());});
-    for(const button of this.root.querySelectorAll<HTMLButtonElement>('[data-en-action]'))button.addEventListener('click',()=>{if(this.aiPending&&button.dataset.enAction?.startsWith('ai-'))return;if(this.aiPending&&button.dataset.enAction==='surrender'){void this.dispatch('surrender',button).catch(e=>this.message(String(e)));return;}if(button.dataset.enAction==='stop-speech'){this.stopSpeech();return;}void this.run(()=>this.dispatch(button.dataset.enAction!,button));});
+    for(const button of this.root.querySelectorAll<HTMLButtonElement>('[data-en-action]'))button.addEventListener('click',()=>{if(button.dataset.enAction==='ai-grade'){void this.run(()=>this.startGrade(button.dataset.area));return;}if(this.aiPending&&button.dataset.enAction?.startsWith('ai-'))return;if(this.aiPending&&button.dataset.enAction==='surrender'){void this.dispatch('surrender',button).catch(e=>this.message(String(e)));return;}if(button.dataset.enAction==='stop-speech'){this.stopSpeech();return;}void this.run(()=>this.dispatch(button.dataset.enAction!,button));});
   }
   private async flush(){if(this.timer)clearTimeout(this.timer);this.timer=null;const entries=[...this.pending];this.pending.clear();for(const [key,value]of entries){const next=await window.recall.englishAction({type:'answer',key,value});this.state=next;this.onUpdate(next);} }
   private run(work:()=>Promise<void>){
@@ -72,6 +74,41 @@ export class EnglishScreen {
     await this.stopRecording();this.stopSpeech();await this.flush();this.message('Checking your English locally…');this.heartbeat('waiting');
     try{const result=await window.recall.englishCheckLanguage({key,attemptId});this.state=result.view;this.onUpdate(this.state);this.inspectedReports.set((attemptId||this.state.attempt?.id)+':'+key,result.report);await this.flush();this.render();}
     finally{this.stopHeartbeat();}
+  }
+  private gradeKey(area:string){return (this.state.run?.id??'')+':'+area;}
+  private updateGradeButtons(){
+    for(const button of this.root.querySelectorAll<HTMLButtonElement>('[data-en-action="ai-grade"]')){
+      if(!this.grading.has(this.gradeKey(button.dataset.area??'')))continue;
+      button.disabled=true;button.textContent='Checking in the background…';
+    }
+  }
+  private async startGrade(area?:string){
+    await this.flush();
+    area??=this.state.run?.payload.phase==='reinforcement'?'practice':this.state.lesson.blocks[this.state.attempt?.blockIndex??-1]?.id;
+    const run=this.state.run?.id;
+    if(!area||!run)return;
+    const key=this.gradeKey(area);
+    if(this.grading.has(key))return;
+    this.grading.add(key);
+    this.updateGradeButtons();
+    void window.recall.englishAI({action:'grade',area}).then(result=>this.run(async()=>{
+      this.grading.delete(key);
+      if(this.disposed||!this.root.isConnected||this.state.run?.id!==run)return;
+      if(result.view.revision>=this.state.revision){this.state=result.view;this.onUpdate(this.state);}
+      await this.flush();
+      const focused=this.root.querySelector<HTMLTextAreaElement>('textarea:focus');
+      if(focused?.dataset.enAnswer){
+        const answerKey=focused.dataset.enAnswer,start=focused.selectionStart,end=focused.selectionEnd,top=focused.scrollTop;
+        this.render();
+        const next=this.root.querySelector<HTMLTextAreaElement>('[data-en-answer="'+CSS.escape(answerKey)+'"]');
+        if(next){next.focus({preventScroll:true});next.setSelectionRange(start,end);next.scrollTop=top;}
+      }else this.render();
+    })).catch(error=>this.run(async()=>{
+      this.grading.delete(key);
+      if(this.disposed||!this.root.isConnected||this.state.run?.id!==run)return;
+      this.render();
+      this.message(String(error).replace(/^(?:Error: )?Error invoking remote method '[^']+': (?:Error: )?/,''));
+    }));
   }
   private selectedWork='';
   private async dispatch(type:string,button:HTMLButtonElement){
@@ -177,5 +214,5 @@ export class EnglishScreen {
   }
   private async stopRecording(){if(this.recordingTimeout)clearTimeout(this.recordingTimeout);this.recordingTimeout=null;if(this.recorder&&this.recorder.state!=='inactive')this.recorder.stop();if(this.recordingDone){await this.recordingDone;this.recordingDone=null;}}
   private async restoreAudio(){const attempt=this.state.attempt;if(!attempt)return;for(const box of this.root.querySelectorAll<HTMLElement>('[data-en-audio]')){const id=attempt.id+':'+box.dataset.enAudio;let url=this.audioUrls.get(id);if(!url)try{const saved=await window.recall.englishLoadAudio(id);if(saved){url=URL.createObjectURL(new Blob([new Uint8Array(saved.bytes)],{type:saved.mime}));this.audioUrls.set(id,url);}}catch{}if(url&&box.isConnected){const audio=document.createElement('audio');audio.controls=true;audio.preload='metadata';audio.src=url;audio.onplay=()=>this.heartbeat('playback');audio.onpause=audio.onended=()=>this.stopHeartbeat();box.replaceChildren(audio);if(box.dataset.enAudio?.startsWith('live-speaking-')){const transcribe=this.root.querySelector<HTMLButtonElement>('[data-en-action=dialogue-transcribe]');if(transcribe)transcribe.hidden=false;}}}}
-  dispose(){this.luna.dispose();if(this.timer)clearTimeout(this.timer);this.stopSpeech();void this.stopRecording();for(const url of this.audioUrls.values())URL.revokeObjectURL(url);this.audioUrls.clear();}
+  dispose(){this.disposed=true;this.luna.dispose();if(this.timer)clearTimeout(this.timer);this.stopSpeech();void this.stopRecording();for(const url of this.audioUrls.values())URL.revokeObjectURL(url);this.audioUrls.clear();}
 }

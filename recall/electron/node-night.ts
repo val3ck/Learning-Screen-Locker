@@ -225,7 +225,7 @@ export class NodeNight {
     }
     if (this.checking) return;
     const start=this.startTime,night=nodeInvitationDay(now,start);
-    if (this.invitation && !this.preview && night !== this.promptNight && !this.picking) this.closeInvitation();
+    if (this.invitation && !this.preview && (night !== this.promptNight || this.options.canOffer?.()===false) && !this.picking) this.closeInvitation();
     this.checking = true;
     try {
       if (this.running && now.getTime() >= this.stateProbeAt) {

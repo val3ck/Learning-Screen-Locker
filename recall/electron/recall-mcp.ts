@@ -1,0 +1,72 @@
+import {randomBytes,timingSafeEqual} from 'node:crypto';
+import {createServer,type Server} from 'node:http';
+
+export const recallTools=[
+  {name:'recall_status',description:'Read the active Recall course and timer state.',inputSchema:{type:'object',additionalProperties:false}},
+  {name:'recall_timer',description:'Pause the active English or SQL timer for 1–20 minutes, or resume it.',inputSchema:{type:'object',properties:{action:{enum:['pause','resume']},minutes:{type:'integer',minimum:1,maximum:20}},required:['action'],additionalProperties:false}},
+  {name:'recall_show_help',description:'Place a plain-text explanation and a Go to answer button on the current Recall page.',inputSchema:{type:'object',properties:{text:{type:'string',maxLength:1200}},required:['text'],additionalProperties:false}},
+] as const;
+
+export class RecallMcp {
+  private server?:Server;
+  private connection?:{url:string;token:string};
+  private pending?:Promise<{url:string;token:string}>;
+  constructor(private call:(name:string,args:Record<string,unknown>)=>Promise<unknown>){}
+
+  start(){
+    if(this.pending)return this.pending;
+    if(this.connection)return Promise.resolve(this.connection);
+    this.pending=this.listen().finally(()=>{this.pending=undefined;});
+    return this.pending;
+  }
+
+  private async listen(){
+    const token=randomBytes(32).toString('base64url'),expected=Buffer.from('Bearer '+token);
+    const server=createServer(async(req,res)=>{
+      const end=(code:number,value?:unknown)=>{
+        res.writeHead(code,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});
+        res.end(value===undefined?undefined:JSON.stringify(value));
+      };
+      const address=server.address();
+      if(!address||typeof address==='string'||req.headers.host!=='127.0.0.1:'+address.port||req.headers.origin||req.url!=='/mcp'){end(403);return;}
+      const auth=Buffer.from(req.headers.authorization??'');
+      if(auth.length!==expected.length||!timingSafeEqual(auth,expected)){end(401);return;}
+      if(req.method!=='POST'){res.setHeader('Allow','POST');end(405);return;}
+      let message:any;
+      try{
+        const chunks:Buffer[]=[];let bytes=0;
+        for await(const chunk of req){bytes+=chunk.length;if(bytes>8192){end(413);return;}chunks.push(chunk);}
+        message=JSON.parse(Buffer.concat(chunks).toString('utf8'));
+      }catch{end(400,{jsonrpc:'2.0',id:null,error:{code:-32700,message:'Invalid JSON'}});return;}
+      const id=message?.id??null;
+      const reply=(result:unknown)=>end(200,{jsonrpc:'2.0',id,result});
+      const error=(code:number,message:string)=>end(200,{jsonrpc:'2.0',id,error:{code,message}});
+      if(message?.jsonrpc!=='2.0'||typeof message.method!=='string'){error(-32600,'Invalid request');return;}
+      if(message.id===undefined){end(202);return;}
+      if(message.method==='initialize'){
+        reply({protocolVersion:'2025-11-25',capabilities:{tools:{}},serverInfo:{name:'Recall',version:'1.0.0'}});return;
+      }
+      if(message.method==='ping'){reply({});return;}
+      if(message.method==='tools/list'){reply({tools:recallTools});return;}
+      if(message.method!=='tools/call'){error(-32601,'Unknown method');return;}
+      const {name,arguments:args={}}=message.params??{};
+      if(!recallTools.some(tool=>tool.name===name)||!args||typeof args!=='object'||Array.isArray(args)){error(-32602,'Invalid tool call');return;}
+      try{reply({content:[{type:'text',text:JSON.stringify(await this.call(name,args))}]});}
+      catch(e){reply({isError:true,content:[{type:'text',text:e instanceof Error?e.message:'The action failed.'}]});}
+    });
+    server.requestTimeout=12_000;
+    this.server=server;
+    await new Promise<void>((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
+    const address=server.address();
+    if(!address||typeof address==='string')throw Error('Не вдалося відкрити MCP.');
+    return this.connection={url:'http://127.0.0.1:'+address.port+'/mcp',token};
+  }
+
+  async stop(){
+    await this.pending?.catch(()=>{});
+    this.connection=undefined;
+    this.server?.close();
+    this.server?.closeAllConnections();
+    this.server=undefined;
+  }
+}
