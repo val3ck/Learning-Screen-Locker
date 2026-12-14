@@ -1,4 +1,7 @@
 import { test } from 'node:test';
+import { randomUUID } from 'node:crypto';
+import { currentCodeReview, recordCodeReview } from '../src/lib/progress';
+import { mergeProgress } from '../src/lib/progress-merge';
 import assert from 'node:assert/strict';
 import { lessons, prerequisitesFor } from '../src/content/catalog';
 import { buildSession } from '../src/lib/session';
@@ -38,6 +41,22 @@ test('review increases interval and a forgotten lesson returns soon', () => {
   p = reviewLesson(p, lesson.id, false, new Date('2026-11-12T01:00:00Z'));
   assert.equal(getLessonProgress(p, lesson.id).nextReviewAt, '2026-11-12T05:00:00.000Z');
 });
+test('an older response or tab cannot qualify a newer code draft', () => {
+  const first = lessons[0];
+  const a = randomUUID();
+  const b = randomUUID();
+  const submitted = updateLesson(freshProgress(), first.id, { read: true, checks: [0, 1], codeDraftId: a });
+  const edited = updateLesson(submitted, first.id, { codeDraftId: b });
+  const assessment = { draftId: a, submissionId: randomUUID(), score: 93, checkedAt: new Date().toISOString() };
+  assert.equal(recordCodeReview(edited, first.id, assessment), edited);
+  const delayed = recordCodeReview(submitted, first.id, assessment);
+  assert.equal(canComplete(delayed, first), true);
+  const merged = mergeProgress(submitted, edited, delayed);
+  assert.equal(currentCodeReview(getLessonProgress(merged, first.id)), undefined);
+  assert.equal(canComplete(merged, first), false);
+  assert.equal(parseProgress(merged).lessons[first.id].codeDraftId, b);
+});
+
 test('progress import validates evidence and round-trips notes', () => {
   const l = lessons[0]; let p = updateLesson(freshProgress(), l.id, { notes: 'Моє пояснення', checks: [0], step: 'practice' });
   assert.deepEqual(parseProgress(JSON.parse(JSON.stringify(p))), p);

@@ -1,10 +1,11 @@
-import { Fragment, useEffect, useId, useState, type FormEvent, type MouseEvent } from 'react';
+import { Fragment, useEffect, useId, useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { FileCode2 } from 'lucide-react';
 import {
   isCodeAssessment, NODE_REVIEW_LIMIT, NODE_REVIEW_PASS, reviewLines,
   type CodeAssessment as Assessment, type CodeFinding,
 } from '../../shared/node-code-review';
+import type { ReviewEvidence } from './lib/progress';
 import './code-assessment.css';
 
 async function assessCode(lesson: string, code: string): Promise<Assessment> {
@@ -107,33 +108,88 @@ function AnnotatedCode({ code, findings }: { code: string; findings: CodeFinding
   </>;
 }
 
-export function CodeReview({ lesson, onAssessment }: { lesson: string; onAssessment: (score: number | null) => void }) {
+export function CodeReview({ lesson, onDraft, onAssessment }: {
+  lesson: string;
+  onDraft: (draftId: string) => void;
+  onAssessment: (assessment: ReviewEvidence) => void;
+}) {
   const headingId = useId();
   const inputId = useId();
-  const [code, setCode] = useState('');
+  const draftKey = 'backend-path.code-draft.' + lesson;
+  const [savedDraft] = useState(() => {
+    if (!window.recallNode) return null;
+    try {
+      const value = JSON.parse(localStorage.getItem(draftKey) ?? 'null');
+      if (typeof value?.code === 'string' && typeof value.id === 'string') return {code:value.code as string,id:value.id as string};
+    } catch { /* Draft storage may be unavailable. */ }
+    return null;
+  });
+  const [code, setCode] = useState(savedDraft?.code ?? '');
+  const draft = useRef<{ id: string; submitted: boolean } | null>(savedDraft ? { id:savedDraft.id,submitted:false } : null);
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+
+  function editCode(next: string) {
+    if (!draft.current || draft.current.submitted) {
+      draft.current = { id: crypto.randomUUID(), submitted: false };
+      onDraft(draft.current.id);
+    }
+    setCode(next);
+    if(window.recallNode){
+      try { localStorage.setItem(draftKey, JSON.stringify({id:draft.current.id,code:next})); }
+      catch { setError('Не вдалося зберегти чернетку.'); }
+    }
+  }
   const [testOutput,setTestOutput]=useState('');
   const [testHint,setTestHint]=useState('');
-  const assist=window.recallNode as (typeof window.recallNode & {assistClear?:()=>Promise<void>;assistTest?:(output:string)=>Promise<void>;assistTarget?:(fn:(target:{test?:boolean;line?:number})=>void)=>()=>void});
+  const assist=window.recallNode as (typeof window.recallNode & {assistClear?:()=>Promise<void>;assistTest?:(output:string)=>Promise<void>;assistTarget?:(fn:(target:{test?:boolean;line?:number})=>void)=>()=>void;reviewFeedback?:(request:{auditId:string;lessonId:string;feedback:'fair'|'unfair'})=>Promise<{feedback:'fair'|'unfair';fair:number;unfair:number}>;applyReview?:(request:{auditId:string;lessonId:string})=>Promise<{score:number}>});
   useEffect(()=>assist?.assistTarget?.(target=>{
     const field=target.test?document.getElementById(inputId+'-tests'):document.querySelector<HTMLElement>(`[data-review-line="${target.line}"]`);
     field?.scrollIntoView({block:'center'});field?.focus();
   }),[assist,inputId]);
   const [review, setReview] = useState<{ code: string; result: Assessment } | null>(null);
+  const [reviewVote,setReviewVote]=useState<{auditId:string;text:string}|null>(null);
+  const [reviewApplyPending,setReviewApplyPending]=useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
-  const current = review?.code === code ? review.result : null;
+  const current = review?.code === code && draft.current?.submitted ? review.result : null;
+
+  async function applySecondReview() {
+    if(!current||!draft.current||!current.reviewAdjustment||current.reviewAdjustment.applied||reviewApplyPending)return;
+    const revision=current.reviewAdjustment;
+    if(current.auditId&&assist?.applyReview){
+      setReviewApplyPending(true);
+      try{await assist.applyReview({auditId:current.auditId,lessonId:lesson});}
+      catch{setReviewVote({auditId:current.auditId,text:'Не вдалося записати рішення в журнал. Бал не змінено.'});return;}
+      finally{setReviewApplyPending(false);}
+    }
+    const accepted={...current,score:revision.proposedScore,summary:revision.summary,findings:revision.findings,
+      reviewAdjustment:{...revision,applied:true}};
+    setReview({code,result:accepted});
+    onAssessment({score:accepted.score,checkedAt:new Date().toISOString(),draftId:draft.current.id,submissionId:crypto.randomUUID()});
+  }
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (pending || current || !code.trim() || code.length > NODE_REVIEW_LIMIT) return;
+    const submitted = draft.current;
+    if (!submitted || submitted.submitted) return;
+    submitted.submitted = true;
+    const submissionId = crypto.randomUUID();
     setError('');
     setPending(true);
     try {
       const result = await assessCode(lesson, code);
       if (!isCodeAssessment(result)) throw Error('Для нової рубрики потрібен перезапуск Recall або локального сервера Backend Path.');
-      setReview({ code, result });
-      onAssessment(result.score);
+      if (mounted.current) setReview({ code, result });
+      if (mounted.current && draft.current === submitted) {
+        onAssessment({ score: result.score, checkedAt: new Date().toISOString(), draftId: submitted.id, submissionId });
+      }
     } catch (reason) {
+      submitted.submitted = false;
       const message = reason instanceof Error ? reason.message : 'Luna зараз недоступна.';
       setError(message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, ''));
     } finally {
@@ -147,7 +203,7 @@ export function CodeReview({ lesson, onAssessment }: { lesson: string; onAssessm
     <form onSubmit={submit}>
       <label htmlFor={inputId}>Твій код</label>
       <textarea id={inputId} rows={8} spellCheck={false} autoCapitalize="off"
-        aria-describedby={inputId + '-hint'} value={code} onChange={event => {setCode(event.target.value);void assist?.assistClear?.().catch(()=>{});}} />
+        aria-describedby={inputId + '-hint'} value={code} onChange={event => {editCode(event.target.value);void assist?.assistClear?.().catch(()=>{});}} />
       <div className="code-review-actions">
         <button className="button primary" type="submit" disabled={pending || !!current || !code.trim() || code.length > NODE_REVIEW_LIMIT}>
           {pending ? 'Оцінюємо…' : current ? 'Цю версію оцінено' : 'Оцінити код'}
@@ -170,6 +226,20 @@ export function CodeReview({ lesson, onAssessment }: { lesson: string; onAssessm
       {pending && <p className="code-review-status">Luna читає код і критерії вправи.</p>}
       {!pending && review && !current && <p className="code-review-status">Ти змінив код. Оціни нову версію, щоб оновити коментарі.</p>}
       {!pending && current && <div className="code-review-result">
+        {current.auditId&&assist?.reviewFeedback&&<div className="code-review-vote">
+          <strong>Допоможи перевірити справедливість оцінювання</strong>
+          <div className="code-review-actions">
+            <button className="button secondary" type="button" onClick={()=>void assist.reviewFeedback!({auditId:current.auditId!,lessonId:lesson,feedback:'fair'}).then(result=>setReviewVote({auditId:current.auditId!,text:`Позначено · справедливі ${result.fair}, спірні ${result.unfair}`})).catch(()=>setReviewVote({auditId:current.auditId!,text:'Не вдалося зберегти позначку.'}))}>Оцінка справедлива</button>
+            <button className="button secondary" type="button" onClick={()=>void assist.reviewFeedback!({auditId:current.auditId!,lessonId:lesson,feedback:'unfair'}).then(result=>setReviewVote({auditId:current.auditId!,text:`Позначено · справедливі ${result.fair}, спірні ${result.unfair}`})).catch(()=>setReviewVote({auditId:current.auditId!,text:'Не вдалося зберегти позначку.'}))}>Не погоджуюсь</button>
+          </div>
+          {reviewVote?.auditId===current.auditId&&<small role="status">{reviewVote.text}</small>}
+        </div>}
+        {current.reviewAdjustment&&<aside className="code-review-revision" role="status">
+          <strong>Повторна перевірка · {current.reviewAdjustment.model}</strong>
+          <p>{current.reviewAdjustment.applied?'Застосовано': 'Пропозиція'}: {current.reviewAdjustment.previousScore} → {current.reviewAdjustment.proposedScore} / 100</p>
+          <p>{current.reviewAdjustment.reason}</p>
+          {!current.reviewAdjustment.applied&&<button className="button secondary" type="button" disabled={reviewApplyPending} onClick={()=>void applySecondReview()}>{reviewApplyPending?'Зберігаю рішення…':'Застосувати другу оцінку'}</button>}
+        </aside>}
         <div className="code-review-summary">
           {current.score !== null && <div className="code-review-score"><strong>{current.score}</strong><span> / 100</span></div>}
           <div>

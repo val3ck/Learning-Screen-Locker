@@ -1,6 +1,10 @@
 export const assistTiming={grace:35_000,frame:105_000,idle:300_000,repeat:600_000} as const;
 
-export interface AssistSettings {enabled:boolean;sound:boolean}
+export interface AssistSettings {
+  enabled: boolean;
+  sound: boolean;
+  node?: import('./node-helper').NodeHelperSettings;
+}
 export interface AssistEvidence {
   scope:string;
   revision:string;
@@ -11,7 +15,7 @@ export interface AssistEvidence {
   hint:string;
   excerpt?:string;
 }
-export interface AssistMessage {course:string;text:string;model?:string;reminder?:boolean;sound:boolean;preview?:boolean}
+export interface AssistMessage {course:string;text:string;model?:string;reminder?:boolean;sound:boolean;preview?:boolean;countdown?:boolean}
 export interface AssistTarget {key?:string;quote?:string;offset?:number}
 
 export class AssistGate {

@@ -8,6 +8,7 @@ const form=document.querySelector('form')!;
 const input=byId<HTMLInputElement>('command');
 const action=(kind:string)=>void api.action(kind).catch(()=>{});
 byId('close').onclick=()=>action('close');
+byId('pause').onclick=()=>action('pause');
 byId('open').onclick=()=>action('open');
 byId('snooze').onclick=()=>action('snooze');
 byId('reply').onclick=()=>{void api.action('focus').then(()=>{form.hidden=false;input.focus();}).catch(()=>{});};
@@ -37,5 +38,14 @@ void api.message().then(message=>{
   byId('open').hidden=!!message.preview;
   if(message.reminder)byId('open').textContent='Повернутися';
   byId('snooze').hidden=byId('reply').hidden=!message.reminder;
+  if(message.countdown){
+    const countdown=byId('countdown');
+    countdown.hidden=byId('pause').hidden=false;
+    const end=Date.now()+30_000;
+    const update=()=>{countdown.textContent='Пауза через '+Math.max(0,Math.ceil((end-Date.now())/1000))+' с';};
+    update();
+    const timer=setInterval(update,250);
+    window.addEventListener('pagehide',()=>clearInterval(timer),{once:true});
+  }
   if(message.sound)chime();
 });

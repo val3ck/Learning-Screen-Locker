@@ -15,7 +15,7 @@ const api:DesktopAPI={
   assistMcp:enabled=>ipcRenderer.invoke('recall:assist-mcp',enabled),
   onAssistCard:callback=>{const listener=(_event:unknown,card:Parameters<typeof callback>[0])=>callback(card);ipcRenderer.on('recall:assist-card',listener);return()=>ipcRenderer.removeListener('recall:assist-card',listener);},
   assistSettings:value=>ipcRenderer.invoke('recall:assist-settings',value),assistSources:()=>ipcRenderer.invoke('recall:assist-sources'),
-  assistSource:id=>ipcRenderer.invoke('recall:assist-source',id),assistPreview:()=>ipcRenderer.invoke('recall:assist-preview'),
+  assistSource:id=>ipcRenderer.invoke('recall:assist-source',id),assistNodeSource:id=>ipcRenderer.invoke('recall:assist-node-source',id),assistPreview:()=>ipcRenderer.invoke('recall:assist-preview'),
   assistSQL:value=>ipcRenderer.invoke('recall:assist-sql',value),
   onAssistTarget:callback=>{const listener=(_event:unknown,target:Parameters<typeof callback>[0])=>callback(target);ipcRenderer.on('recall:assist-target',listener);return()=>ipcRenderer.removeListener('recall:assist-target',listener);},
   bootstrap:()=>ipcRenderer.invoke('recall:bootstrap'),trackProgress:()=>ipcRenderer.invoke('recall:track-progress'),configureLunaModels:models=>ipcRenderer.invoke('recall:configure-luna-models',models),configureTracks:settings=>ipcRenderer.invoke('recall:configure-tracks',settings),setTrackEnabled:(id,enabled)=>ipcRenderer.invoke('recall:set-track-enabled',id,enabled),nodePractice:()=>ipcRenderer.invoke('recall:node-practice'),browserPractice:id=>ipcRenderer.invoke('recall:browser-practice',id),configure:settings=>ipcRenderer.invoke('recall:configure',settings),

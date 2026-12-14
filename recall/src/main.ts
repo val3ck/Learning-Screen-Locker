@@ -355,11 +355,23 @@ function openSharedAiSettings(){
 }
 
 function settings(){
-  shell(`<section class="compact-heading"><div class="eyebrow">ТВІЙ ТЕМП І ТВІЙ ПРОСТІР</div><h1>Налаштування.</h1><a class="button secondary" href="#ai-settings">Ключі, моделі й пріоритети ↓</a></section>${lunaSettings(boot)}<section class="panel settings-panel"><h2>Контекстні підказки</h2>
+  shell(`<section class="compact-heading"><div class="eyebrow">ТВІЙ ТЕМП І ТВІЙ ПРОСТІР</div><h1>Налаштування.</h1><a class="button secondary" href="#ai-settings">Ключі, моделі й пріоритети ↓</a></section>${lunaSettings(boot)}<section class="panel settings-panel"><h2>AI Helper</h2>
     <label class="setting-row"><span>Автоматичні підказки й нагадування</span><input id="assist-enabled" type="checkbox"></label>
     <label class="setting-row"><span>Звук нотифікацій</span><input id="assist-sound" type="checkbox"></label>
-    <p class="muted">Під час активної вправи дозволений кадр може піти до OpenRouter Free. Весь екран включає інші видимі вікна й чернетки.</p>
-    <div class="button-row"><button class="button secondary" id="assist-preview">Прослухати звук</button><button class="button secondary" id="assist-sources">Знайти вікна й екрани</button><label>Знімки <select id="assist-capture"><option value="">Вимкнено</option></select></label></div>
+    <details><summary>Додаткові дозволи · Node.js</summary>
+      ${Object.entries({hints:'Підказки й позначки',reminders:'Нагадування',autoPause:'Автопауза після нагадування',secondReview:'Повторно перевіряти оцінку',applyReview:'Оновлювати бал після рев’ю',adaptive:'Адаптувати пояснення',instructions:'Уточнювати інструкцію рев’юеру'}).map(([name,label])=>`<label class="setting-row"><span>${label}</span><input type="checkbox" data-node-helper="${name}"></label>`).join('')}
+      <div class="button-row"><label>Інтервал (сек) <input type="number" min="20" max="300" data-node-helper="interval"></label>
+      <label>Запитів на день <input type="number" min="1" max="120" data-node-helper="limit"></label>
+      <label>Версій пояснення <input type="number" min="1" max="20" data-node-helper="versions"></label></div>
+      <div class="button-row"><label>Друга модель OpenRouter <input maxlength="140" data-node-helper="senior"></label>
+      <label>Effort <select data-node-helper="effort"><option value="auto">Авто</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
+      <label><input type="checkbox" data-node-helper="paid"> Дозволити платну другу модель</label></div>
+      <button type="button" class="button secondary" id="assist-recommended">Відновити рекомендовані</button>
+    </details>
+    <p class="muted">Захоплення екрана вимкнене, доки ти не вибереш джерело. Дозволений кадр надсилається до OpenRouter лише під час активного уроку Node.js. Екран може містити інші відкриті вікна. Перевірки коду зберігаються локально разом із завданням, відповіддю, промптами й оцінками для майбутнього аудиту.</p>
+    <div class="button-row"><button class="button secondary" id="assist-preview">Прослухати звук</button><button class="button secondary" id="assist-sources">Знайти вікна й екрани</button>
+      <label>Інші курси <select id="assist-capture"><option value="">Без знімків</option><option value="lesson">Лише вікно Recall</option></select></label>
+      <label>Node.js <select id="node-assist-capture"><option value="">Без знімків</option><option value="lesson">Лише вікно Recall</option></select></label></div>
     <div class="button-row"><button class="button secondary" id="assist-test">Перевірити OpenRouter</button><button class="button secondary" id="assist-mcp-start">Увімкнути локальний MCP</button><button class="button secondary" id="assist-mcp-stop">Вимкнути MCP</button></div>
     <input id="assist-mcp-config" aria-label="Конфігурація MCP" readonly hidden><p id="assist-status" role="status"></p></section>
     <section class="panel settings-panel"><h2>Календар Recall</h2><p>Автоматичні заняття й нагадування працюють у вибрані дні. Відлік нового дня починається о 05:00 за Києвом. Вправи можна починати вручну щодня.</p>
@@ -470,8 +482,28 @@ function bindRecallCalendar(){
   };
 }
 function bindAssistSettings(){
-  const enabled=$<HTMLInputElement>('assist-enabled')!,sound=$<HTMLInputElement>('assist-sound')!,source=$<HTMLSelectElement>('assist-capture')!,status=$('assist-status')!;
-  const set=async()=>{await window.recall.assistSettings({enabled:enabled.checked,sound:sound.checked});};
+  const enabled=$<HTMLInputElement>('assist-enabled')!,sound=$<HTMLInputElement>('assist-sound')!,source=$<HTMLSelectElement>('assist-capture')!,nodeSource=$<HTMLSelectElement>('node-assist-capture')!,status=$('assist-status')!;
+  const options=Array.from(document.querySelectorAll<HTMLInputElement|HTMLSelectElement>('[data-node-helper]'));
+  const loadOptions=(config?:import('./core/node-helper').NodeHelperSettings)=>{
+    if(!config)return;
+    for(const item of options){
+      const value=config[item.dataset.nodeHelper as keyof typeof config];
+      if(item instanceof HTMLInputElement&&item.type==='checkbox')item.checked=value===true;
+      else item.value=String(value);
+      item.disabled=!enabled.checked;
+    }
+  };
+  const set=async(restore=false)=>{
+    for(const item of options)if(!item.checkValidity()&&!restore){item.reportValidity();return;}
+    const node=Object.fromEntries(options.map(item=>[item.dataset.nodeHelper,item instanceof HTMLInputElement&&item.type==='checkbox'
+      ?item.checked:item instanceof HTMLInputElement&&item.type==='number'?item.valueAsNumber:item.value]));
+    const current=await window.recall.assistSettings({enabled:enabled.checked,sound:sound.checked,
+      node:(restore?{}:node) as import('./core/node-helper').NodeHelperSettings});
+    loadOptions(current.settings.node);
+  };
+  const save=()=>void set().catch(()=>{status.textContent='Не вдалося зберегти налаштування.';});
+  for(const item of options)item.onchange=save;
+  $('assist-recommended')!.onclick=()=>void set(true).catch(()=>{status.textContent='Не вдалося відновити налаштування.';});
   enabled.onchange=sound.onchange=()=>void set().catch(()=>{status.textContent='Не вдалося зберегти налаштування.';});
   $('assist-test')!.onclick=()=>{status.textContent='Перевіряю OpenRouter Free…';void window.recall.assistTest().then(result=>{status.textContent=result;}).catch(error=>{status.textContent=String(error);});};
   const mcp=$<HTMLInputElement>('assist-mcp-config')!;
@@ -481,14 +513,25 @@ function bindAssistSettings(){
   }).catch(error=>{status.textContent=String(error);});
   $('assist-preview')!.onclick=()=>void window.recall.assistPreview().catch(()=>{});
   $('assist-sources')!.onclick=()=>void window.recall.assistSources().then(sources=>{
-    const prior=source.value;source.replaceChildren(new Option('Вимкнено',''),...sources.map(item=>new Option((item.kind==='screen'?'Весь екран · ':'Вікно · ')+item.name,item.id)));
-    source.value=sources.some(item=>item.id===prior)?prior:'';
+    const prior=source.value,nodePrior=nodeSource.value;
+    const monitors=sources.filter(item=>item.kind==='screen');
+    source.replaceChildren(new Option('Без знімків',''),new Option('Лише вікно Recall','lesson'),
+      ...monitors.map(item=>new Option('Весь екран · '+item.name,item.id)));
+    source.value=prior==='lesson'||monitors.some(item=>item.id===prior)?prior:'';
+    nodeSource.replaceChildren(new Option('Без знімків',''),new Option('Лише вікно Recall','lesson'),
+      ...sources.map(item=>new Option((item.kind==='screen'?'Екран · ':'Вікно · ')+item.name,item.id)));
+    nodeSource.value=nodePrior==='lesson'||sources.some(item=>item.id===nodePrior)?nodePrior:'';
   }).catch(()=>{status.textContent='Не вдалося отримати список вікон.';});
   source.onchange=()=>void window.recall.assistSource(source.value||null).then(selection=>{status.textContent=selection?'Джерело для цієї сесії · '+selection.name:'Знімки вимкнено.';}).catch(error=>{status.textContent=String(error);});
+  nodeSource.onchange=()=>void window.recall.assistNodeSource(nodeSource.value||null).then(selection=>{status.textContent=selection?'Node.js · джерело дозволено для поточної сесії · '+selection.name:'Node.js · захоплення вимкнено.';}).catch(error=>{status.textContent=String(error);});
   void window.recall.assistSettings().then(current=>{
     if(!enabled.isConnected)return;
     enabled.checked=current.settings.enabled;sound.checked=current.settings.sound;
-    if(current.source)source.add(new Option(current.source.name,current.source.id,true,true));
+    loadOptions(current.settings.node);
+    if(current.source?.id==='lesson')source.value='lesson';
+    else if(current.source)source.add(new Option(current.source.name,current.source.id,true,true));
+    if(current.nodeSource?.id==='lesson')nodeSource.value='lesson';
+    else if(current.nodeSource)nodeSource.add(new Option(current.nodeSource.name,current.nodeSource.id,true,true));
   }).catch(()=>{});
 }
 async function initialize(){

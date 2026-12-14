@@ -4,10 +4,18 @@ import { NODE_REVIEW_PASS } from '../../../shared/node-code-review';
 
 export const STORAGE_KEY = 'backend-path.strong-junior.v1';
 export type Step = 'lecture' | 'practice' | 'check';
+export interface ReviewEvidence {
+  score: number | null;
+  checkedAt: string;
+  draftId?: string;
+  submissionId?: string;
+}
+
 export interface LessonProgress {
   read: boolean; checks: number[]; quizPassed: boolean; notes: string;
   step: Step; completedAt: string | null; nextReviewAt: string | null; reviewCount: number;
-  codeReview?: { score: number | null; checkedAt: string };
+  codeDraftId?: string;
+  codeReview?: ReviewEvidence;
 }
 export interface Progress {
   version: 1;
@@ -36,8 +44,18 @@ export function updateLesson(progress: Progress, id: string, update: Partial<Les
   return { ...progress, lessons: { ...progress.lessons, [id]: { ...getLessonProgress(progress, id), ...update } }, lastLessonId: id };
 }
 export const requiredPracticeChecks = (lesson: Lesson) => Math.min(2, lesson.criteria.length);
+export const currentCodeReview = (lesson: LessonProgress) =>
+  lesson.codeReview?.draftId === lesson.codeDraftId ? lesson.codeReview : undefined;
+
 export const passedCodeReview = (lesson: LessonProgress) =>
-  typeof lesson.codeReview?.score === 'number' && lesson.codeReview.score >= NODE_REVIEW_PASS;
+  (currentCodeReview(lesson)?.score ?? -1) >= NODE_REVIEW_PASS;
+
+export function recordCodeReview(progress: Progress, id: string, evidence: ReviewEvidence): Progress {
+  const lesson = getLessonProgress(progress, id);
+  if (lesson.codeDraftId !== evidence.draftId || lesson.completedAt ||
+      (evidence.submissionId && lesson.codeReview?.submissionId === evidence.submissionId)) return progress;
+  return updateLesson(progress, id, { codeReview: evidence });
+}
 
 export function canComplete(progress: Progress, lesson: Lesson) {
   const p = getLessonProgress(progress, lesson.id);
@@ -60,6 +78,10 @@ export function reviewLesson(progress: Progress, id: string, remembered: boolean
 
 function object(value: unknown): value is Record<string, unknown> { return !!value && typeof value === 'object' && !Array.isArray(value); }
 function date(value: unknown): value is string { return typeof value === 'string' && value.length <= 40 && Number.isFinite(Date.parse(value)); }
+function validReviewId(value: unknown): value is string {
+  return typeof value === 'string' && /^[a-f0-9-]{36}$/i.test(value);
+}
+
 function indices(value: unknown, max: number): number[] {
   if (!Array.isArray(value) || value.some(x => !Number.isInteger(x) || x < 0 || x >= max)) throw new Error('Некоректні позначки виконання.');
   return [...new Set(value)] as number[];
@@ -76,13 +98,18 @@ export function parseProgress(input: unknown): Progress {
     const legacyDone = raw.quizPassed && checks.length === lesson.criteria.length;
     if (raw.completedAt && !lessonDone && !legacyDone) throw new Error(`Завершений урок ${id} має неповну перевірку.`);
     clean.lessons[id] = { read: raw.read, quizPassed: raw.quizPassed, notes: raw.notes, step: raw.step as Step, checks, reviewCount: Number(raw.reviewCount), completedAt: raw.completedAt as string | null, nextReviewAt: raw.nextReviewAt as string | null };
+    if (validReviewId(raw.codeDraftId)) clean.lessons[id].codeDraftId = raw.codeDraftId;
     if (raw.codeReview !== undefined) {
       const evidence = raw.codeReview;
       if (!object(evidence) || !date(evidence.checkedAt) || (evidence.score !== null &&
           (typeof evidence.score !== 'number' || !Number.isInteger(evidence.score) || evidence.score < 0 || evidence.score > 100))) {
         throw new Error(`Некоректна оцінка коду для уроку ${id}.`);
       }
-      clean.lessons[id].codeReview = { score: evidence.score, checkedAt: evidence.checkedAt };
+      clean.lessons[id].codeReview = {
+        score: evidence.score, checkedAt: evidence.checkedAt,
+        ...(validReviewId(evidence.draftId) && { draftId: evidence.draftId }),
+        ...(validReviewId(evidence.submissionId) && { submissionId: evidence.submissionId }),
+      };
     }
   }
   for (const [id, checks] of Object.entries(input.projects)) {

@@ -85,6 +85,11 @@
 .code-review-summary h4,
 .code-review-summary p { margin: 0; }
 .code-review-summary > div:last-child { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
+.code-review-revision { margin: 14px 0; padding: 12px 14px; border-left: 3px solid var(--green); border-radius: 6px; background: #eef4e9; }
+.code-review-revision p { margin: 5px 0; }
+.code-review-revision .button { margin-top: 6px; }
+.code-review-vote { display: grid; justify-items: start; gap: 8px; margin: 14px 0; padding: 12px 14px; border: 1px solid #d8e1d2; border-radius: 8px; background: #fbfcf8; }
+.code-review-vote .code-review-actions { margin: 0; }
 .code-review-method { display: block; margin-top: 8px; }
 .code-review-instruction { margin: 18px 0 8px; }
 .code-review-source { max-height: 380px; overflow: auto; }

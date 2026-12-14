@@ -54,9 +54,10 @@ export interface DesktopAPI {
   assistTest():Promise<string>;
   assistMcp(enabled:boolean):Promise<{url:string;token:string}|null>;
   onAssistCard(callback:(card:{text:string;focus:boolean})=>void):()=>void;
-  assistSettings(value?:import('./study-assist').AssistSettings):Promise<{settings:import('./study-assist').AssistSettings;source:{id:string;name:string}|null}>;
+  assistSettings(value?:import('./study-assist').AssistSettings):Promise<{settings:import('./study-assist').AssistSettings;source:{id:string;name:string}|null;nodeSource:{id:string;name:string}|null}>;
   assistSources():Promise<{id:string;name:string;kind:'window'|'screen'}[]>;
   assistSource(id:string|null):Promise<{id:string;name:string}|null>;
+  assistNodeSource(id:string|null):Promise<{id:string;name:string}|null>;
   assistPreview():Promise<void>;
   assistSQL(event:{sessionId:string;taskId:string;answer:string;diagnostic?:ExecutionResult['diagnostic']}):Promise<void>;
   onAssistTarget(callback:(target:import('./study-assist').AssistTarget)=>void):()=>void;

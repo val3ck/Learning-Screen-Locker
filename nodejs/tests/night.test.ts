@@ -9,7 +9,7 @@ import { freshProgress, updateLesson, completeLesson } from '../src/lib/progress
 import { mergeProgress, ProgressConflict } from '../src/lib/progress-merge';
 import { nightPlan } from '../src/lib/night-plan';
 import { createCourseBridge } from '../scripts/course-bridge';
-import { readCodeAssessment } from '../../shared/node-code-review';
+import { applyIndependentReview, isCodeAssessment, makeCodeReviewPrompt, readCodeAssessment } from '../../shared/node-code-review';
 
 test('review deducts only grounded defects and scores independently of the number of notes', () => {
   const code = 'const x = 1;\r\nreturn x + x;';
@@ -27,8 +27,18 @@ test('review deducts only grounded defects and scores independently of the numbe
     { severity: 'error', line: 2, fragment: 'x + x', explanation: 'Дублікат.' },
   ] }, code, []);
   assert.equal(blocked.score, 65);
+  const secondReview={...assessment,reviewAdjustment:{previousScore:96,proposedScore:65,model:'openrouter/free',reason:'The first finding missed the main behavior.',applied:false,summary:blocked.summary,findings:blocked.findings}};
+  assert.equal(isCodeAssessment(secondReview),true);
+  assert.equal(isCodeAssessment({...secondReview,reviewAdjustment:{...secondReview.reviewAdjustment,proposedScore:200}}),false);
+  const applied=applyIndependentReview(assessment,blocked,'openrouter/free','Другий перегляд знайшов порушення вимоги.',true);
+  const pending=applyIndependentReview(assessment,blocked,'openrouter/free','Другий перегляд знайшов порушення вимоги.',false);
+  assert.equal(applied.score,65);assert.equal(applied.reviewAdjustment?.previousScore,96);assert.equal(isCodeAssessment(applied),true);
+  assert.equal(pending.score,96);assert.equal(pending.reviewAdjustment?.proposedScore,65);assert.equal(isCodeAssessment(pending),true);
   assert.equal(readCodeAssessment({ assessable: false, summary: 'Потрібна функція.', findings: [] }, code, []).score, null);
   assert.throws(() => readCodeAssessment({ score: 100, summary: 'Стара рубрика.', findings }, code, []));
+  const prompt=makeCodeReviewPrompt(code,lessons[0],[],[{summary:'Learner disputed a previous note.',findings:[{severity:'minor',line:1,explanation:'Earlier note.'}]}]);
+  assert.match(prompt.system,/audit signal, not as requirements/);
+  assert.deepEqual(JSON.parse(prompt.user).historicalDisputes,[{summary:'Learner disputed a previous note.',findings:[{severity:'minor',line:1,explanation:'Earlier note.'}]}]);
 });
 
 test('code review uses the starter and criteria, caches across bridge instances, and rejects credentials', async t => {

@@ -39,6 +39,8 @@ import EnglishInstaller from '../integration/install-english.cjs';
 import {StudyAssist} from './study-assist';
 import {RecallMcp} from './recall-mcp';
 import {AssistReminder} from '../src/core/study-assist';
+import {nodeHelperSettings} from '../src/core/node-helper';
+import {NodeHelperModel} from './node-helper-model';
 import {WarningPanel} from './warning-panel';
 import {FocusGuard} from './focus-guard';
 import {NodeNight} from './node-night';
@@ -146,15 +148,20 @@ function showAssistCard(text:string){if(window&&!window.isDestroyed())window.web
 async function recallTool(name:string,args:Record<string,unknown>){
   const en=englishNative&&englishHost.running()?englishHost.controller.snapshot():null;
   const sql=activeSession&&!activeSession.endedAt&&!activeSession.paused?activeSession:null;
+  const node = nodeNight?.assistStatus();
+  if (name === 'recall_status' && node) return { course: 'nodejs', ...node, calendarActive: calendarActive() };
   if(name==='recall_status')return {course:en?'english':sql?'postgresql':null,activeMs:en?.activeMs??sql?.activeMs??null,
     paused:!!(en?.payload.pauseUntil??sql?.pauseUntil),calendarActive:calendarActive()};
   if(name==='recall_show_help'){
-    if(typeof args.text!=='string'||!args.text.trim()||args.text.length>1200||!window||window.isDestroyed())throw Error('Відкрий Recall і передай короткий текст.');
+    if(typeof args.text!=='string'||!args.text.trim()||args.text.length>1200)throw Error('Передай короткий текст.');
+    if (node) return nodeNight.assistHelp(args.text.trim(), args.sessionId);
+    if(!window||window.isDestroyed())throw Error('Відкрий Recall.');
     showAssistCard(args.text.trim());return {shown:true};
   }
   if(name==='recall_timer'){
     const minutes=args.minutes??englishPauseMinutes(settings.englishPauseMinutes);
     if(!['pause','resume'].includes(String(args.action))||typeof minutes!=='number'||!Number.isInteger(minutes)||minutes<1||minutes>20)throw Error('Вкажи pause або resume і від 1 до 20 хвилин.');
+    if (node) return nodeNight.assistTimer(args.action === 'resume', minutes, args.sessionId);
     const until=args.action==='pause'?Date.now()+minutes*minuteMs:undefined;
     if(en){englishHost.setInPlaceBreak(until);mediaUntil=0;waitingUntil=0;clock.reset();emit('english');}
     else if(sql){sql.pauseUntil=until;clock.reset();await store.saveSession(sql);emit('sql-state');}
@@ -452,16 +459,29 @@ async function installHandlers(){
   handle('recall:assist-mcp',(enabled:unknown)=>{if(typeof enabled!=='boolean')throw Error('Некоректний режим MCP.');return enabled?recallMcp.start():recallMcp.stop().then(()=>null);});
   handle('recall:assist-settings',async(value?:unknown)=>{
     if(value!==undefined){
-      const input=value as {enabled?:unknown;sound?:unknown};
+      const input=value as {enabled?:unknown;sound?:unknown;node?:unknown};
       if(!input||typeof input.enabled!=='boolean'||typeof input.sound!=='boolean')throw Error('Некоректні налаштування підказок.');
-      settings={...settings,studyAssist:{enabled:input.enabled,sound:input.sound}};
-      if(!input.enabled){studyAssist.chooseSource(null);studyAssist.reset();}
+      settings={...settings,studyAssist:{
+        ...settings.studyAssist, enabled:input.enabled, sound:input.sound,
+        ...(input.node !== undefined && {node:nodeHelperSettings(input.node)}),
+      }};
+      nodeNight?.invalidateAssist();
       await store.write('settings.json',settings);
     }
-    return {settings:settings.studyAssist??{enabled:true,sound:true},source:studyAssist.captureSource};
+    return {
+      settings:{enabled:true,sound:true,...settings.studyAssist,node:nodeHelperSettings(settings.studyAssist?.node)},
+      source:studyAssist.captureSource,
+      nodeSource:studyAssist.nodeCapture,
+    };
   });
   handle('recall:assist-sources',()=>studyAssist.listSources());
-  handle('recall:assist-source',id=>studyAssist.chooseSource(id));
+  handle('recall:assist-source',id=>{
+    return studyAssist.chooseSource(id);
+  });
+  handle('recall:assist-node-source',id=>{
+    nodeNight?.invalidateAssist();
+    return studyAssist.chooseSource(id,true);
+  });
   handle('recall:assist-preview',()=>{if(window)studyAssist.preview(window);});
   handle('recall:assist-sql',input=>{
     const s=activeSession,win=window,task=s?.tasks[s.currentIndex];
@@ -790,7 +810,7 @@ async function tick(){
     if(paused&&!pausePending&&!locked&&!suspended&&!quitting&&!systemEnding&&!taskBusy()&&!englishHost.readonly()){
       await beginEnglish('practice',true,false,undefined,paused.runId);
     }
-    void nodeNight?.tick(now,!pausePending&&!locked&&!suspended&&idle<300).catch(reportBackgroundError);
+    void nodeNight?.tick(now,!pausePending&&!locked&&!suspended&&idle<300, idle, !locked&&!suspended&&!pausePending&&!quitting&&!systemEnding).catch(reportBackgroundError);
     void browserTutors?.tick(now,!pausePending&&!locked&&!suspended&&idle<300).catch(error=>store.messages.push(String(error)));
     const folderMs=folderClock.sample(performance.now(),active&&!pausePending&&!!openFolderCourse&&!!window?.isFocused()&&!taskBusy());
     if(openFolderCourse)studyTime.add(`folder:${openFolderCourse}`,folderMs);
@@ -939,10 +959,12 @@ if(launchLock)void app.whenReady().then(async()=>{
   const sqlChatClient=new AI.EnglishAI({statisticsPath:store.root,env:{},goSource:englishAI,fetchImpl:(url:string,options:RequestInit)=>fetch(url,{...options,signal:options.signal??AbortSignal.timeout(12_000)})});
   sqlChat=new SQLChat(sqlChatClient,()=>englishAI.config(),()=>settings.sqlAIFallback!==false,demo||smoke,()=>lunaModel(settings.lunaModels?.postgresql));
   studyAssist=new StudyAssist({preloadRoot:__dirname,settings:()=>settings.studyAssist??{enabled:true,sound:true},
+    nodeModel:new NodeHelperModel(store,()=>englishAI.config().keys),
     active:()=>calendarActive()&&!locked&&!suspended&&!quitting&&!systemEnding&&!warningPanel?.visible&&Date.now()>waitingUntil&&Date.now()>mediaUntil,config:()=>englishAI.config(),demo:demo||smoke});
   warningPanel=new WarningPanel(__dirname,()=>{void snoozeDaily().catch(()=>failOpen());});
   nodeNight=new NodeNight({
     store, studyTime, coursePath:await resolveNodePath(projectRoot,app.isPackaged,settings.coursePath), preloadRoot:__dirname, englishAI, assist:studyAssist,
+    helper:()=>({enabled:settings.studyAssist?.enabled!==false,...nodeHelperSettings(settings.studyAssist?.node)}),
     separateApiKey:aiEnv.NODE_OPENAI_API_KEY,
     lunaModel:()=>lunaModel(settings.lunaModels?.nodejs),
     durationMinutes:()=>trackDuration('nodejs',settings.durationMinutes),

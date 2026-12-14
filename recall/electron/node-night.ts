@@ -1,11 +1,13 @@
 import type {StudyTimeLog} from './study-time';
 import {PracticeTimer} from '../src/core/practice-timer';
+import { applyNodeReviewDecision, applyNodeReviewVote, NodeIdlePause, type NodeHelperSettings } from '../src/core/node-helper';
 import type {LunaModel} from '../../shared/luna-chat';
 import type {StudyAssist} from './study-assist';
-import {isReviewCode} from '../../shared/node-code-review';
+import {applyIndependentReview,isReviewCode,makeCodeReviewPrompt,readCodeAssessment,type CodeAssessment} from '../../shared/node-code-review';
+import {cleanLunaText} from '../../shared/luna-chat';
 import { app, BrowserWindow, ipcMain, screen, shell, type IpcMainInvokeEvent } from 'electron';
 import { execFile, spawn } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { access, readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { nightPlan } from '../../nodejs/src/lib/night-plan';
@@ -61,12 +63,16 @@ export class NodeNight {
   private timer:PracticeTimer|null=null;
   private readonly origin: string;
   private readonly ai: NodeNightAI;
+  private readonly helperReviewCache=new Map<string,{assessment:CodeAssessment;model:string;reason:string}>();
+  private assessmentJournalQueue:Promise<unknown>=Promise.resolve();
   private assistRevision=0;
+  private idlePause = new NodeIdlePause();
 
   constructor(private options: {
     store: Store; studyTime:StudyTimeLog; coursePath: string; preloadRoot: string; englishAI: any;
     isolated: boolean; isAvailable: () => boolean; onStatus: () => void; report: (message: string) => void;
     beforeOffer: () => void; assist?:StudyAssist;
+    helper: () => NodeHelperSettings & {enabled:boolean};
     canOffer?: () => boolean;
     enabled: () => boolean;
     scheduledTime?: () => ClockTime|null|undefined;
@@ -208,16 +214,84 @@ export class NodeNight {
     return value;
   }
 
-  async tick(now: Date, active: boolean) {
+  assistStatus() {
+    if (!this.running || !this.timer || !this.browser || this.browser.isDestroyed() ||
+        (this.phase !== 'learning' && this.phase !== 'editor')) return;
+    const view = this.timer.view(this.options.pauseMinutes());
+    return { sessionId: this.running.id, activeMs: view.activeMs, paused: view.pausedUntil !== undefined, timed: view.timed };
+  }
+
+  private assertAssistSession(sessionId: unknown) {
+    const state = this.assistStatus();
+    if (!state || state.sessionId !== sessionId) throw Error('Заняття змінилося. Онови статус Recall.');
+    return state;
+  }
+
+  assistHelp(text: string, sessionId: unknown) {
+    this.assertAssistSession(sessionId);
+    if (!this.options.helper().enabled || !this.options.helper().hints) throw Error('Підказки AI Helper вимкнено.');
+    const shown = this.options.assist?.nodeHelp(this.browser!, text, () =>
+      this.assistStatus()?.sessionId === sessionId && this.options.helper().enabled);
+    if (!shown) throw Error('Зараз немає вільного вікна підказки.');
+    return { shown };
+  }
+
+  assistTimer(resume: boolean, minutes: number, sessionId: unknown) {
+    const state = this.assertAssistSession(sessionId);
+    if (!state.timed) throw Error('Це заняття без таймера.');
+    this.timer!.pause(resume, minutes);
+    this.invalidateAssist();
+    this.publish();
+    const until = this.timer!.view(this.options.pauseMinutes()).pausedUntil;
+    return {paused:until !== undefined, minutes:until ? Math.ceil((until-Date.now())/60_000) : 0};
+  }
+
+  invalidateAssist() {
+    this.assistRevision++;
+    this.idlePause.cancel();
+    this.options.assist?.cancelNodeVisual();
+    this.options.assist?.clear('node');
+    if (this.running) this.options.assist?.dismissNodeReminder(this.running.id);
+  }
+
+  private checkIdle(now: number, idle: number, available: boolean) {
+    const state = this.assistStatus(), options = this.options.helper();
+    const valid = () => !!state && this.assistStatus()?.sessionId === state.sessionId &&
+      !this.assistStatus()?.paused && this.options.helper().enabled && this.options.helper().reminders;
+    if (!state?.timed || !available || !options.enabled || !options.reminders || !valid()) {
+      this.idlePause.cancel();
+      if(state)this.options.assist?.dismissNodeReminder(state.sessionId);
+      return;
+    }
+    if (idle < 300) {
+      this.idlePause.returned();
+      this.options.assist?.dismissNodeReminder(state.sessionId);
+      return;
+    }
+    if (this.idlePause.expired(now) && options.autoPause) {
+      this.assistTimer(false, this.options.pauseMinutes(), state.sessionId);
+      return;
+    }
+    if (!this.idlePause.due(now, idle)) return;
+    this.options.assist?.nodeReminder(state.sessionId, this.browser!, 'Ти тут? Твоя вправа чекає.',
+      options.autoPause, valid, () => this.idlePause.shown(Date.now(), options.autoPause), action => {
+        if (!valid()) return;
+        if (action === 'pause') this.assistTimer(false, this.options.pauseMinutes(), state.sessionId);
+        if (action !== 'review') this.idlePause.answer(action, Date.now());
+      });
+  }
+
+  async tick(now: Date, active: boolean, idle = 0, available = true) {
     if(this.running&&this.timer){
       const ms=this.timer.tick(now.getTime(),active&&this.phase!=='finished'&&(this.phase==='editor'||!!this.browser?.isFocused()));
       if(!this.preview)this.options.studyTime.add('nodejs',ms);
-      const win=this.browser,run=this.running,section=this.phase;
-      if(active&&win&&!win.isDestroyed()&&(section==='learning'||section==='editor')&&this.options.assist?.captureSource){
+      this.checkIdle(now.getTime(), idle, available);
+      const win=this.browser,run=this.running,section=this.phase,revision=this.assistRevision;
+      const helper=this.options.helper();
+      if(active&&available&&helper.enabled&&helper.hints&&!this.assistStatus()?.paused&&win&&!win.isDestroyed()&&(section==='learning'||section==='editor')&&this.options.assist?.nodeCapture){
         const url=win.webContents.getURL(),id=new URL(url).hash.split('/')[2],lesson=id&&lessonById.get(id);
-        if(lesson)void this.options.assist.external(win,{scope:'node:'+id,revision:String(this.assistRevision),problem:'visual',
-          course:'Node.js',task:lesson.task,detail:'',hint:''},
-          ()=>this.browser===win&&this.running===run&&this.phase===section&&!win.isDestroyed()&&win.webContents.getURL()===url,
+        if(lesson)void this.options.assist.inspectNode(win,run.id+':'+id,lesson.task,helper,
+          ()=>this.browser===win&&this.running===run&&this.phase===section&&this.assistRevision===revision&&!this.assistStatus()?.paused&&!win.isDestroyed()&&win.webContents.getURL()===url,
           ()=>{win.show();win.focus();});
       }
       this.applyDeadline();
@@ -456,6 +530,74 @@ export class NodeNight {
     this.options.onStatus();
   }
 
+  private serializeAssessmentJournal<T>(work:()=>Promise<T>){
+    const next=this.assessmentJournalQueue.catch(()=>undefined).then(work);
+    this.assessmentJournalQueue=next.then(()=>undefined,()=>undefined);
+    return next;
+  }
+
+  private logAssessment(entry:Record<string,unknown>){
+    return this.serializeAssessmentJournal(async()=>{
+      const file='modules/nodejs/assessment-journal.json';
+      const journal=await this.options.store.read<{version:1;entries:Record<string,unknown>[]}>(file,{version:1,entries:[]},value=>{
+        const item=value as {version?:unknown;entries?:unknown};
+        return item?.version===1&&Array.isArray(item.entries)&&item.entries.length<=1000&&item.entries.every(row=>row&&typeof row==='object'&&
+          typeof (row as Record<string,unknown>).checkedAt==='string'&&typeof (row as Record<string,unknown>).lessonId==='string');
+      });
+      await this.options.store.write(file,{version:1,entries:[...journal.entries,entry].slice(-100)});
+    });
+  }
+
+  private assessmentFeedback(lessonId:string,id:string,feedback:'fair'|'unfair'){
+    return this.serializeAssessmentJournal(async()=>{
+      const file='modules/nodejs/assessment-journal.json';
+      const journal=await this.options.store.read<{version:1;entries:Record<string,unknown>[]}>(file,{version:1,entries:[]},value=>{
+        const item=value as {version?:unknown;entries?:unknown};
+        return item?.version===1&&Array.isArray(item.entries)&&item.entries.length<=1000&&item.entries.every(row=>row&&typeof row==='object'&&
+          typeof (row as Record<string,unknown>).checkedAt==='string'&&typeof (row as Record<string,unknown>).lessonId==='string');
+      });
+      const updated=applyNodeReviewVote(journal.entries,lessonId,id,feedback);
+      await this.options.store.write(file,{version:1,entries:updated.entries});
+      return {feedback,fair:updated.fair,unfair:updated.unfair};
+    });
+  }
+
+  private assessmentApply(lessonId:string,id:string){
+    return this.serializeAssessmentJournal(async()=>{
+      const file='modules/nodejs/assessment-journal.json';
+      const journal=await this.options.store.read<{version:1;entries:Record<string,unknown>[]}>(file,{version:1,entries:[]},value=>{
+        const item=value as {version?:unknown;entries?:unknown};
+        return item?.version===1&&Array.isArray(item.entries)&&item.entries.length<=1000&&item.entries.every(row=>row&&typeof row==='object'&&
+          typeof (row as Record<string,unknown>).checkedAt==='string'&&typeof (row as Record<string,unknown>).lessonId==='string');
+      });
+      const entries=applyNodeReviewDecision(journal.entries,lessonId,id);
+      await this.options.store.write(file,{version:1,entries});
+      const entry=entries.find(row=>row.id===id&&row.lessonId===lessonId);
+      return {score:entry?.finalScore};
+    });
+  }
+
+  private async disputedReviewHistory(lessonId:string,keys:string[]){
+    const file='modules/nodejs/assessment-journal.json';
+    const journal=await this.options.store.read<{version:1;entries:Record<string,unknown>[]}>(file,{version:1,entries:[]},value=>{
+      const item=value as {version?:unknown;entries?:unknown};
+      return item?.version===1&&Array.isArray(item.entries)&&item.entries.length<=1000&&item.entries.every(row=>row&&typeof row==='object'&&
+        typeof (row as Record<string,unknown>).checkedAt==='string'&&typeof (row as Record<string,unknown>).lessonId==='string');
+    });
+    return journal.entries.filter(entry=>entry.lessonId===lessonId&&entry.feedback==='unfair').slice(-3).map(entry=>{
+      const primary=entry.primary&&typeof entry.primary==='object'?entry.primary as Record<string,unknown>:{};
+      const findings=Array.isArray(primary.findings)?primary.findings.slice(0,3).flatMap(raw=>{
+        if(!raw||typeof raw!=='object')return [];
+        const item=raw as Record<string,unknown>;
+        if(typeof item.severity!=='string'||typeof item.explanation!=='string')return [];
+        const location=item.location&&typeof item.location==='object'?item.location as Record<string,unknown>:{};
+        return [{severity:item.severity.slice(0,20),line:Number.isInteger(location.line)?Number(location.line):null,
+          explanation:cleanLunaText(item.explanation,220,keys)}];
+      }):[];
+      return {summary:cleanLunaText(typeof primary.summary==='string'?primary.summary:'',240,keys),findings};
+    });
+  }
+
   private async refresh() {
     const run = this.running;
     if (!run || run.endedAt) return;
@@ -526,6 +668,8 @@ export class NodeNight {
   stop(outcome: NightRun['outcome'] = 'interrupted') {
     if (this.loadTimer) clearTimeout(this.loadTimer);
     this.loadTimer = null;
+    this.invalidateAssist();
+    this.idlePause = new NodeIdlePause();
     this.timer=null;
     this.releaseScreens();
     const run = this.running;
@@ -552,7 +696,8 @@ export class NodeNight {
     if (!run || !this.browser || !this.course) throw Error('Нічна сесія закрита.');
     this.applyDeadline();
     if(action==='pause'||action==='resume'){
-      if(this.phase==='learning'&&this.timer){this.timer.pause(action==='resume',this.options.pauseMinutes());this.publish();}
+      const state = this.assistStatus();
+      if (state?.timed) this.assistTimer(action === 'resume', this.options.pauseMinutes(), state.sessionId);
       return;
     }
     if (action === 'editor') {
@@ -620,7 +765,7 @@ export class NodeNight {
       this.site(event);
       const win=this.browser,run=this.running,lessonId=new URL(event.senderFrame!.url).hash.split('/')[2];
       const lesson=lessonById.get(lessonId??'');
-      if(!win||!run||!lesson||typeof input!=='string'||input.length>4000)return;
+      if(!win||!run||!lesson||typeof input!=='string'||input.length>4000||!this.options.helper().hints||this.assistStatus()?.paused)return;
       const failure=input.replace(/\u001b\[[0-9;]*m/g,'').split(/\r?\n/).find(line=>/^(?:\s*(?:not ok\b|✖|AssertionError|TypeError|ReferenceError|SyntaxError))/i.test(line));
       if(!failure){this.options.assist?.clear('node');return;}
       this.options.assist?.observe('node',{scope:'node:'+lessonId,revision:input,problem:failure.slice(0,140),course:'Node.js',task:lesson.task,
@@ -638,10 +783,49 @@ export class NodeNight {
       }
       if (this.preview || this.options.isolated) throw Error('Оцінювання коду доступне у звичайній сесії Node.js.');
       const win=this.browser,run=this.running,revision=this.assistRevision;
-      const result=await this.ai.review(input.code,lesson);
+      const helper=this.options.helper();
+      const keys=Object.values(this.options.englishAI.config().keys??{}).filter((key:unknown):key is string=>typeof key==='string');
+      const reviewHistory=helper.instructions?await this.disputedReviewHistory(visibleLesson,keys):[];
+      const reviewPrompt=this.ai.reviewPrompt(input.code,lesson,reviewHistory);
+      const primary=await this.ai.review(input.code,lesson,reviewHistory);
+      let result=primary,secondTrace:Record<string,unknown>|undefined;
+      if(result.score!==null&&helper.enabled&&helper.secondReview&&this.options.assist){
+        const cacheKey=createHash('sha256').update(JSON.stringify([visibleLesson,input.code,result.score,result.findings,helper.senior,helper.effort,helper.paid])).digest('hex');
+        let independent=this.helperReviewCache.get(cacheKey);
+        if(!independent){
+          const controller=new AbortController();
+          try{
+            const system=reviewPrompt.system+' This is an independent second review. Recheck the code against the exact task and criteria; do not accept the first assessment automatically. Correct unsupported findings and add any important omitted defect only when you can cite its exact code line and criterion. Keep the same JSON fields and add a short Ukrainian reason field explaining the score change or agreement.';
+            const data={taskAndCode:JSON.parse(reviewPrompt.user),firstAssessment:{score:result.score,summary:result.summary,findings:result.findings}};
+            secondTrace={system,user:data,requestedModel:helper.senior,effort:helper.effort};
+            const response=await this.options.assist.nodeModel().request(helper,'senior',
+              system,data,
+              controller.signal,undefined,1800);
+            if(response?.value.assessable===true){
+              const assessment=readCodeAssessment(response.value,input.code,keys);
+              const reason=cleanLunaText(typeof response.value.reason==='string'?response.value.reason:assessment.summary,320,keys);
+              if(assessment.score!==null){
+                independent={assessment,model:response.model,reason};
+                secondTrace={...secondTrace,response:{score:assessment.score,summary:assessment.summary,findings:assessment.findings,reason},model:response.model};
+                this.helperReviewCache.set(cacheKey,independent);
+                if(this.helperReviewCache.size>64)this.helperReviewCache.delete(this.helperReviewCache.keys().next().value!);
+              }
+            }
+          }catch(error){secondTrace={...secondTrace,error:error instanceof Error?error.message.slice(0,240):'second review failed'};}
+        }
+        if(independent){
+          if(!secondTrace)secondTrace={cached:true,model:independent.model,response:{score:independent.assessment.score,summary:independent.assessment.summary,findings:independent.assessment.findings,reason:independent.reason}};
+          result=applyIndependentReview(result,independent.assessment,independent.model,independent.reason,helper.applyReview);
+        }
+      }
+      const auditId=randomUUID();
+      const auditSaved=await this.logAssessment({id:auditId,checkedAt:new Date().toISOString(),lessonId:visibleLesson,task:lesson.task,answer:input.code,
+        primary:{system:reviewPrompt.system,user:JSON.parse(reviewPrompt.user),score:primary.score,summary:primary.summary,findings:primary.findings,model:this.ai.selectedModel(),cached:primary.cached===true},
+        second:secondTrace??null,finalScore:result.score,adjustment:result.reviewAdjustment??null}).then(()=>true).catch(()=>false);
+      if(auditSaved)result={...result,auditId};
       const issue=result.findings.find((finding:any)=>finding.deduction>0&&finding.location);
       if(revision!==this.assistRevision)return result;
-      if(win&&issue?.location){
+      if(win&&issue?.location&&this.options.helper().hints&&!this.assistStatus()?.paused){
         const line:number=issue.location.line;
         this.options.assist?.observe('node',{scope:'node:'+visibleLesson,revision:input.code,problem:issue.severity+':'+line,course:'Node.js',
           task:lesson.task,detail:issue.explanation,hint:'Глянь рядок '+line+'. Простеж, яке значення сюди приходить у випадку, що не відповідає умові.'},win,
@@ -649,6 +833,23 @@ export class NodeNight {
           ()=>win.webContents.send('recall:node-assist-target',{line}));
       }else this.options.assist?.clear('node');
       return result;
+    });
+    ipcMain.handle('recall:node-review-feedback',(event,input:unknown)=>{
+      this.site(event);
+      const entry=input as {auditId?:unknown;feedback?:unknown;lessonId?:unknown};
+      const visibleLesson=new URL(event.senderFrame!.url).hash.split('/')[2];
+      if(!this.running||typeof entry?.auditId!=='string'||!/^[a-f0-9-]{36}$/i.test(entry.auditId)||
+        (entry.feedback!=='fair'&&entry.feedback!=='unfair')||entry.lessonId!==visibleLesson)
+        throw Error('Не вдалося прив’язати відгук до цієї перевірки.');
+      return this.assessmentFeedback(visibleLesson,entry.auditId,entry.feedback);
+    });
+    ipcMain.handle('recall:node-review-apply',(event,input:unknown)=>{
+      this.site(event);
+      const entry=input as {auditId?:unknown;lessonId?:unknown};
+      const visibleLesson=new URL(event.senderFrame!.url).hash.split('/')[2];
+      if(!this.running||typeof entry?.auditId!=='string'||!/^[a-f0-9-]{36}$/i.test(entry.auditId)||entry.lessonId!==visibleLesson)
+        throw Error('Не вдалося прив’язати рішення до цієї перевірки.');
+      return this.assessmentApply(visibleLesson,entry.auditId);
     });
     ipcMain.handle('recall:node-ask', async (event, input) => {
       this.site(event);
@@ -663,7 +864,7 @@ export class NodeNight {
       const context = await this.request('context?lesson=' + encodeURIComponent(lesson) + '&section=' + input.section);
       const plan = this.running.steps.map(step => step.lesson + ': ' + step.title).join(' → ');
       if(this.preview)return {answer:'Демо Luna. Скористайся підказками до поточного завдання та перевір один приклад.',provider:'demo',model:this.ai.selectedModel()};
-      return this.ai.ask(input.question, input.code, context, plan, lesson, input.btw === true, input.luna);
+      return this.ai.ask(input.question, input.code, context, plan, lesson, input.btw === true, input.luna, this.options.helper().adaptive);
     });
     app.on('before-quit', () => this.closeInvitation());
   }

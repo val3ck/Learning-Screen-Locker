@@ -3,8 +3,8 @@ import {createServer,type Server} from 'node:http';
 
 export const recallTools=[
   {name:'recall_status',description:'Read the active Recall course and timer state.',inputSchema:{type:'object',additionalProperties:false}},
-  {name:'recall_timer',description:'Pause the active English or SQL timer for 1–20 minutes, or resume it.',inputSchema:{type:'object',properties:{action:{enum:['pause','resume']},minutes:{type:'integer',minimum:1,maximum:20}},required:['action'],additionalProperties:false}},
-  {name:'recall_show_help',description:'Place a plain-text explanation and a Go to answer button on the current Recall page.',inputSchema:{type:'object',properties:{text:{type:'string',maxLength:1200}},required:['text'],additionalProperties:false}},
+  {name:'recall_timer',description:'Pause the active Recall lesson for 1–20 minutes, or resume it. Use the sessionId from recall_status for Node.js.',inputSchema:{type:'object',properties:{action:{enum:['pause','resume']},minutes:{type:'integer',minimum:1,maximum:20},sessionId:{type:'string',maxLength:100}},required:['action'],additionalProperties:false}},
+  {name:'recall_show_help',description:'Place a plain-text explanation and a Go to answer button on the current Recall page.',inputSchema:{type:'object',properties:{text:{type:'string',maxLength:1200},sessionId:{type:'string',maxLength:100}},required:['text'],additionalProperties:false}},
 ] as const;
 
 export class RecallMcp {

@@ -4,7 +4,7 @@ import { ArrowDown, ArrowDownToLine, ArrowLeft, ArrowRight, ArrowUp, ArrowUpRigh
 import { lessons, modules, lessonBodies, lessonById, moduleById, prerequisitesFor } from './content/course';
 import type { CourseModule, Lesson, Quiz, Track } from './content/schema';
 import { buildSession } from './lib/session';
-import { canComplete, completeLesson, dueReviews, freshProgress, getLessonProgress, isComplete, isUnlocked, nextLesson, parseProgress, passedCodeReview, progressSummary, readProgress, requiredPracticeChecks, reviewLesson, STORAGE_KEY, updateLesson, type Progress, type Step } from './lib/progress';
+import { canComplete, completeLesson, currentCodeReview, dueReviews, freshProgress, getLessonProgress, isComplete, isUnlocked, nextLesson, parseProgress, passedCodeReview, progressSummary, readProgress, requiredPracticeChecks, recordCodeReview, reviewLesson, STORAGE_KEY, updateLesson, type Progress, type Step } from './lib/progress';
 import { downloadBlob, downloadLab, labTestCases, learnerWritesTests } from './lib/labs';
 import { useProgressSync } from './lib/progress-sync';
 import { NightPanel, useNightView } from './NightPanel';
@@ -169,6 +169,7 @@ function LessonView({ lesson, progress, change, practiceOnly, nightSection, noti
   const move = (value: Step) => { change(p => updateLesson(p, lesson.id, { step: value })); document.getElementById('lesson-content')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
   const ownTests = learnerWritesTests(lesson);
   const needed = requiredPracticeChecks(lesson);
+  const reviewScore = currentCodeReview(state)?.score;
   const reviewPassed = passedCodeReview(state);
   const ready = canComplete(progress, lesson);
   function finish() {
@@ -189,7 +190,7 @@ function LessonView({ lesson, progress, change, practiceOnly, nightSection, noti
     </label>)}</div>
     <p className="muted small">Перевір свій код і познач будь-які {needed} виконані критерії.</p>
     {!completed && <p className="muted small">
-      Остання оцінка коду · {state.codeReview?.score != null ? `${state.codeReview.score}/100` : 'ще немає бала'}. Для завершення потрібно {NODE_REVIEW_PASS}/100.
+      Остання оцінка коду · {reviewScore != null ? `${reviewScore}/100` : 'ще немає бала'}. Для завершення потрібно {NODE_REVIEW_PASS}/100.
     </p>}
     {completed ? <p>Урок завершено.</p> : <>
       <button className="button primary" disabled={!ready} onClick={finish}><CheckCheck size={18} />Завершити урок</button>
@@ -214,9 +215,9 @@ function LessonView({ lesson, progress, change, practiceOnly, nightSection, noti
           <CodeBlock><code>{lesson.lab.files?.[lesson.lab.refactor.file]}</code></CodeBlock>
         </section>}
         <button className="button secondary" type="button" onClick={onReviewCode}>Рев’ю коду з Luna</button>{practiceChecklist}<div className="extension-box"><h3><GitBranch size={18} />Самостійне поглиблення</h3><p>Додаткові задачі для закріплення та портфоліо. Плануй кілька сесій.</p><ol>{lesson.extensions.map(s => <li key={s}>{s}</li>)}</ol></div><button className="button secondary" onClick={() => move('check')}>Відкрити додатковий квіз<ArrowRight size={17} /></button></>}
-        <div hidden={step !== 'check'}><div className="check-intro"><span className="eyebrow"><ListChecks size={16} />ЗАКРІПЛЕННЯ</span><h2>Перетвори результат на навичку.</h2><p>Перевір свій код і за бажанням пройди короткий квіз.</p></div>{step === 'check' && practiceChecklist}<CodeReview key={lesson.id} lesson={lesson.id} onAssessment={score =>
-          change(p => updateLesson(p, lesson.id, { codeReview: { score, checkedAt: new Date().toISOString() } }))
-        } />{step === 'check' && <><QuizCard key={lesson.id} quiz={lesson.quiz} passed={state.quizPassed} onPass={() => change(p => updateLesson(p, lesson.id, { quizPassed: true }))} /><div className="review-questions"><h3>Поясни своїми словами</h3><ul>{lesson.reviewQuestions.map(q => <li key={q}>{q}</li>)}</ul></div>{completed ? <div className="lesson-complete recall-result"><CircleCheck size={27} /><div><h3>Цей крок пройдено.</h3><p>Повертайся до практики та розбору, коли знадобиться.</p></div>{next && <a className="button primary" href={href(next.id)}>Далі<ArrowRight size={16} /></a>}</div> : null}</>}</div>
+        <div hidden={step !== 'check'}><div className="check-intro"><span className="eyebrow"><ListChecks size={16} />ЗАКРІПЛЕННЯ</span><h2>Перетвори результат на навичку.</h2><p>Перевір свій код і за бажанням пройди короткий квіз.</p></div>{step === 'check' && practiceChecklist}<CodeReview key={lesson.id} lesson={lesson.id}
+          onDraft={codeDraftId => change(p => updateLesson(p, lesson.id, { codeDraftId }))}
+          onAssessment={evidence => change(p => recordCodeReview(p, lesson.id, evidence))} />{step === 'check' && <><QuizCard key={lesson.id} quiz={lesson.quiz} passed={state.quizPassed} onPass={() => change(p => updateLesson(p, lesson.id, { quizPassed: true }))} /><div className="review-questions"><h3>Поясни своїми словами</h3><ul>{lesson.reviewQuestions.map(q => <li key={q}>{q}</li>)}</ul></div>{completed ? <div className="lesson-complete recall-result"><CircleCheck size={27} /><div><h3>Цей крок пройдено.</h3><p>Повертайся до практики та розбору, коли знадобиться.</p></div>{next && <a className="button primary" href={href(next.id)}>Далі<ArrowRight size={16} /></a>}</div> : null}</>}</div>
       </section></div><aside className="lesson-aside"><div className="lesson-outline"><div className="eyebrow muted">ТВІЙ КРОК</div><h3>Зрозумій → застосуй</h3>{([{ id: 'lecture', title: 'Лекція', detail: `${lesson.lectureMinutes} хв`, done: state.read }, { id: 'practice', title: 'Практика', detail: `${lesson.practiceMinutes} хв`, done: state.checks.length >= needed }, { id: 'check', title: 'Перевірка', detail: `від ${NODE_REVIEW_PASS}/100 за код`, done: completed || reviewPassed }] as const).map((s, i) => <button key={s.id} className={step === s.id ? 'active' : ''} onClick={() => move(s.id)}><span>{s.done ? <Check size={14} /> : i + 1}</span><div><b>{s.title}</b><small>{s.detail}</small></div><ChevronRight size={15} /></button>)}</div><label className="notes-label"><span><FileCode2 size={17} />Мої нотатки</span><textarea value={state.notes} maxLength={20000} onChange={e => change(p => updateLesson(p, lesson.id, { notes: e.target.value }))} placeholder="Що стало зрозумілим? Що ще варто перевірити?" rows={7} /><small>Зберігаються автоматично в цьому браузері.</small></label><div className="quiet-note"><ShieldCheck size={18} /><p>Помилка — матеріал для наступної спроби. Користуйся підказками й повертайся до прикладів.</p></div></aside></div>
   </div>;
 }
