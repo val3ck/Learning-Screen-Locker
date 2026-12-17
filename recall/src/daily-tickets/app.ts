@@ -76,7 +76,7 @@ function render(){
     </section>
     ${ticket?`<section class="panel ticket-task">
       <div class="meta">${ticket.historical?'Історична задача · окрема папка':'Навчальний тікет від ШІ'}</div>
-      <h2>${escape(ticket.title)}</h2><p>${escape(ticket.description)}</p>
+      <h2 data-ai-target="prompt">${escape(ticket.title)}</h2><p>${escape(ticket.description)}</p>
       <h3>Що має працювати</h3><ul>${ticket.checks.map(check=>`<li>${escape(check)}</li>`).join('')}</ul>
       <div class="actions">${button('folder','Робоча папка ↗')}${ticket.historical?button('project-folder','Моя основна копія ↗'):''}
       ${chat?button('show-chat','Запитати Luna'):''}</div>
@@ -97,7 +97,7 @@ test('${ticket.id}', async () => {
       <div class="actions">${result?.report.passed?'':button('check','Перевірити',undefined,'primary')}
         ${result?.report.passed&&ticket.historical?button('source','Порівняти з виправленням авторів ↗','solution'):''}
         ${ticket.historical&&ticket.historical.issue!==ticket.historical.pull?button('source','Початковий тікет ↗','issue'):''}</div>
-      ${result?`<section class="ticket-report"><h3>${result.report.passed?(result.assisted?'Зараховано з допомогою':'Зараховано'):'Результат перевірки'}</h3>
+      ${result?`<section class="ticket-report" data-ai-target="feedback"><h3>${result.report.passed?(result.assisted?'Зараховано з допомогою':'Зараховано'):'Результат перевірки'}</h3>
         ${result.report.rows.map(row=>`<details ${row.ok?'':'open'}><summary>${row.ok?'✓':'○'} ${escape(row.label)}</summary>
          <pre>${escape(row.detail)}</pre></details>`).join('')}</section>`:''}
     </section>`:''}

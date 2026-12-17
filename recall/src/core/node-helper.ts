@@ -82,12 +82,14 @@ export class NodeIdlePause {
 
   cancel() { this.until = undefined; }
 
+  paused() { this.until = undefined; this.warned = true; }
+
   returned() {
     this.cancel();
     this.warned = false;
   }
 
-  answer(kind: 'open' | 'close' | 'snooze' | 'mute' | 'pause', now: number) {
+  answer(kind: 'open' | 'close' | 'snooze' | 'mute' | 'pause' | 'review', now: number) {
     this.cancel();
     if (kind === 'mute') this.muted = true;
     if (kind === 'snooze') {

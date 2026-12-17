@@ -7,6 +7,7 @@ import {TicketWorkspace} from './ticket-workspace';
 import {liveSuggestions,pullForm,recheckIssue,refreshLive,takeLive,verifyFork} from './ticket-github';
 import type {Store} from './store';
 import type {StudyTimeLog} from './study-time';
+import type {ExerciseContext} from '../src/core/study-assist';
 
 const file='modules/tickets/progress.json';
 const initial:TicketState={version:1,series:[ticketProjects[0].id],results:{},assisted:[],elapsed:0,extended:false};
@@ -29,11 +30,12 @@ export class DailyTicketsWindow {
   private lastSave=0;
   private invitation?:Notification;
   private asking=false;
+  private assistPauseUntil=0;
 
   constructor(private options:{
     store:Store;studyTime:StudyTimeLog;preloadRoot:string;enabled:()=>boolean;
     minutes:()=>number|null;start:()=>ClockTime|null;canInvite:()=>boolean;
-    updated:()=>void;chat:(value:unknown)=>Promise<unknown>;preferences:(value?:unknown)=>Promise<unknown>;
+    updated:()=>void;chat:(value:unknown)=>Promise<unknown>;preferences:(value?:unknown)=>Promise<unknown>;assistContext?:(context:ExerciseContext)=>void;assistContextEnabled?:()=>boolean;
   }){
     this.workspace=new TicketWorkspace(path.join(options.store.root,'ticket-workspaces'));
   }
@@ -43,6 +45,16 @@ export class DailyTicketsWindow {
       total:ticketProjects.reduce((sum,p)=>sum+p.tickets.length,0)};
   }
   get highlights(){return ticketProjects.flatMap(p=>p.tickets).filter(t=>this.state.results[t.id]?.report.passed).map(t=>t.title).slice(-3);}
+  assistStatus(){
+    const win=this.win,active=this.state.active;
+    if(!win||win.isDestroyed()||!active)return;
+    return {course:'Daily Tickets',sessionId:'ticket-'+active.project+'-'+active.ticket,active:true,activeMs:this.state.elapsed,paused:Date.now()<this.assistPauseUntil,timed:false,ticketId:active.ticket};
+  }
+  assistWindow(){return this.win&&!this.win.isDestroyed()?this.win:null;}
+  setAssistContextEnabled(enabled:boolean){const win=this.win;if(win&&!win.isDestroyed())win.webContents.send('recall:assist-context-enabled',enabled);}
+  assistPause(minutes=5){if(!this.assistStatus())throw Error('Немає активного тікета.');this.assistPauseUntil=Date.now()+minutes*60_000;this.clock.reset();return this.assistStatus();}
+  assistResume(){if(!this.assistStatus())throw Error('Немає активного тікета.');this.assistPauseUntil=0;this.clock.reset();return this.assistStatus();}
+  assistFocus(){const win=this.assistWindow();if(!win)throw Error('Вікно тікета недоступне.');if(win.isMinimized())win.restore();win.show();win.focus();}
   private project(){return ticketProjects.find(p=>p.id===this.state.series.at(-1))!;}
   private current(){
     const project=this.project();
@@ -54,7 +66,13 @@ export class DailyTicketsWindow {
     ipcMain.handle('recall:daily-tickets',async(event,action:unknown,value:unknown)=>{
       if(event.sender!==this.win?.webContents||event.senderFrame!==event.sender.mainFrame||!this.options.enabled())
         throw Error('Відкрий щоденні тікети в Recall.');
+      if(action==='assist-context'&&!this.options.assistContextEnabled?.())return {saved:false};
       if(action==='view') return this.view();
+      if(action==='assist-context'){
+        const c=value as any,{project,ticket}=this.current();if(!c||typeof c!=='object'||!ticket||typeof c.lessonId!=='string'||c.lessonId!==project.id||typeof c.taskId!=='string'||c.taskId!==ticket.id||
+          typeof c.scope!=='string'||c.scope.length>220||typeof c.prompt!=='string'||c.prompt.length>6000||typeof c.answer!=='string'||c.answer.length>12000)throw Error('Некоректний контекст тікета.');
+        this.options.assistContext?.({course:'Daily Tickets',lessonId:project.id,lessonTitle:ticket.title,taskId:ticket.id,scope:c.scope,prompt:c.prompt,answer:c.answer,previousAttempts:Array.isArray(c.previousAttempts)?c.previousAttempts.slice(-5):[]});return {saved:true};
+      }
       if(action==='preferences')return this.options.preferences(value);
       if(action==='live-search'){
         const project=this.project();
@@ -99,6 +117,8 @@ export class DailyTicketsWindow {
         throw Error('Спочатку заверши поточний тікет.');
       await this.workspace.prepare(project,next);
       this.state.active={project:project.id,ticket:next.id};
+      this.options.assistContext?.({course:'Daily Tickets',lessonId:project.id,lessonTitle:next.title,taskId:next.id,scope:'ticket:'+project.id+':'+next.id,
+        prompt:next.description,answer:'',previousAttempts:[]});
     }else if(action==='folder'&&ticket){
       await this.openFolder(this.workspace.folder(project,ticket));
       return;
@@ -106,10 +126,16 @@ export class DailyTicketsWindow {
       await this.openFolder(this.workspace.folder(project));
       return;
     }else if(action==='check'&&ticket){
+      const previous=this.state.results[ticket.id];
       const earlier=ticket.historical?[]:project.tickets.slice(0,project.tickets.indexOf(ticket)).filter(t=>!t.historical);
       const report=await this.workspace.check(project,ticket,earlier);
       if(!this.state.results[ticket.id]?.report.passed||report.passed)
         this.state.results[ticket.id]={report,assisted:this.state.assisted.includes(ticket.id),at:new Date().toISOString()};
+      const failed=report.rows.find(row=>!row.ok);
+      this.options.assistContext?.({course:'Daily Tickets',lessonId:project.id,lessonTitle:ticket.title,taskId:ticket.id,scope:'ticket:'+project.id+':'+ticket.id,
+        prompt:ticket.description,answer:report.rows.map(row=>`${row.label}: ${row.detail}`).join('\n').slice(0,12000),
+        previousAttempts:previous?[{at:new Date().toISOString(),status:previous.report.passed?'passed':'failed',summary:previous.report.rows.map(row=>`${row.label}: ${row.ok?'ok':'failed'}`).join('; ').slice(0,500)}]:[],
+        checkResult:{passed:report.passed,summary:report.passed?'Ticket tests passed.':failed?.detail||'One or more ticket checks failed.',problem:failed?.label}});
     }else if(action==='next-series'){
       if(project.tickets.some(t=>!this.state.results[t.id]?.report.passed))throw Error('У цій серії ще є тікети.');
       const remaining=ticketProjects.filter(p=>!this.state.series.includes(p.id));
@@ -193,13 +219,14 @@ export class DailyTicketsWindow {
       void this.save().catch(()=>{});
       void this.options.studyTime.checkpoint(Date.now(),true).catch(()=>{});
     });
-    try{await win.loadURL(new URL('daily-tickets.html',process.env.RECALL_DEV_URL||'recall://app/').href);if(!win.isDestroyed())win.show();}
+    try{await win.loadURL(new URL('daily-tickets.html',process.env.RECALL_DEV_URL||'recall://app/').href);if(!win.isDestroyed()){win.webContents.send('recall:assist-context-enabled',this.options.assistContextEnabled?.()===true);win.show();}}
     catch(error){if(!win.isDestroyed())win.destroy();throw error;}
   }
   tick(now:Date,active:boolean){
     const today=kyivDayKey(now),start=this.options.start();
     const minuteLimit=this.options.minutes();
-    const studying=active&&!!this.win?.isVisible()&&!!this.state.active&&
+    if(this.assistPauseUntil&&now.getTime()>=this.assistPauseUntil){this.assistPauseUntil=0;this.clock.reset();}
+    const studying=active&&now.getTime()>=this.assistPauseUntil&&!!this.win?.isVisible()&&!!this.state.active&&
       (minuteLimit===null||this.state.extended||this.state.elapsed<minuteLimit*60_000);
     const elapsed=this.clock.sample(performance.now(),studying);
     if(elapsed){

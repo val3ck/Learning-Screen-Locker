@@ -23,7 +23,7 @@ try{
   const page=await app.firstWindow({timeout:60000});page.on('pageerror',error=>errors.push(error.message));page.on('console',message=>{if(message.type()==='error')console.log('BROWSER:',message.text());});
   await page.getByRole('button',{name:'Потренуватися зараз'}).waitFor();
   await page.screenshot({path:'artifacts/home.png',fullPage:true});
-  await page.getByRole('button',{name:'Історія повторень'}).click();await page.getByRole('heading',{name:'Повернення до знань.'}).waitFor();
+  await page.getByRole('button',{name:'Історія повторень'}).click();await page.getByRole('heading',{name:'Навчальна статистика'}).waitFor();
   await page.screenshot({path:'artifacts/statistics.png',fullPage:true});
   await page.getByRole('button',{name:'Сьогодні',exact:false}).click();
   await page.getByRole('button',{name:'Налаштування'}).click();

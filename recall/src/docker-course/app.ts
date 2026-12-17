@@ -95,7 +95,7 @@ function renderHome(value: DockerProgress) {
 function renderReport(report: DockerReport | undefined, day: DockerDay) {
   if (!report) return '';
   const next = day + 1;
-  return `<div id="report" class="report ${report.passed?'pass':'retry'}" tabindex="-1" role="status">
+  return `<div id="report" class="report ${report.passed?'pass':'retry'}" data-ai-target="feedback" tabindex="-1" role="status">
       <h3>${report.passed?'Вправу зараховано':'Ще є що перевірити'}</h3>
       <ul>${report.checks.map(item=>`<li><strong>${item.passed?'✓':'○'} ${escape(item.label)}</strong><p>${escape(item.detail)}</p></li>`).join('')}</ul>
     </div>
@@ -109,7 +109,7 @@ function renderLesson(value: DockerProgress, day: DockerDay) {
     ${dockerDays.map((_,i)=>`<button class="secondary" type="button" data-day="${i+1}" ${day===i+1?'aria-current="step"':''} ${(i>0&&!value.completed[i as DockerDay])||pending?'disabled':''}>День ${i+1}${value.completed[(i+1) as DockerDay]?' ✓':''}</button>`).join('')}
   </nav>
   <section class="lesson-intro recall-block"><p class="meta">${escape(focus)} · ${dockerMinutes} хв</p><h1 tabindex="-1">${escape(title)}</h1>
-    <p>${escape(lesson.task)}</p></section>
+    <p data-ai-target="prompt">${escape(lesson.task)}</p></section>
   <section class="panel work">
     <h2>${recallIcon('terminal')} Папка проєкту</h2>
     <p>У дистрибутиві <strong>${escape(value.distro!)}</strong> перейди в папку вправи. Виконай <code>ls</code> і знайди <code>server.mjs</code> та <code>message.txt</code>.</p>
@@ -126,7 +126,7 @@ function renderLesson(value: DockerProgress, day: DockerDay) {
     <h2>${recallIcon('check')} Перевір результат</h2>
     ${day===3?`<p>Назва твого навчального бронювання</p>${code(value.booking)}`:''}
     <div class="controls"><button type="button" data-site class="secondary">Відкрити сервіс ↗</button>
-    <button type="button" data-check ${pending?'disabled':''}>Перевірити</button></div>
+    <button type="button" data-check data-ai-target="check" ${pending?'disabled':''}>Перевірити</button></div>
     <p id="notice" role="status">${escape(pending || warning)}</p>
     ${renderReport(value.reports[day],day)}
     <details><summary>Що робити, якщо застряг</summary><p>${escape(lesson.diagnosis)}</p></details>

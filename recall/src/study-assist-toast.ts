@@ -35,8 +35,9 @@ void api.message().then(message=>{
   else who.textContent='◈ Recall';
   byId('course').textContent=message.course;
   byId('message').textContent=message.text;
-  byId('open').hidden=!!message.preview;
-  if(message.reminder)byId('open').textContent='Повернутися';
+  byId('open').hidden=!!message.preview||!message.target&&!message.reminder;
+  if(message.target)byId('open').textContent='Показати місце';
+  else if(message.reminder)byId('open').textContent='Повернутися';
   byId('snooze').hidden=byId('reply').hidden=!message.reminder;
   if(message.countdown){
     const countdown=byId('countdown');

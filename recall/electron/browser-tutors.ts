@@ -1,6 +1,7 @@
 import type {StudyTimeLog} from './study-time';
 import {PracticeTimer} from '../src/core/practice-timer';
 import {BrowserWindow,WebContentsView,ipcMain,screen} from 'electron';
+import {randomUUID} from 'node:crypto';
 import {spawn,type ChildProcess} from 'node:child_process';
 import {readFile} from 'node:fs/promises';
 import path from 'node:path';
@@ -11,6 +12,7 @@ import type {Store} from './store';
 import {clockDue,kyivDayKey,type ClockTime} from '../src/core/calendar';
 import {SNOOZE_MS} from '../src/core/scheduler';
 import type {TrackMode} from '../src/core/tracks';
+import type {AssistTarget,ExerciseContext} from '../src/core/study-assist';
 
 export const BROWSER_TUTORS=['git','vim','linux'] as const;
 export type BrowserTutorId=typeof BROWSER_TUTORS[number];
@@ -21,7 +23,7 @@ type Offer={day:string;offered:boolean;snoozedUntil?:number};
 type Schedule={version:1;offers:Partial<Record<BrowserTutorId,Offer>>};
 type ChatContext={id:string;text:string};
 type LinuxChat={origin:string;window?:BrowserWindow;context?:ChatContext;loading?:Promise<void>};
-type Session={tutor:Tutor;window:BrowserWindow;site:WebContentsView;timer:PracticeTimer;closing:boolean;ready:boolean;terminal?:LinuxTerminalFocus;linuxChat?:LinuxChat};
+type Session={id:string;tutor:Tutor;window:BrowserWindow;site:WebContentsView;timer:PracticeTimer;closing:boolean;ready:boolean;terminal?:LinuxTerminalFocus;linuxChat?:LinuxChat};
 const file='schedules/browser-tutors.json';
 const page='recall://app/browser-tutor.html';
 const validOffer=(o:Offer)=>o&&/^\d{4}-\d{2}-\d{2}$/.test(o.day)&&typeof o.offered==='boolean'&&
@@ -45,6 +47,7 @@ export class BrowserTutors {
     chatPreferences:(id:BrowserTutorId,value?:unknown)=>Promise<unknown>;
     pauseMinutes:()=>number;duration:(id:BrowserTutorId)=>number;startTime:(id:BrowserTutorId)=>ClockTime|null;
     enabled:(id:BrowserTutorId)=>boolean;isAvailable:()=>boolean;beforeStart:()=>void;update:()=>void;warn:(message:string)=>void;
+    assistContext?:(context:ExerciseContext)=>void;assistContextEnabled?:()=>boolean;
   }){}
 
   get busy(){return this.launching||!!this.session||!!this.invitation;}
@@ -69,6 +72,16 @@ export class BrowserTutors {
       if(!run||!this.isTutorSender(run,event)||run.closing)
         throw Error('Відкрий тренажер у Recall.');
       return this.options.chatPreferences(run.tutor.id,value);
+    });
+    ipcMain.handle('recall:tutor-assist-context',(event,value:unknown)=>{
+      const run=this.session;if(!run||!this.isTutorSender(run,event)||event.sender!==run.site.webContents||!run.ready||run.closing)throw Error('Відкрий активну вправу в Recall.');
+      if(!this.options.assistContextEnabled?.())return {saved:false};
+      const c=value as any;if(!c||typeof c!=='object'||Array.isArray(c)||typeof c.lessonId!=='string'||c.lessonId.length>120||typeof c.taskId!=='string'||c.taskId.length>120||
+        typeof c.scope!=='string'||c.scope.length>220||typeof c.prompt!=='string'||c.prompt.length>6000||typeof c.answer!=='string'||c.answer.length>12000||
+        c.checkResult!==undefined&&(!c.checkResult||typeof c.checkResult!=='object'||typeof c.checkResult.passed!=='boolean'||typeof c.checkResult.summary!=='string'||c.checkResult.summary.length>500))throw Error('Некоректний контекст вправи.');
+      const previous=Array.isArray(c.previousAttempts)?c.previousAttempts.slice(-5).filter((item:any)=>item&&typeof item.at==='string'&&typeof item.status==='string'&&typeof item.summary==='string').map((item:any)=>({at:item.at.slice(0,100),status:item.status.slice(0,60),summary:item.summary.slice(0,500)})):[];
+      const context:ExerciseContext={course:run.tutor.title,lessonId:c.lessonId,lessonTitle:typeof c.lessonTitle==='string'?c.lessonTitle.slice(0,240):undefined,taskId:c.taskId,scope:c.scope,prompt:c.prompt,answer:c.answer,previousAttempts:previous,...(c.checkResult?{checkResult:{passed:c.checkResult.passed,summary:c.checkResult.summary.slice(0,500),...(typeof c.checkResult.problem==='string'?{problem:c.checkResult.problem.slice(0,300)}:{})}}:{})};
+      this.options.assistContext?.(context);return {saved:true};
     });
     ipcMain.handle('recall:linux-chat',async(event,action:unknown,value?:unknown,review?:unknown)=>{
       const run=this.session;
@@ -274,7 +287,7 @@ export class BrowserTutors {
       const win=this.trusted({...geometry,frame:false,minWidth:560,minHeight:480,title:tutor.title,...(id==='linux'?{backgroundColor:'#f4f8f4'}:{})});
       const site=new WebContentsView({webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false,
         preload:path.join(this.options.preloadRoot,'browser-tutor-site-preload.cjs'),partition:this.options.isolated?'tutor-test-'+id:'persist:recall-tutor-'+id}});
-      const run:Session={tutor,window:win,site,timer:new PracticeTimer(mode==='daily'?this.options.duration(id):null),closing:false,ready:false,...(id==='linux'?{terminal:new LinuxTerminalFocus(),linuxChat:{origin:endpoint.origin}}:{})};
+      const run:Session={id:randomUUID(),tutor,window:win,site,timer:new PracticeTimer(mode==='daily'?this.options.duration(id):null),closing:false,ready:false,...(id==='linux'?{terminal:new LinuxTerminalFocus(),linuxChat:{origin:endpoint.origin}}:{})};
       this.session=run;
       win.contentView.addChildView(site);
       const layout=()=>{
@@ -313,6 +326,7 @@ export class BrowserTutors {
       }finally{load.abort();}
       if(this.session!==run||win.isDestroyed())return;
       run.ready=true;
+      site.webContents.send('recall:assist-context-enabled',this.options.assistContextEnabled?.()===true);
       if(mode==='daily'&&!this.options.isolated){this.schedule.offers[id]={day:kyivDayKey(new Date()),offered:true};await this.save();}
       if(this.session!==run||win.isDestroyed())return;
       if(fullscreen)win.setBounds(screen.getPrimaryDisplay().bounds);
@@ -388,9 +402,26 @@ export class BrowserTutors {
     if(run.timer.expired)this.release();
   }
 
-  private pause(run:Session,resume:boolean){
+  assistStatus(){
+    const run=this.session;
+    if(!run?.ready||run.closing||run.window.isDestroyed())return;
+    const view=run.timer.view(this.options.pauseMinutes());
+    return {sessionId:run.id,activeMs:view.activeMs,paused:view.pausedUntil!==undefined,timed:view.timed,course:run.tutor.title};
+  }
+  setAssistContextEnabled(enabled:boolean){const site=this.session?.site.webContents;if(site&&!site.isDestroyed())site.send('recall:assist-context-enabled',enabled);}
+  assistHighlight(target:AssistTarget){
+    const run=this.session;if(!run?.ready||run.closing||run.site.webContents.isDestroyed())return {highlighted:false,needsClarification:true,reason:'Вікно курсу недоступне.'};
+    if(typeof target.confidence==='number'&&target.confidence<0.6)return {highlighted:false,needsClarification:true,reason:'Потрібно уточнити місце.'};
+    run.site.webContents.send('recall:assist-highlight',target);return {highlighted:true};
+  }
+  assistWindow(){const win=this.session?.window;return win&&!win.isDestroyed()?win:null;}
+  assistPause(minutes=5){const run=this.session;if(!run)throw Error('Немає активної вправи.');run.timer.pause(false,minutes);return this.assistStatus();}
+  assistResume(){const run=this.session;if(!run)throw Error('Немає активної вправи.');run.timer.pause(true,this.options.pauseMinutes());return this.assistStatus();}
+  assistFocus(){const win=this.assistWindow();if(!win)throw Error('Вікно вправи недоступне.');if(win.isMinimized())win.restore();win.show();win.focus();}
+
+  private pause(run:Session,resume:boolean,minutes=this.options.pauseMinutes()){
     if(!run.ready||run.closing)throw Error('Сесія ще не готова.');
-    run.timer.pause(resume,this.options.pauseMinutes());
+    run.timer.pause(resume,minutes);
     return run.timer.view(this.options.pauseMinutes());
   }
 

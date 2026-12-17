@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { applyNodeReviewDecision, applyNodeReviewVote, NodeIdlePause, nodeHelperSettings } from '../src/core/node-helper';
-import {AssistGate,AssistReminder,assistTiming,reminderIntent} from '../src/core/study-assist';
+import {AssistGate,AssistReminder,assistTiming,reminderIntent,bitmapDiffRatio,defaultAssistFeatures,idleReminderText,normalizeAssistSettings,parseModelJson,StuckDetector} from '../src/core/study-assist';
 
 test('Node auto-pause countdown starts when the reminder is visible and can be cancelled', () => {
   const pause = new NodeIdlePause();
@@ -70,4 +70,62 @@ test('A reminder waits five minutes, repeats once and respects session mute',()=
   assert.equal(reminder.due(8_000_000,true,false),undefined);
   assert.equal(reminderIntent('Не нагадуй до кінця заняття'),'mute');
   assert.equal(reminderIntent('Нагадай через 5 хв'),'snooze');
+});
+
+test('AI Helper parses plain, fenced, and embedded JSON but rejects malformed output',()=>{
+  assert.deepEqual(parseModelJson('{"ok":true}'),{ok:true});
+  assert.deepEqual(parseModelJson('```json\n{"ok":true}\n```'),{ok:true});
+  assert.deepEqual(parseModelJson('Result: {"ok":true} thanks'),{ok:true});
+  assert.equal(parseModelJson('not json'),undefined);
+});
+
+test('bitmap diff ignores a cursor blink and detects meaningful screen changes',()=>{
+  const base=new Uint8Array(32*18*4),same=new Uint8Array(base),cursor=new Uint8Array(base),changed=new Uint8Array(base);
+  cursor.set([255,255,255,255],4*100);
+  for(let i=0;i<changed.length;i+=4)changed.set([255,255,255,255],i);
+  assert.equal(bitmapDiffRatio(base,same),0);
+  assert.ok(bitmapDiffRatio(base,cursor)<0.015);
+  assert.ok(bitmapDiffRatio(base,changed)>0.015);
+});
+
+test('StuckDetector waits for repeated errors or sustained stagnation and applies hint cooldowns',()=>{
+  const detector=new StuckDetector(),screen=new Uint8Array(32*18*4);
+  assert.deepEqual(detector.recordCheck('task',false,'same error',0),{repeated:false,count:1});
+  assert.equal(detector.observeFrame('task',screen,0).shouldAnalyze,false);
+  assert.deepEqual(detector.recordCheck('task',false,'same error',1),{repeated:true,count:2});
+  assert.deepEqual(detector.observeFrame('task',screen,2),{shouldAnalyze:true,reason:'repeated-error'});
+  assert.equal(detector.observeFrame('task',screen,10).shouldAnalyze,false);
+
+  detector.clearScope('task');
+  assert.equal(detector.observeFrame('stagnant',screen,0).shouldAnalyze,false);
+  assert.deepEqual(detector.observeFrame('stagnant',screen,45_000),{shouldAnalyze:true,reason:'stagnant-screen'});
+  assert.equal(detector.observeFrame('stagnant',screen,60_000).shouldAnalyze,false);
+  const next=new Uint8Array(screen);next[0]=255;
+  assert.equal(detector.observeFrame('stagnant',next,90_000,{attemptRevision:'edited'}).shouldAnalyze,false);
+
+  assert.equal(detector.canShow('task','same hint',0),true);
+  detector.markShown('task','same hint',0);
+  assert.equal(detector.canShow('task','same hint',1),false);
+  assert.equal(detector.canShow('task','different hint',1),true);
+  assert.equal(detector.canShow('task','same hint',assistTiming.cooldown),true);
+});
+
+test('AI Helper settings default to the Recall window and validate subfeatures and version limits',()=>{
+  const defaults=normalizeAssistSettings({});
+  assert.equal(defaults.captureMode,'recall-window');
+  assert.deepEqual(defaults.features,defaultAssistFeatures);
+  assert.equal(normalizeAssistSettings({versions:1,captureMode:'none',features:{hints:false}}).versions,1);
+  assert.equal(normalizeAssistSettings({versions:20}).versions,20);
+  assert.equal(normalizeAssistSettings({versions:21}).versions,5);
+  assert.equal(normalizeAssistSettings({features:{hints:false}}).features.hints,false);
+  assert.equal(normalizeAssistSettings({features:{hints:false}}).features.mcp,true);
+});
+
+test('Idle nudges stay neutral in Recall and use selected-screen context only when allowed',()=>{
+  const neutral=idleReminderText('recall-window','SQL','Joins');
+  assert.match(neutral,/SQL/);
+  assert.doesNotMatch(neutral,/Бачу, що відволікся/);
+  assert.match(idleReminderText('none','English'),/English/);
+  assert.match(idleReminderText('selected-screen','Docker','Volumes','граєш'),/граєш/);
+  assert.match(idleReminderText('selected-screen','Docker'),/Docker/);
 });

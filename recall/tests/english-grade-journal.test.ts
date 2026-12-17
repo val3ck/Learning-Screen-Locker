@@ -5,6 +5,7 @@ import path from 'node:path';
 import os from 'node:os';
 import AI from '../integration/english-ai.cjs';
 import {EnglishHost} from '../electron/english-host';
+import {EnglishAssessmentJournal} from '../electron/english-assessment-journal';
 import {EnglishController,newEnglishDocument,validateEnglishDocument} from '../src/modules/english/controller';
 import * as Course from '../src/modules/english/vendor/course';
 import P from '../integration/english-ai-prompts.cjs';
@@ -248,4 +249,41 @@ test('Desktop checkpoints recover a pending grade, publish it once and clear the
   assert.equal(JSON.parse(fs.readFileSync(journal,'utf8')).entries.length,1);
   assert.equal(reopened.repository.read().course.gradeJournal.entries.length,0);
   reopened.release();
+});
+
+test('English second reviews and fairness votes append events without rewriting the original assessment',async t=>{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'recall-assessment-audit-'));
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const journal=new EnglishAssessmentJournal(root);
+  const entry:any={
+    id:'grade-review1',attemptId:'attempt-1',lessonId:'lesson-1',lessonTitle:'Tasks and blockers',lessonVersion:'1',
+    block:'writing',taskId:'writing-0',task:'Explain the technical issue.',context:'The email reminder lacks test credentials.',
+    checkedAnswer:'The team cannot test the reminder without credentials.',checkedAt:'2026-12-01T12:00:00.000Z',source:'ai',criterion:'writing-rubric-v1',
+    result:{score:62},rubric:{task:2,grammar:3,vocabulary:3,clarity:3,coherence:2},
+    explanation:{summary:'The answer identifies the missing credentials.',taskFeedback:'Explain why this blocks testing.'},
+    ai:{provider:'openai',model:'gpt-test-model',systemPromptId:'prompt-test'},
+  };
+  const base={version:1 as const,entries:[entry],prompts:{'prompt-test':'Assess only the supplied task and answer.'},inputs:{}};
+  journal.publish(base);
+  const original=fs.readFileSync(journal.file,'utf8');
+  const review=await journal.recordSecondReview({recordId:entry.id,model:'senior-review-model',prompt:'Independent second-review prompt.',criteria:'Task fulfilment and clarity.',confirmed:false,revisedVerdict:'Mostly correct; the task was over-penalized.',revisedScore:78,explanation:'The answer states the actual blocker and its impact.'});
+  const fairness=await journal.recordFairness(entry.id,'unfair','The score missed the core fact in my answer.');
+  const enriched=await journal.findById(entry.id);
+  assert.equal(review.model,'senior-review-model');
+  assert.equal(review.revisedScore,78);
+  assert.equal(fairness.verdict,'unfair');
+  assert.equal(enriched?.result.score,62,'the original score remains available as submitted');
+  assert.equal(enriched?.secondReview?.revisedScore,78);
+  assert.equal(enriched?.secondReview?.confirmed,false);
+  assert.match(enriched?.secondReview?.prompt||'',/Independent second-review prompt/);
+  assert.match(enriched?.secondReview?.criteria||'',/Task fulfilment/);
+  assert.match(enriched?.secondReview?.explanation||'',/actual blocker/);
+  assert.equal(enriched?.modelPrompt,base.prompts['prompt-test']);
+  assert.equal(enriched?.fairness?.verdict,'unfair');
+  assert.equal(enriched?.fairness?.note,'The score missed the core fact in my answer.');
+  assert.equal(fs.readFileSync(journal.file,'utf8'),original,'review events must not rewrite the original grade journal');
+  assert.equal(fs.readFileSync(journal.reviewsFile,'utf8').trim().split(/\r?\n/).length,2);
+  const recent=await journal.recentWithAudit(10);
+  assert.equal(recent.length,1);
+  assert.equal(recent[0].secondReview?.model,'senior-review-model');
 });

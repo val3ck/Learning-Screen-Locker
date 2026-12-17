@@ -43,7 +43,46 @@ export class EnglishScreen {
   private bind(){
     const speed=this.root.querySelector<HTMLSelectElement>('[data-en-listening-rate]');if(speed)speed.onchange=()=>{const rate=Number(speed.value);if(![0.75,0.85,1].includes(rate))return;try{localStorage.setItem('english-listening-rate',String(rate));}catch{}if(this.nativeSpeechAudio){this.nativeSpeechAudio.preservesPitch=true;this.nativeSpeechAudio.playbackRate=rate;}};
     for(const field of this.root.querySelectorAll<HTMLInputElement|HTMLTextAreaElement>('[data-en-answer]'))field.addEventListener(field instanceof HTMLInputElement?'change':'input',()=>{this.pending.set(field.dataset.enAnswer!,field.value);const row=this.root.querySelector('[data-en-report-key="'+CSS.escape(field.dataset.enAnswer!)+'"]');if(row){const status=row.querySelector('.en-answer-status');if(status){status.className='en-answer-status needs-work';status.textContent='Edited — previous feedback kept; resubmit this answer';}const title=this.root.querySelector('.en-ai-report>h3');if(title)title.textContent='Draft changed — check the edited answer';for(const b of this.root.querySelectorAll<HTMLButtonElement>('[data-en-action=advance],[data-en-action=complete-lesson]'))b.disabled=true;}void window.recall.activity('interaction');void this.run(()=>this.flush());});
-    for(const button of this.root.querySelectorAll<HTMLButtonElement>('[data-en-action]'))button.addEventListener('click',()=>{if(button.dataset.enAction==='ai-grade'){void this.run(()=>this.startGrade(button.dataset.area));return;}if(this.aiPending&&button.dataset.enAction?.startsWith('ai-'))return;if(this.aiPending&&button.dataset.enAction==='surrender'){void this.dispatch('surrender',button).catch(e=>this.message(String(e)));return;}if(button.dataset.enAction==='stop-speech'){this.stopSpeech();return;}void this.run(()=>this.dispatch(button.dataset.enAction!,button));});
+    for(const button of this.root.querySelectorAll<HTMLButtonElement>('[data-en-action]'))button.addEventListener('click',()=>{if(button.dataset.enAction==='ai-grade'){void this.run(()=>this.startGrade(button.dataset.area));return;}if(button.dataset.enAction==='grade-second-review'||button.dataset.enAction==='grade-fair'||button.dataset.enAction==='grade-unfair'){void this.run(()=>this.reviewGrade(button));return;}if(this.aiPending&&button.dataset.enAction?.startsWith('ai-'))return;if(this.aiPending&&button.dataset.enAction==='surrender'){void this.dispatch('surrender',button).catch(e=>this.message(String(e)));return;}if(button.dataset.enAction==='stop-speech'){this.stopSpeech();return;}void this.run(()=>this.dispatch(button.dataset.enAction!,button));});
+    void this.loadGradeAudits();
+  }
+  private async loadGradeAudits(){
+    const panels=[...this.root.querySelectorAll<HTMLElement>('[data-grade-audit]')];if(!panels.length)return;
+    try{const records=await window.recall.englishGradeAudit(100);for(const panel of panels){const record=records.find(row=>row.id===panel.dataset.gradeAudit);if(record)this.paintGradeAudit(panel,record);}}
+    catch{/* The settings audit remains available if this inline lookup fails. */}
+  }
+  private paintGradeAudit(panel:HTMLElement,record:any){
+    const host=panel.querySelector<HTMLElement>('[data-grade-review-result]');if(!host)return;host.replaceChildren();
+    const initial=Number(record.result?.score??panel.dataset.originalScore);
+    if(record.secondReview){
+      const summary=document.createElement('p');summary.className='en-grade-review-summary';
+      const revised=record.secondReview.revisedScore;
+      summary.textContent=`Початкова оцінка: ${initial}/100 · незалежна перевірка: ${revised===null||revised===undefined?'без нового бала':revised+'/100'} — ${record.secondReview.confirmed?'оцінку підтверджено':'оцінку переглянуто'}. ${record.secondReview.explanation}`;host.append(summary);
+    }
+    if(record.fairness){const mark=document.createElement('p');mark.textContent=record.fairness.verdict==='fair'?'Ти позначив оцінку як справедливу.':'Ти позначив оцінку як несправедливу.';host.append(mark);}
+    const actions=document.createElement('div');actions.className='en-inline';
+    for(const [action,label] of [['grade-fair','Справедливо'],['grade-unfair','Несправедливо']] as const){const button=document.createElement('button');button.type='button';button.className='button secondary';button.dataset.enAction=action;button.dataset.recordId=record.id;button.textContent=label;button.onclick=()=>void this.run(()=>this.reviewGrade(button));actions.append(button);}
+    host.append(actions);
+  }
+  private async reviewGrade(button:HTMLButtonElement){
+    const recordId=button.dataset.recordId;if(!recordId)throw Error('Не знайдено запис оцінки.');
+    button.disabled=true;
+    try{
+      if(button.dataset.enAction==='grade-second-review'){
+        const result=await window.recall.englishGradeSecondReview({recordId});
+        const panel=button.closest<HTMLElement>('[data-grade-audit]');if(!panel)return;
+        const entry=(await window.recall.englishGradeAudit(100)).find(row=>row.id===recordId);
+        if(entry)this.paintGradeAudit(panel,entry);
+        this.message(`Повторна перевірка завершена: ${result.confirmed?'оцінка підтверджена':'є підстава переглянути оцінку'}. Початковий бал збережено.`);
+      }else{
+        const verdict=button.dataset.enAction==='grade-fair'?'fair':'unfair';
+        const mark=await window.recall.englishGradeFairness({recordId,verdict});
+        const panel=button.closest<HTMLElement>('[data-grade-audit]');if(!panel)return;
+        const entry=(await window.recall.englishGradeAudit(100)).find(row=>row.id===recordId);
+        if(entry)this.paintGradeAudit(panel,entry);
+        this.message(mark.verdict==='fair'?'Позначку «справедливо» збережено.':'Позначку «несправедливо» збережено.');
+      }
+    }finally{button.disabled=false;}
   }
   private async flush(){if(this.timer)clearTimeout(this.timer);this.timer=null;const entries=[...this.pending];this.pending.clear();for(const [key,value]of entries){const next=await window.recall.englishAction({type:'answer',key,value});this.state=next;this.onUpdate(next);} }
   private run(work:()=>Promise<void>){

@@ -15,6 +15,7 @@ import {getModule} from './modules/registry';
 import {isClockTime} from './core/calendar';
 import {defaultStart,englishPauseMinutes,LEARNING_TRACKS,MAX_ENGLISH_PAUSE_MINUTES,minuteMs,trackDuration,trackMode,type TrackId,type TrackMode,type TrackModes,type TrackDurations,type TrackStart,type TrackStarts} from './core/tracks';
 import {recordAttempt,canSurrender,sqlDuration,surrenderMessage,availableTopicIds} from './core/session';
+import {showAssistHighlight} from './assist-overlay';
 const root=document.querySelector<HTMLDivElement>('#app')!;
 const sqlChat=new SQLChatView((sessionId,taskId)=>{
   if(!session||session.id!==sessionId||session.tasks[session.currentIndex]?.id!==taskId)return;
@@ -209,7 +210,7 @@ function learningCards(mode:TrackMode='daily'){
   }).join('');
   return cards?`<section class="track-card-section" aria-labelledby="track-cards-heading"><h2 id="track-cards-heading">${mode==='course'?'Курси у своєму темпі':'Щоденні уроки'}</h2><div class="track-card-grid">${cards}</div></section>`:'';
 }
-function englishPage(){if(!boot.english){shell('<section class="panel"><h1>English is temporarily unavailable</h1><p>Check your saved progress or open settings.</p></section>');return;}shell('<div id="english-workspace" lang="en"></div>');englishScreen=new EnglishScreen($('english-workspace')!,boot.english,value=>{boot.english=value;if(value.run?.status==='active'&&!value.run.endedAt||boot.activeLearningSession?.moduleId==='english')boot.activeLearningSession=value.run;document.body.classList.toggle('focus-session',value.run?.status==='active'&&!value.run.endedAt);},()=>navigate('home'),boot.chatModels,openSharedAiSettings);const run=boot.activeLearningSession;if(run?.moduleId==='english'&&run.status==='active')void window.recall.sessionReady(run.id).catch(error=>{notice=String(error);});}
+function englishPage(){if(!boot.english){shell('<section class="panel"><h1>English is temporarily unavailable</h1><p>Check your saved progress or open settings.</p></section>');return;}shell('<div id="english-workspace" lang="en"></div>');let contextTimer:ReturnType<typeof setTimeout>|undefined;englishScreen=new EnglishScreen($('english-workspace')!,boot.english,value=>{boot.english=value;if(value.run?.status==='active'&&!value.run.endedAt||boot.activeLearningSession?.moduleId==='english')boot.activeLearningSession=value.run;document.body.classList.toggle('focus-session',value.run?.status==='active'&&!value.run.endedAt);if(contextTimer)clearTimeout(contextTimer);contextTimer=setTimeout(()=>{const attempt=value.attempt as any;if(!attempt||!value.run||value.run.status!=='active'||value.run.endedAt)return;const practice=value.run.payload.phase==='reinforcement'?value.run.payload.practice:null;const field=document.querySelector<HTMLInputElement|HTMLTextAreaElement>('#english-workspace [data-en-answer]');const key=practice?'practice':field?.dataset.enAnswer;if(!key)return;const area=practice?'practice':value.lesson.blocks[attempt.blockIndex]?.id||'english';const card=field?.closest<HTMLElement>('.en-exercise,.en-question,.en-answer-container,.en-field')||field?.parentElement;const task=practice?.prompt||card?.querySelector('h2,h3,legend,label,p')?.textContent?.trim()||card?.innerText?.trim()||area;const answer=practice?.value??attempt.answers?.[key]??'';const local=attempt.results?.[key];const ai=(attempt.aiAssessments?.[area]?.answers||[]).find((row:any)=>row.key===key);void window.recall.assistContext({course:'English',lessonId:value.lesson.id,lessonTitle:value.lesson.title,taskId:String(key),scope:`english:${attempt.id}:${key}`,prompt:String(task).slice(0,6000),answer:String(answer).slice(0,12000),previousAttempts:(attempt.attempts||[]).filter((row:any)=>row.key===key).slice(-5).map((row:any)=>({at:String(row.at||''),status:row.correct?'passed':'failed',summary:String(row.message||row.scope||(row.correct?'Checked answer':'Answer checked again')).slice(0,500),problem:row.correct?undefined:row.scope})),...((local||ai)?{checkResult:{passed:local?.correct??ai?.passed===true,summary:String(ai?.summary||local?.message||'English answer checked.'),problem:local?.correct||ai?.passed?'':String(ai?.scores?.task<3?'task-fulfilment':'language')}}:{})}).catch(()=>{});},350);},()=>navigate('home'),boot.chatModels,openSharedAiSettings);const run=boot.activeLearningSession;if(run?.moduleId==='english'&&run.status==='active')void window.recall.sessionReady(run.id).catch(error=>{notice=String(error);});}
 function renderTables(tables:DataTable[],schema=false):string{
   if(!tables.length)return '<div class="empty-state">Запит виконано. Рядків для показу немає.</div>';
   return tables.map(t=>`<section class="data-table"><div class="table-name">${escape(t.name)} <span>${t.rows.length}${t.rows.length===200?' · до 200':''} рядків</span></div>${schema?`<div class="schema-tags">${t.columns.map(c=>`<span><b>${escape(c.name)}</b> ${escape(c.type)}</span>`).join('')}</div>`:''}<div class="table-scroll"><table><thead><tr>${t.columns.map(c=>`<th>${escape(c.name)}</th>`).join('')}</tr></thead><tbody>${t.rows.slice(0,schema?8:200).map(row=>`<tr>${t.columns.map(c=>`<td>${row[c.name]===null?'<span class="null">NULL</span>':escape(typeof row[c.name]==='object'?JSON.stringify(row[c.name]):row[c.name])}</td>`).join('')}</tr>`).join('')}</tbody></table></div></section>`).join('');
@@ -223,6 +224,7 @@ function exercise(){
   }
   const i=session.currentIndex,task=session.tasks[i];
   shell(`<section class="session-heading"><div><div class="eyebrow">${session.mode==='daily'?'ЩОДЕННЕ ПОВТОРЕННЯ':session.mode==='demo'?'ДЕМОНСТРАЦІЙНА ПРАКТИКА':'ПРАКТИКА У ПОВНОЕКРАННОМУ РЕЖИМІ'}</div><h1>Одна вправа за раз.</h1></div><div class="session-timing"><span class="session-clock" id="session-clock">${time(session.activeMs)} / ${time(sqlDuration(session)*minuteMs)}</span>${button('sql-break','Пауза · '+englishPauseMinutes(boot.settings.englishPauseMinutes)+' хв','secondary',busy||!ready)}</div></section><div class="step-track" style="grid-template-columns:repeat(${session.tasks.length},minmax(0,1fr))">${session.tasks.map((_,index)=>['Розігрів','Освіжити деталі','Поєднати навички'][index]||`Додаткова ${index-2}`).map((name,index)=>`<div class="step ${index===i?'current':''} ${session!.solved[index]?'done':''}"><span>${session!.solved[index]?'✓':String(index+1).padStart(2,'0')}</span>${name}</div>`).join('')}</div><p class="session-plan">Три основні вправи. Якщо впораєшся швидше ніж за ${Math.min(boot.settings.minPracticeMinutes,sqlDuration(session))} хв — додамо до двох вправ: на слабку тему або один новий навчальний крок.</p><p class="focus-reminder">Заверши вправи або збережи й вийди після 15 активних хвилин.</p><section class="exercise-grid"><article class="task-panel recall-block" data-recall-course="postgresql"><div class="section-caption">${recallIcon('task')} ВПРАВА ${i+1} ІЗ ${session.tasks.length}</div><h2>${escape(task.title)}</h2>${task.selectionReason?`<p class="bonus-note">${escape(task.selectionReason)}</p>`:''}${task.learning?`<aside class="notice learning-step"><strong>Новий навчальний крок · ${escape(task.learning.title)}</strong><p>${escape(task.learning.explanation)}</p><small>Після правильної перевірки ця тема стане доступною для подальшої практики.</small></aside>`:''}${(task.payload as any)?.ai?`<p class="fine-print">AI · ${escape((task.payload as any).ai.model)} · еталон перевірено локально</p>`:''}<p class="task-brief">${escape(task.brief)}</p><details class="schema-panel" open><summary>${escape(module().presentation.contextLabel)} · ${task.tables.length} таблиці</summary>${renderTables(task.tables,true)}</details></article><article class="editor-panel"><div class="editor-header"><span><span class="status-dot ${ready?'':'loading'}"></span> ${escape(module().presentation.answerLabel)}</span><span id="engine-status">${ready?module().manifest.title+' готовий':'Завантажуємо рушій…'}</span></div><div class="editor-wrap"><div class="editor-gutter" id="gutter">${session.answers[i].split('\n').map((_,n)=>n+1).join('<br>')}</div><textarea id="answer" spellcheck="false" aria-label="${escape(module().presentation.answerLabel)}" ${busy||session.solved[i]?'readonly':''}>${escape(session.answers[i])}</textarea></div><div class="editor-actions"><span class="key-hint">Ctrl + Enter — запуск</span><div>${button('run','Запустити','secondary',!ready||busy||session.solved[i])}${button('check',busy?'Перевіряємо…':'Перевірити ↗','primary',!ready||busy||session.solved[i])}</div></div><div class="results-panel"><div class="results-heading">РЕЗУЛЬТАТ <span>${feedback?.tables?.reduce((n,t)=>n+t.rows.length,0)||0} рядків</span></div><div id="feedback" class="feedback ${feedback?.status||''}" role="status">${feedback?escape(feedback.message):'Подивися на таблиці, сформулюй запит і перевір результат.'}</div><div id="results">${feedback?.tables?renderTables(feedback.tables):'<div class="result-placeholder"><span>⌘</span><p>Тут буде результат твого запиту.</p></div>'}</div></div>${session.solved[i]?`<div class="next-action">${button('next',i===session.tasks.length-1?'Завершити повторення ✓':'Наступна вправа ↗','primary')}<button class="text-button" id="show-solution">Розбір і варіанти</button>${showSolution?`${solutionView(module(),task,availableTopicIds(boot.module),session.answers[i])}`:''}</div>`:''}</article></section><div class="surrender-bar"><p id="surrender-message">${surrenderMessage(session)||''}</p><button id="surrender" class="text-button" ${!canSurrender(session)?'hidden':''}>Зберегти й вийти ↗</button></div>`);
+  $<HTMLTextAreaElement>('answer')?.setAttribute('data-ai-target','answer');
   if(session.moduleId==='postgresql')sqlChat.mount(session.id,task.id,feedback?.message,boot.chatModels?.postgresql);
   $<HTMLTextAreaElement>('answer')?.addEventListener('input',e=>{session!.answers[i]=(e.target as HTMLTextAreaElement).value.slice(0,100000);void window.recall.sqlDraft(session!.id,i,session!.answers[i]).catch(error=>{notice=String(error);});$('gutter')!.innerHTML=session!.answers[i].split('\n').map((_,n)=>n+1).join('<br>');queueSave();});
   $('answer')?.addEventListener('keydown',e=>{if(e.key==='Tab'){e.preventDefault();const text=e.target as HTMLTextAreaElement;const pos=text.selectionStart;text.setRangeText('  ',pos,text.selectionEnd,'end');text.dispatchEvent(new Event('input'));}if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();void run(e.shiftKey);}});
@@ -247,7 +249,7 @@ async function run(check:boolean){
   try{result=await runner.run(session.tasks[session.currentIndex],session.answers[session.currentIndex],check);}catch(error){result={status:'error',technical:true,message:String(error)};}finally{clearInterval(waiting);await window.recall.activity('interaction');}
   feedback=result;
   const submitted=session.tasks[session.currentIndex];
-  void window.recall.assistSQL({sessionId:session.id,taskId:submitted.id,answer:session.answers[session.currentIndex],
+  if(boot.settings.studyAssist?.enabled!==false)void window.recall.assistSQL({sessionId:session.id,taskId:submitted.id,answer:session.answers[session.currentIndex],check,passed:check&&result.status==='correct',summary:result.message,
     diagnostic:result.diagnostic}).catch(()=>{});
   recordAttempt(session,result,check);
   if(check&&result.status==='correct'&&session.solved.every(Boolean)){
@@ -358,6 +360,10 @@ function settings(){
   shell(`<section class="compact-heading"><div class="eyebrow">ТВІЙ ТЕМП І ТВІЙ ПРОСТІР</div><h1>Налаштування.</h1><a class="button secondary" href="#ai-settings">Ключі, моделі й пріоритети ↓</a></section>${lunaSettings(boot)}<section class="panel settings-panel"><h2>AI Helper</h2>
     <label class="setting-row"><span>Автоматичні підказки й нагадування</span><input id="assist-enabled" type="checkbox"></label>
     <label class="setting-row"><span>Звук нотифікацій</span><input id="assist-sound" type="checkbox"></label>
+    <details><summary>Можливості AI Helper</summary>
+      ${Object.entries({hints:'Підказки, коли повторюється одна помилка',reminders:'Ненав’язливі нагадування',autoPause:'Автоматично ставити таймер на паузу після нагадування',highlights:'Показувати місце помилки на екрані',mcp:'Дозволити локальному MCP керувати Recall',fairnessAudit:'Журнал оцінок і повторна перевірка English',versioning:'Зберігати версії умов і підказок'}).map(([key,label])=>`<label class="setting-row"><span>${label}</span><input type="checkbox" data-assist-feature="${key}"></label>`).join('')}
+      <label class="setting-row"><span>Зберігати останні версії умови / підказки</span><input id="assist-versions" type="number" min="1" max="20" value="5"></label>
+    </details>
     <details><summary>Додаткові дозволи · Node.js</summary>
       ${Object.entries({hints:'Підказки й позначки',reminders:'Нагадування',autoPause:'Автопауза після нагадування',secondReview:'Повторно перевіряти оцінку',applyReview:'Оновлювати бал після рев’ю',adaptive:'Адаптувати пояснення',instructions:'Уточнювати інструкцію рев’юеру'}).map(([name,label])=>`<label class="setting-row"><span>${label}</span><input type="checkbox" data-node-helper="${name}"></label>`).join('')}
       <div class="button-row"><label>Інтервал (сек) <input type="number" min="20" max="300" data-node-helper="interval"></label>
@@ -368,17 +374,21 @@ function settings(){
       <label><input type="checkbox" data-node-helper="paid"> Дозволити платну другу модель</label></div>
       <button type="button" class="button secondary" id="assist-recommended">Відновити рекомендовані</button>
     </details>
-    <p class="muted">Захоплення екрана вимкнене, доки ти не вибереш джерело. Дозволений кадр надсилається до OpenRouter лише під час активного уроку Node.js. Екран може містити інші відкриті вікна. Перевірки коду зберігаються локально разом із завданням, відповіддю, промптами й оцінками для майбутнього аудиту.</p>
+    <p class="muted">За замовчуванням аналізується лише вікно уроку Recall. Вибір усього екрана діє після явного дозволу. Знімки передаються провайдеру лише під час активного уроку та після повторної помилки або довгої бездіяльності. Оцінки й відповіді зберігаються локально.</p>
     <div class="button-row"><button class="button secondary" id="assist-preview">Прослухати звук</button><button class="button secondary" id="assist-sources">Знайти вікна й екрани</button>
       <label>Інші курси <select id="assist-capture"><option value="">Без знімків</option><option value="lesson">Лише вікно Recall</option></select></label>
       <label>Node.js <select id="node-assist-capture"><option value="">Без знімків</option><option value="lesson">Лише вікно Recall</option></select></label></div>
     <div class="button-row"><button class="button secondary" id="assist-test">Перевірити OpenRouter</button><button class="button secondary" id="assist-mcp-start">Увімкнути локальний MCP</button><button class="button secondary" id="assist-mcp-stop">Вимкнути MCP</button></div>
     <input id="assist-mcp-config" aria-label="Конфігурація MCP" readonly hidden><p id="assist-status" role="status"></p></section>
+    <section class="panel settings-panel"><h2>Історія версій умов і підказок</h2><p>Зміни зберігаються як окремі ревізії. Відкат додає нову версію й не стирає попередні.</p><div class="button-row"><button class="button secondary" id="assist-versions-refresh">Оновити історію</button><span id="assist-versions-status" role="status"></span></div><div id="assist-version-rows"></div><pre id="assist-version-diff" hidden></pre></section>
+    <section class="panel settings-panel"><h2>Перевірка оцінок English</h2><p>Усі відповіді й оцінки зберігаються локально. Інший прохід моделі перевіряє те саме завдання, відповідь і критерії; він додає висновок до журналу, не змінюючи початкову оцінку.</p><div class="button-row"><button class="button secondary" id="english-audit-refresh">Оновити журнал</button><span id="english-audit-status" role="status"></span></div><div id="english-audit-rows"></div></section>
     <section class="panel settings-panel"><h2>Календар Recall</h2><p>Автоматичні заняття й нагадування працюють у вибрані дні. Відлік нового дня починається о 05:00 за Києвом. Вправи можна починати вручну щодня.</p>
     <div class="button-row" role="group" aria-label="Дні тижня">${['Пн','Вт','Ср','Чт','Пт','Сб','Нд'].map((label,index)=>`<label><input type="checkbox" data-recall-weekday value="${(index+1)%7}"> ${label}</label>`).join('')}</div>
     <div class="button-row"><label>Місяць <input id="recall-month" type="month"></label><span class="muted">● Активний день · ○ Відпочинок</span></div><div id="recall-month-days" class="recall-month-grid" aria-label="Дні місяця"></div><div class="button-row"><label>Дата <input id="recall-date" type="date"></label><label>Виняток <select id="recall-date-mode"><option value="default">За днями тижня</option><option value="true">Recall увімкнено</option><option value="false">День відпочинку</option></select></label><button class="button primary" id="recall-save-calendar">Зберегти календар</button></div><p id="recall-calendar-status" role="status"></p></section>${trackVisibilitySettings()}${scheduleSettings()}<section class="panel settings-panel"><h2>Щоденне повторення</h2><label class="setting-row"><div><strong>Запускати разом із Windows</strong><p>Програма чекає у треї та рахує час користування ПК.</p></div><input type="checkbox" id="auto-start" ${boot.settings.autoStart?'checked':''}></label><div class="setting-row"><div><strong>Кількість вправ у SQL-сесії</strong><p>Після основних вправ можливі до двох додаткових, якщо залишився час. У вправі доступна Luna.</p></div><span class="pill">3 + ДО 2 ВПРАВ</span></div><div class="setting-row"><div><strong>Додаткові вправи за швидке проходження</strong><p>За швидшого проходження додається до двох вправ, насамперед на слабкі вивчені теми.</p></div><select id="min-practice">${[5,7,10,15].map(n=>`<option value="${n}" ${boot.settings.minPracticeMinutes===n?'selected':''}>${n} хвилин</option>`).join('')}</select></div><div class="setting-row"><div><strong>Попередження без перемикання фокуса</strong><p>Справа знизу, без перемикання фокуса. Ctrl+Shift+A відкладає запрошення SQL або English на 30 хвилин.</p></div>${button('test-warning','Перевірити попередження','secondary',!dailyTrack('postgresql'))}</div><label class="setting-row"><div><strong>Попереджати перед SQL і після 16:00</strong><p>У режимі за активністю показувати «Готовий?» незалежно від часу доби.</p></div><input type="checkbox" id="sql-warn-after-16" ${boot.settings.sqlWarnAfter16!==false?'checked':''}></label>${button('save-settings','Зберегти налаштування','primary')}</section>${sqlAISettings(boot)}<section class="panel"><h2>Прогрес і файли</h2><p class="muted">Статистика зберігається лише локально:</p><code class="path">${escape(boot.settings.statisticsPath)}</code><div class="button-row">${button('open-course','Відкрити тренажер ↗','secondary')}${button('import-progress','Імпортувати JSON','secondary')}${button('open-statistics','Папка статистики','secondary')}</div></section>`);
   bindTrackVisibility();
   bindAssistSettings();
+  bindEnglishAssessmentAudit();
+  bindAssistVersionHistory();
   bindRecallCalendar();
   for(const track of LEARNING_TRACKS){
     const mode=$<HTMLSelectElement>('schedule-mode-'+track.id)!;
@@ -481,28 +491,108 @@ function bindRecallCalendar(){
     void window.recall.recallCalendar(calendar).then(()=>{boot.settings.recallCalendar=structuredClone(calendar);status.textContent='Календар збережено.';paint();}).catch(error=>{status.textContent=String(error);});
   };
 }
+function bindEnglishAssessmentAudit(){
+  const host=$('english-audit-rows'),status=$('english-audit-status'),refresh=$<HTMLButtonElement>('english-audit-refresh');
+  if(!host||!status||!refresh)return;
+  const render=async()=>{
+    refresh.disabled=true;status.textContent='Завантажую локальний журнал…';
+    try{
+      const records=await window.recall.englishGradeAudit(30);host.replaceChildren();
+      if(!records.length){status.textContent='Журнал поки порожній.';return;}
+      for(const record of records){
+        const card=document.createElement('article');card.className='panel english-audit-card';
+        const heading=document.createElement('h3');heading.textContent=`${record.lessonTitle||record.lessonId} · ${record.block} · ${record.result.score===undefined?'без бала':record.result.score+'/100'}`;card.append(heading);
+        const task=document.createElement('p');task.textContent=record.task;card.append(task);
+        const answerLabel=document.createElement('strong');answerLabel.textContent='Перевірена відповідь';card.append(answerLabel);
+        const answer=document.createElement('blockquote');answer.textContent=record.checkedAnswer;card.append(answer);
+        const feedback=document.createElement('p');feedback.textContent=record.explanation.summary||record.result.message||'Оцінювання записане.';card.append(feedback);
+        const meta=document.createElement('small');meta.textContent=`${record.source==='ai'?'AI':'Локальна перевірка'} · ${record.ai?.provider||record.criterion}${record.ai?.model?' · '+record.ai.model:''} · ${new Date(record.checkedAt).toLocaleString()}`;card.append(meta);
+        const details=document.createElement('details'),summary=document.createElement('summary');summary.textContent='Критерії та промпт оцінювання';details.append(summary);
+        const criteria=document.createElement('p');criteria.textContent=`Критерій: ${record.criteria||record.criterion}`;details.append(criteria);
+        if(record.modelPrompt){const prompt=document.createElement('pre');prompt.textContent=record.modelPrompt;details.append(prompt);}
+        card.append(details);
+        const initial=document.createElement('p');initial.textContent=`Початкова оцінка: ${record.result.score===undefined?'не оцінювалась':record.result.score+'/100'}`;card.append(initial);
+        if(record.secondReview){const reviewed=document.createElement('p');reviewed.textContent=`Друга оцінка: ${record.secondReview.revisedScore===null||record.secondReview.revisedScore===undefined?'бал не змінено':record.secondReview.revisedScore+'/100'} · ${record.secondReview.confirmed?'початкову оцінку підтверджено':'є підстава для перегляду'}. ${record.secondReview.explanation}`;card.append(reviewed);}
+        if(record.fairness){const fairness=document.createElement('p');fairness.textContent=`Твоя позначка: ${record.fairness.verdict==='fair'?'справедливо':'несправедливо'}`;card.append(fairness);}
+        if(record.source==='ai'){
+          const actions=document.createElement('div');actions.className='button-row';
+          const review=document.createElement('button');review.type='button';review.className='button secondary';review.textContent=record.secondReview?'Повторити незалежну перевірку':'Перевірити оцінку іншою моделлю';
+          review.onclick=async()=>{review.disabled=true;status.textContent='Надсилаю те саме завдання, відповідь і критерії на повторний перегляд…';try{const result=await window.recall.englishGradeSecondReview({recordId:record.id});status.textContent=`Перевірка завершена: ${result.confirmed?'оцінку підтверджено':'модель рекомендує перегляд'}.`;await render();}catch(error){status.textContent='Не вдалося перевірити оцінку: '+String(error);}finally{review.disabled=false;}};
+          actions.append(review);
+          for(const [verdict,label] of [['fair','Справедливо'],['unfair','Несправедливо']] as const){const vote=document.createElement('button');vote.type='button';vote.className='button secondary';vote.textContent=label;vote.setAttribute('aria-pressed',String(record.fairness?.verdict===verdict));vote.onclick=async()=>{vote.disabled=true;try{await window.recall.englishGradeFairness({recordId:record.id,verdict});status.textContent='Позначку додано до журналу.';await render();}catch(error){status.textContent='Не вдалося зберегти позначку: '+String(error);}finally{vote.disabled=false;}};actions.append(vote);}
+          card.append(actions);
+        }
+        host.append(card);
+      }
+      status.textContent=`Записів у журналі: ${records.length}. Початкові оцінки не перезаписуються.`;
+    }catch(error){status.textContent='Не вдалося прочитати журнал: '+String(error);}
+    finally{refresh.disabled=false;}
+  };
+  refresh.onclick=()=>void render();
+  void render();
+}
+function bindAssistVersionHistory(){
+  const host=$('assist-version-rows'),status=$('assist-versions-status'),diff=$<HTMLPreElement>('assist-version-diff'),refresh=$<HTMLButtonElement>('assist-versions-refresh');
+  if(!host||!status||!diff||!refresh)return;
+  const render=async()=>{
+    refresh.disabled=true;status.textContent='Завантажую версії…';
+    try{
+      const revisions=await window.recall.assistVersionsList();host.replaceChildren();diff.hidden=true;
+      if(!revisions.length){status.textContent='Збережених версій ще немає. Їх можна додати з MCP після узгодженої зміни умови або підказки.';return;}
+      const groups=new Map<string,typeof revisions>();for(const item of revisions)groups.set(item.scope,[...(groups.get(item.scope)||[]),item]);
+      for(const [scope,items] of groups){
+        items.sort((a,b)=>b.version-a.version);
+        const section=document.createElement('section');section.className='assist-version-group';
+        const title=document.createElement('h3');title.textContent=`${items[0].course} · ${items[0].title} · ${scope}`;section.append(title);
+        for(const item of items){
+          const row=document.createElement('article');row.className='setting-row assist-version-row';
+          const label=document.createElement('span');label.textContent=`v${item.version} · ${new Date(item.createdAt).toLocaleString()} · ${item.source}`;row.append(label);
+          const actions=document.createElement('div');actions.className='button-row';
+          const older=items.find(candidate=>candidate.version<item.version);
+          if(older){const compare=document.createElement('button');compare.type='button';compare.className='button secondary';compare.textContent=`Порівняти з v${older.version}`;compare.onclick=async()=>{compare.disabled=true;try{const result=await window.recall.assistVersionsDiff({scope,fromId:older.id,toId:item.id});diff.textContent=result.lines.join('\n')||'Змін немає.';diff.hidden=false;status.textContent=`Порівняння v${older.version} → v${item.version}`;}catch(error){status.textContent=String(error);}finally{compare.disabled=false;}};actions.append(compare);}
+          const rollback=document.createElement('button');rollback.type='button';rollback.className='button secondary';rollback.textContent='Створити відкат';rollback.onclick=async()=>{rollback.disabled=true;try{const next=await window.recall.assistVersionsRollback({scope,id:item.id});status.textContent=`Створено нову версію v${next.version}; історію збережено.`;await render();}catch(error){status.textContent='Не вдалося створити відкат: '+String(error);}finally{rollback.disabled=false;}};actions.append(rollback);row.append(actions);section.append(row);
+        }
+        host.append(section);
+      }
+      status.textContent=`Версій: ${revisions.length}. Для кожної вправи зберігається окрема історія.`;
+    }catch(error){status.textContent='Не вдалося завантажити версії: '+String(error);}
+    finally{refresh.disabled=false;}
+  };
+  refresh.onclick=()=>void render();void render();
+}
 function bindAssistSettings(){
   const enabled=$<HTMLInputElement>('assist-enabled')!,sound=$<HTMLInputElement>('assist-sound')!,source=$<HTMLSelectElement>('assist-capture')!,nodeSource=$<HTMLSelectElement>('node-assist-capture')!,status=$('assist-status')!;
   const options=Array.from(document.querySelectorAll<HTMLInputElement|HTMLSelectElement>('[data-node-helper]'));
-  const loadOptions=(config?:import('./core/node-helper').NodeHelperSettings)=>{
-    if(!config)return;
+  const features=Array.from(document.querySelectorAll<HTMLInputElement>('[data-assist-feature]'));
+  const versions=$<HTMLInputElement>('assist-versions')!;
+  const loadOptions=(settings?:import('./core/study-assist').AssistSettings)=>{
+    if(!settings)return;
+    const config=settings.node;
     for(const item of options){
-      const value=config[item.dataset.nodeHelper as keyof typeof config];
+      const value=config?.[item.dataset.nodeHelper as keyof typeof config];
       if(item instanceof HTMLInputElement&&item.type==='checkbox')item.checked=value===true;
-      else item.value=String(value);
+      else if(value!==undefined)item.value=String(value);
       item.disabled=!enabled.checked;
     }
+    for(const input of features){input.checked=(settings.features as Record<string,boolean>|undefined)?.[input.dataset.assistFeature||'']!==false;input.disabled=!enabled.checked;}
+    versions.value=String(settings.versions??5);versions.disabled=!enabled.checked;
   };
   const set=async(restore=false)=>{
     for(const item of options)if(!item.checkValidity()&&!restore){item.reportValidity();return;}
     const node=Object.fromEntries(options.map(item=>[item.dataset.nodeHelper,item instanceof HTMLInputElement&&item.type==='checkbox'
       ?item.checked:item instanceof HTMLInputElement&&item.type==='number'?item.valueAsNumber:item.value]));
-    const current=await window.recall.assistSettings({enabled:enabled.checked,sound:sound.checked,
-      node:(restore?{}:node) as import('./core/node-helper').NodeHelperSettings});
-    loadOptions(current.settings.node);
+    const selected=source.value||nodeSource.value;
+    const captureMode=selected==='lesson'?'recall-window':selected?'selected-screen':'none';
+    const featureValues=Object.fromEntries(features.map(input=>[input.dataset.assistFeature,input.checked]));
+    const current=await window.recall.assistSettings({enabled:enabled.checked,sound:sound.checked,captureMode,
+      features:featureValues,versions:versions.valueAsNumber,node:(restore?{}:node) as import('./core/node-helper').NodeHelperSettings});
+    boot.settings.studyAssist=current.settings;
+    loadOptions(current.settings);
   };
   const save=()=>void set().catch(()=>{status.textContent='Не вдалося зберегти налаштування.';});
   for(const item of options)item.onchange=save;
+  for(const item of features)item.onchange=save;
+  versions.onchange=save;
   $('assist-recommended')!.onclick=()=>void set(true).catch(()=>{status.textContent='Не вдалося відновити налаштування.';});
   enabled.onchange=sound.onchange=()=>void set().catch(()=>{status.textContent='Не вдалося зберегти налаштування.';});
   $('assist-test')!.onclick=()=>{status.textContent='Перевіряю OpenRouter Free…';void window.recall.assistTest().then(result=>{status.textContent=result;}).catch(error=>{status.textContent=String(error);});};
@@ -527,7 +617,7 @@ function bindAssistSettings(){
   void window.recall.assistSettings().then(current=>{
     if(!enabled.isConnected)return;
     enabled.checked=current.settings.enabled;sound.checked=current.settings.sound;
-    loadOptions(current.settings.node);
+    loadOptions(current.settings);
     if(current.source?.id==='lesson')source.value='lesson';
     else if(current.source)source.add(new Option(current.source.name,current.source.id,true,true));
     if(current.nodeSource?.id==='lesson')nodeSource.value='lesson';
@@ -553,6 +643,10 @@ async function initialize(){
     editor.scrollIntoView({block:'center'});editor.focus();
     if(target.offset!==undefined){const end=target.offset+(editor.value.slice(target.offset).match(/^\w+/)?.[0]?.length||1);editor.setSelectionRange(target.offset,end);}
     if(target.quote){const at=editor.value.indexOf(target.quote);if(at>=0&&at===editor.value.lastIndexOf(target.quote))editor.setSelectionRange(at,at+target.quote.length);}
+  });
+  window.recall.onAssistHighlight(target=>{
+    const result=showAssistHighlight(target);
+    if(result.needsClarification){const note=document.createElement('aside');note.className='notice';note.setAttribute('role','status');note.textContent=result.reason??'Не вдалося точно визначити місце.';document.body.append(note);setTimeout(()=>note.remove(),5000);}
   });
   await refresh();session=boot.activeSession;if(boot.activeLearningSession?.moduleId==='english')page='english';else if(session&&(!session.paused||dailyTrack('postgresql')))page=session.paused?'paused':'session';render();
   if(page==='session'&&session&&!session.paused)void initializeRunner();

@@ -1,5 +1,6 @@
 import {contextBridge,ipcRenderer} from 'electron';
 import type {DesktopAPI} from '../src/core/contracts';
+let assistContextEnabled=false;
 const api:DesktopAPI={
   setInterfaceMotion:enabled=>ipcRenderer.invoke('recall:interface-motion',enabled),
   folderCourses:()=>ipcRenderer.invoke('recall:folder-courses'),
@@ -14,11 +15,21 @@ const api:DesktopAPI={
   assistTest:()=>ipcRenderer.invoke('recall:assist-test'),
   assistMcp:enabled=>ipcRenderer.invoke('recall:assist-mcp',enabled),
   onAssistCard:callback=>{const listener=(_event:unknown,card:Parameters<typeof callback>[0])=>callback(card);ipcRenderer.on('recall:assist-card',listener);return()=>ipcRenderer.removeListener('recall:assist-card',listener);},
-  assistSettings:value=>ipcRenderer.invoke('recall:assist-settings',value),assistSources:()=>ipcRenderer.invoke('recall:assist-sources'),
+  assistSettings:async value=>{const result=await ipcRenderer.invoke('recall:assist-settings',value);assistContextEnabled=result.settings.enabled===true;return result;},assistSources:()=>ipcRenderer.invoke('recall:assist-sources'),
   assistSource:id=>ipcRenderer.invoke('recall:assist-source',id),assistNodeSource:id=>ipcRenderer.invoke('recall:assist-node-source',id),assistPreview:()=>ipcRenderer.invoke('recall:assist-preview'),
   assistSQL:value=>ipcRenderer.invoke('recall:assist-sql',value),
+  assistContext:value=>assistContextEnabled?ipcRenderer.invoke('recall:assist-context',value):Promise.resolve({saved:false}),
+  assistHighlight:value=>ipcRenderer.invoke('recall:assist-highlight',value),
+  onAssistHighlight:callback=>{const listener=(_event:unknown,target:Parameters<typeof callback>[0])=>callback(target);ipcRenderer.on('recall:assist-highlight',listener);return()=>ipcRenderer.removeListener('recall:assist-highlight',listener);},
+  assistVersionsList:scope=>ipcRenderer.invoke('recall:assist-versions-list',scope),
+  assistVersionsCommit:value=>ipcRenderer.invoke('recall:assist-versions-commit',value),
+  assistVersionsDiff:value=>ipcRenderer.invoke('recall:assist-versions-diff',value),
+  assistVersionsRollback:value=>ipcRenderer.invoke('recall:assist-versions-rollback',value),
+  englishGradeAudit:limit=>ipcRenderer.invoke('recall:english-journal-audit',limit),
+  englishGradeFairness:value=>ipcRenderer.invoke('recall:english-grade-fairness',value),
+  englishGradeSecondReview:value=>ipcRenderer.invoke('recall:english-second-review',value),
   onAssistTarget:callback=>{const listener=(_event:unknown,target:Parameters<typeof callback>[0])=>callback(target);ipcRenderer.on('recall:assist-target',listener);return()=>ipcRenderer.removeListener('recall:assist-target',listener);},
-  bootstrap:()=>ipcRenderer.invoke('recall:bootstrap'),trackProgress:()=>ipcRenderer.invoke('recall:track-progress'),configureLunaModels:models=>ipcRenderer.invoke('recall:configure-luna-models',models),configureTracks:settings=>ipcRenderer.invoke('recall:configure-tracks',settings),setTrackEnabled:(id,enabled)=>ipcRenderer.invoke('recall:set-track-enabled',id,enabled),nodePractice:()=>ipcRenderer.invoke('recall:node-practice'),browserPractice:id=>ipcRenderer.invoke('recall:browser-practice',id),configure:settings=>ipcRenderer.invoke('recall:configure',settings),
+  bootstrap:async()=>{const result=await ipcRenderer.invoke('recall:bootstrap');assistContextEnabled=result.settings.studyAssist?.enabled!==false;return result;},trackProgress:()=>ipcRenderer.invoke('recall:track-progress'),configureLunaModels:models=>ipcRenderer.invoke('recall:configure-luna-models',models),configureTracks:settings=>ipcRenderer.invoke('recall:configure-tracks',settings),setTrackEnabled:(id,enabled)=>ipcRenderer.invoke('recall:set-track-enabled',id,enabled),nodePractice:()=>ipcRenderer.invoke('recall:node-practice'),browserPractice:id=>ipcRenderer.invoke('recall:browser-practice',id),configure:settings=>ipcRenderer.invoke('recall:configure',settings),
   openCourse:()=>ipcRenderer.invoke('recall:course'),importProgress:()=>ipcRenderer.invoke('recall:import'),
   openStatistics:()=>ipcRenderer.invoke('recall:statistics'),start:mode=>ipcRenderer.invoke('recall:start',mode),
   saveSession:session=>ipcRenderer.invoke('recall:save-session',session),finishSession:session=>ipcRenderer.invoke('recall:finish-session',session),

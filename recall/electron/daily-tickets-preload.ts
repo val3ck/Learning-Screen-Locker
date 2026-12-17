@@ -1,8 +1,10 @@
 import {contextBridge,ipcRenderer} from 'electron';
+import {createAssistPageBridge} from './assist-preload-bridge';
 const invoke=(action:string,value?:unknown)=>ipcRenderer.invoke('recall:daily-tickets',action,value);
+const assistBridge=createAssistPageBridge();
 
 contextBridge.exposeInMainWorld('recallTickets',{
-  invoke,
+  invoke,...assistBridge,reportExerciseContext:(value:unknown)=>assistBridge.contextEnabled()?invoke('assist-context',value):Promise.resolve({saved:false}),
   clock:(listener:(elapsed:number)=>void)=>ipcRenderer.on('recall:ticket-clock',(_event,elapsed:number)=>listener(elapsed)),
 });
 contextBridge.exposeInMainWorld('recallTutorChat',{

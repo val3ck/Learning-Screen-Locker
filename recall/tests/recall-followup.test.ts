@@ -26,10 +26,20 @@ test('local Recall MCP exposes typed tools and requires a bearer token',async()=
     const init=await (await post('initialize')).json();
     assert.equal(init.result.protocolVersion,'2025-11-25');
     const listing=await (await post('tools/list')).json();
-    assert.equal(listing.result.tools.length,3);
+    assert.equal(listing.result.tools.length,6);
     const result=await (await post('tools/call',{name:'recall_timer',arguments:{action:'pause',minutes:5}})).json();
     assert.equal(JSON.parse(result.result.content[0].text).args.minutes,5);
-    await post('tools/call',{name:'arbitrary_code'});
+    const invalid=[
+      {name:'recall_timer',arguments:{action:'pause',minutes:5,hack:true}},
+      {name:'recall_timer',arguments:{action:'pause',minutes:99}},
+      {name:'recall_timer',arguments:{action:'delete'}},
+      {name:'recall_highlight_target',arguments:{targetId:'answer',confidence:2}},
+      {name:'arbitrary_code',arguments:{}},
+    ];
+    for(const args of invalid){
+      const response=await (await post('tools/call',args)).json();
+      assert.equal(response.error?.code,-32602,args.name);
+    }
     assert.equal(calls,1);
   }finally{await mcp.stop();}
 });

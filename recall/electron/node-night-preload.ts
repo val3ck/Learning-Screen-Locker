@@ -1,6 +1,9 @@
 import { contextBridge, ipcRenderer } from 'electron';
+import {createAssistPageBridge} from './assist-preload-bridge';
+const assistBridge=createAssistPageBridge();
 
 contextBridge.exposeInMainWorld('recallAppearance', {
+  ...assistBridge,
   onMotion(listener:(enabled:boolean)=>void){
     ipcRenderer.on('recall:interface-motion',(_event,enabled:boolean)=>listener(enabled));
   },

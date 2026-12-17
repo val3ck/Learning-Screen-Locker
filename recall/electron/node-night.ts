@@ -3,6 +3,7 @@ import {PracticeTimer} from '../src/core/practice-timer';
 import { applyNodeReviewDecision, applyNodeReviewVote, NodeIdlePause, type NodeHelperSettings } from '../src/core/node-helper';
 import type {LunaModel} from '../../shared/luna-chat';
 import type {StudyAssist} from './study-assist';
+import {idleReminderText,type ExerciseContext} from '../src/core/study-assist';
 import {applyIndependentReview,isReviewCode,makeCodeReviewPrompt,readCodeAssessment,type CodeAssessment} from '../../shared/node-code-review';
 import {cleanLunaText} from '../../shared/luna-chat';
 import { app, BrowserWindow, ipcMain, screen, shell, type IpcMainInvokeEvent } from 'electron';
@@ -67,11 +68,13 @@ export class NodeNight {
   private assessmentJournalQueue:Promise<unknown>=Promise.resolve();
   private assistRevision=0;
   private idlePause = new NodeIdlePause();
+  private latestAssistContext?:ExerciseContext;
 
   constructor(private options: {
     store: Store; studyTime:StudyTimeLog; coursePath: string; preloadRoot: string; englishAI: any;
     isolated: boolean; isAvailable: () => boolean; onStatus: () => void; report: (message: string) => void;
     beforeOffer: () => void; assist?:StudyAssist;
+    onAssistContext?:(context:ExerciseContext)=>void;
     helper: () => NodeHelperSettings & {enabled:boolean};
     canOffer?: () => boolean;
     enabled: () => boolean;
@@ -254,16 +257,29 @@ export class NodeNight {
     if (this.running) this.options.assist?.dismissNodeReminder(this.running.id);
   }
 
+  private lessonIdFromUrl(raw: string): string | undefined {
+    try { return new URL(raw).hash.split('/')[2] || undefined; }
+    catch { return undefined; }
+  }
+
+  assistWindow() { return this.browser && !this.browser.isDestroyed() ? this.browser : null; }
+
   private checkIdle(now: number, idle: number, available: boolean) {
     const state = this.assistStatus(), options = this.options.helper();
     const valid = () => !!state && this.assistStatus()?.sessionId === state.sessionId &&
       !this.assistStatus()?.paused && this.options.helper().enabled && this.options.helper().reminders;
     if (!state?.timed || !available || !options.enabled || !options.reminders || !valid()) {
       this.idlePause.cancel();
-      if(state)this.options.assist?.dismissNodeReminder(state.sessionId);
+      if (state) this.options.assist?.dismissNodeReminder(state.sessionId);
       return;
     }
+    const toastActive = this.options.assist?.isReminderToastActive(state.sessionId) ?? false;
+    const toastInteracting = this.options.assist?.isToastInteracting() ?? false;
     if (idle < 300) {
+      if (toastActive && (toastInteracting || !this.browser?.isFocused())) {
+        if (toastInteracting) this.idlePause.cancel();
+        return;
+      }
       this.idlePause.returned();
       this.options.assist?.dismissNodeReminder(state.sessionId);
       return;
@@ -273,14 +289,15 @@ export class NodeNight {
       return;
     }
     if (!this.idlePause.due(now, idle)) return;
-    this.options.assist?.nodeReminder(state.sessionId, this.browser!, 'Ти тут? Твоя вправа чекає.',
+    const title = this.course?.candidate?.title;
+    const message = idleReminderText(this.options.assist?.captureMode ?? 'recall-window', 'Node.js', title);
+    this.options.assist?.nodeReminder(state.sessionId, this.browser!, message,
       options.autoPause, valid, () => this.idlePause.shown(Date.now(), options.autoPause), action => {
         if (!valid()) return;
         if (action === 'pause') this.assistTimer(false, this.options.pauseMinutes(), state.sessionId);
         if (action !== 'review') this.idlePause.answer(action, Date.now());
       });
   }
-
   async tick(now: Date, active: boolean, idle = 0, available = true) {
     if(this.running&&this.timer){
       const ms=this.timer.tick(now.getTime(),active&&this.phase!=='finished'&&(this.phase==='editor'||!!this.browser?.isFocused()));
@@ -289,10 +306,10 @@ export class NodeNight {
       const win=this.browser,run=this.running,section=this.phase,revision=this.assistRevision;
       const helper=this.options.helper();
       if(active&&available&&helper.enabled&&helper.hints&&!this.assistStatus()?.paused&&win&&!win.isDestroyed()&&(section==='learning'||section==='editor')&&this.options.assist?.nodeCapture){
-        const url=win.webContents.getURL(),id=new URL(url).hash.split('/')[2],lesson=id&&lessonById.get(id);
+        const url=win.webContents.getURL(),id=this.lessonIdFromUrl(url),lesson=id&&lessonById.get(id);
         if(lesson)void this.options.assist.inspectNode(win,run.id+':'+id,lesson.task,helper,
           ()=>this.browser===win&&this.running===run&&this.phase===section&&this.assistRevision===revision&&!this.assistStatus()?.paused&&!win.isDestroyed()&&win.webContents.getURL()===url,
-          ()=>{win.show();win.focus();});
+          ()=>{win.show();win.focus();},this.latestAssistContext?.lessonId===id?this.latestAssistContext:undefined);
       }
       this.applyDeadline();
       this.publish();
@@ -484,6 +501,7 @@ export class NodeNight {
       id: randomUUID(), night: this.promptNight || 'demo', startedAt: now, deadline: now + budget,
       steps: [this.course.candidate], passed: [],
     };
+    this.latestAssistContext=undefined;
     this.running = run;
     this.stateProbeAt = 0;
     this.timer=new PracticeTimer(this.durationMinutes);
@@ -763,19 +781,20 @@ export class NodeNight {
     ipcMain.handle('recall:node-assist-clear', event=>{this.site(event);this.assistRevision++;this.options.assist?.clear('node');});
     ipcMain.handle('recall:node-test-output',(event,input:unknown)=>{
       this.site(event);
-      const win=this.browser,run=this.running,lessonId=new URL(event.senderFrame!.url).hash.split('/')[2];
+      const win=this.browser,run=this.running,lessonId=this.lessonIdFromUrl(event.senderFrame!.url);
       const lesson=lessonById.get(lessonId??'');
       if(!win||!run||!lesson||typeof input!=='string'||input.length>4000||!this.options.helper().hints||this.assistStatus()?.paused)return;
       const failure=input.replace(/\u001b\[[0-9;]*m/g,'').split(/\r?\n/).find(line=>/^(?:\s*(?:not ok\b|✖|AssertionError|TypeError|ReferenceError|SyntaxError))/i.test(line));
       if(!failure){this.options.assist?.clear('node');return;}
       this.options.assist?.observe('node',{scope:'node:'+lessonId,revision:input,problem:failure.slice(0,140),course:'Node.js',task:lesson.task,
         detail:failure.slice(0,140),hint:'Візьми перший тест, що впав. Звір фактичний результат з очікуваним і простеж цей ввід у своїй функції.'},win,
-        ()=>this.running===run&&this.browser===win&&new URL(win.webContents.getURL()).hash.split('/')[2]===lessonId,
+        ()=>this.running===run&&this.browser===win&&this.lessonIdFromUrl(win.webContents.getURL())===lessonId,
         ()=>win.webContents.send('recall:node-assist-target',{test:true}));
     });
     ipcMain.handle('recall:node-review' , async (event, input) => {
       this.site(event);
-      const visibleLesson = new URL(event.senderFrame!.url).hash.split('/')[2];
+      const visibleLesson = this.lessonIdFromUrl(event.senderFrame!.url);
+      if (!visibleLesson) throw Error('Відкрий потрібний урок Node.js.');
       const lesson = lessonById.get(visibleLesson ?? '');
       if (!this.running || !input || !lesson ||
           input.lesson !== visibleLesson || !isReviewCode(input.code)) {
@@ -784,7 +803,7 @@ export class NodeNight {
       if (this.preview || this.options.isolated) throw Error('Оцінювання коду доступне у звичайній сесії Node.js.');
       const win=this.browser,run=this.running,revision=this.assistRevision;
       const helper=this.options.helper();
-      const keys=Object.values(this.options.englishAI.config().keys??{}).filter((key:unknown):key is string=>typeof key==='string');
+      const keys=[...Object.values(this.options.englishAI.config().keys??{}),this.options.separateApiKey??''].filter((key:unknown):key is string=>typeof key==='string');
       const reviewHistory=helper.instructions?await this.disputedReviewHistory(visibleLesson,keys):[];
       const reviewPrompt=this.ai.reviewPrompt(input.code,lesson,reviewHistory);
       const primary=await this.ai.review(input.code,lesson,reviewHistory);
@@ -824,12 +843,16 @@ export class NodeNight {
         second:secondTrace??null,finalScore:result.score,adjustment:result.reviewAdjustment??null}).then(()=>true).catch(()=>false);
       if(auditSaved)result={...result,auditId};
       const issue=result.findings.find((finding:any)=>finding.deduction>0&&finding.location);
+      const exerciseContext:ExerciseContext={course:'Node.js',lessonId:visibleLesson,lessonTitle:lesson.title,taskId:visibleLesson,scope:'node:'+visibleLesson,
+        prompt:lesson.task,answer:input.code,previousAttempts:reviewHistory.slice(-5).map((item:any)=>({at:item.checkedAt||new Date().toISOString(),status:item.finalScore>=70?'reviewed':'needs-work',summary:String(item.summary||'Previous code review'),problem:item.findings?.[0]?.explanation})),
+        checkResult:{passed:result.score!==null&&result.score>=70,summary:result.summary,problem:issue?.explanation,line:issue?.location?.line}};
+      this.latestAssistContext=exerciseContext;this.options.onAssistContext?.(exerciseContext);
       if(revision!==this.assistRevision)return result;
       if(win&&issue?.location&&this.options.helper().hints&&!this.assistStatus()?.paused){
         const line:number=issue.location.line;
         this.options.assist?.observe('node',{scope:'node:'+visibleLesson,revision:input.code,problem:issue.severity+':'+line,course:'Node.js',
           task:lesson.task,detail:issue.explanation,hint:'Глянь рядок '+line+'. Простеж, яке значення сюди приходить у випадку, що не відповідає умові.'},win,
-          ()=>this.running===run&&this.browser===win&&new URL(win.webContents.getURL()).hash.split('/')[2]===visibleLesson,
+          ()=>this.running===run&&this.browser===win&&this.lessonIdFromUrl(win.webContents.getURL())===visibleLesson,
           ()=>win.webContents.send('recall:node-assist-target',{line}));
       }else this.options.assist?.clear('node');
       return result;
@@ -837,8 +860,8 @@ export class NodeNight {
     ipcMain.handle('recall:node-review-feedback',(event,input:unknown)=>{
       this.site(event);
       const entry=input as {auditId?:unknown;feedback?:unknown;lessonId?:unknown};
-      const visibleLesson=new URL(event.senderFrame!.url).hash.split('/')[2];
-      if(!this.running||typeof entry?.auditId!=='string'||!/^[a-f0-9-]{36}$/i.test(entry.auditId)||
+      const visibleLesson=this.lessonIdFromUrl(event.senderFrame!.url);
+      if(!this.running||!visibleLesson||typeof entry?.auditId!=='string'||!/^[a-f0-9-]{36}$/i.test(entry.auditId)||
         (entry.feedback!=='fair'&&entry.feedback!=='unfair')||entry.lessonId!==visibleLesson)
         throw Error('Не вдалося прив’язати відгук до цієї перевірки.');
       return this.assessmentFeedback(visibleLesson,entry.auditId,entry.feedback);
@@ -846,8 +869,8 @@ export class NodeNight {
     ipcMain.handle('recall:node-review-apply',(event,input:unknown)=>{
       this.site(event);
       const entry=input as {auditId?:unknown;lessonId?:unknown};
-      const visibleLesson=new URL(event.senderFrame!.url).hash.split('/')[2];
-      if(!this.running||typeof entry?.auditId!=='string'||!/^[a-f0-9-]{36}$/i.test(entry.auditId)||entry.lessonId!==visibleLesson)
+      const visibleLesson=this.lessonIdFromUrl(event.senderFrame!.url);
+      if(!this.running||!visibleLesson||typeof entry?.auditId!=='string'||!/^[a-f0-9-]{36}$/i.test(entry.auditId)||entry.lessonId!==visibleLesson)
         throw Error('Не вдалося прив’язати рішення до цієї перевірки.');
       return this.assessmentApply(visibleLesson,entry.auditId);
     });
@@ -859,7 +882,7 @@ export class NodeNight {
           input.btw !== undefined && typeof input.btw !== 'boolean' ||
           !input.question.trim() && input.btw !== true)
         throw Error('Введи коротке запитання.');
-      const visible = new URL(event.senderFrame!.url).hash.split('/')[2];
+      const visible = this.lessonIdFromUrl(event.senderFrame!.url);
       const lesson = visible === input.lesson ? input.lesson : this.running.steps.at(-1)!.lessonId;
       const context = await this.request('context?lesson=' + encodeURIComponent(lesson) + '&section=' + input.section);
       const plan = this.running.steps.map(step => step.lesson + ': ' + step.title).join(' → ');

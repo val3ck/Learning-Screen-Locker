@@ -59,7 +59,17 @@ export interface DesktopAPI {
   assistSource(id:string|null):Promise<{id:string;name:string}|null>;
   assistNodeSource(id:string|null):Promise<{id:string;name:string}|null>;
   assistPreview():Promise<void>;
-  assistSQL(event:{sessionId:string;taskId:string;answer:string;diagnostic?:ExecutionResult['diagnostic']}):Promise<void>;
+  assistSQL(event:{sessionId:string;taskId:string;answer:string;check:boolean;passed?:boolean;summary?:string;diagnostic?:ExecutionResult['diagnostic']}):Promise<void>;
+  assistContext(context:import('./study-assist').ExerciseContext):Promise<{saved:boolean}>;
+  assistHighlight(target:import('./study-assist').AssistTarget):Promise<{highlighted:boolean;needsClarification?:boolean;reason?:string}>;
+  onAssistHighlight(callback:(target:import('./study-assist').AssistTarget)=>void):()=>void;
+  assistVersionsList(scope?:string):Promise<import('./assist-versions').AssistRevision[]>;
+  assistVersionsCommit(content:import('./assist-versions').AssistVersionContent&{scope:string;parentId?:string}):Promise<import('./assist-versions').AssistRevision>;
+  assistVersionsDiff(input:{scope:string;fromId:string;toId:string}):Promise<{from:import('./assist-versions').AssistRevision;to:import('./assist-versions').AssistRevision;lines:string[]}>;
+  assistVersionsRollback(input:{scope:string;id:string}):Promise<import('./assist-versions').AssistRevision>;
+  englishGradeAudit(limit?:number):Promise<import('../../electron/english-assessment-journal').EnrichedAssessmentRecord[]>;
+  englishGradeFairness(input:{recordId:string;verdict:'fair'|'unfair';note?:string}):Promise<import('../../electron/english-assessment-journal').AssessmentFairnessMark>;
+  englishGradeSecondReview(input:{recordId:string}):Promise<import('../../electron/english-assessment-journal').AssessmentSecondReview>;
   onAssistTarget(callback:(target:import('./study-assist').AssistTarget)=>void):()=>void;
   studyStatistics():Promise<import('./study-statistics').StudyStatistics>;
   focusFolderCourse(id:string|null):Promise<void>;

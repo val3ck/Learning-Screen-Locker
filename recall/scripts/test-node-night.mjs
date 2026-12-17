@@ -67,7 +67,7 @@ try {
   const tracks=await dashboard.evaluate(()=>window.recall.trackProgress());
   assert.equal(tracks.english.total,84);
   assert.equal(tracks.nodejs.done,0);assert.ok(tracks.nodejs.total>0);
-  assert.equal(await dashboard.locator('#sidebar-tracks li').count(),3);
+  assert.equal(await dashboard.locator('#sidebar-tracks li').count(),4);
   await dashboard.locator('#nav-settings').click();
   for(const [id,minutes] of Object.entries({postgresql:'15',english:'55',nodejs:'60'})){
     assert.equal(await dashboard.locator('#duration-'+id).inputValue(),minutes);
@@ -81,9 +81,11 @@ try {
   await dashboard.getByRole('button',{name:'Зберегти розклад'}).click();
   await dashboard.getByText('Розклад і тривалість збережено.').waitFor();
   const configured=await dashboard.evaluate(()=>window.recall.bootstrap());
-  assert.deepEqual(configured.settings.durationMinutes,{postgresql:15,english:55,nodejs:30});
-  assert.deepEqual(configured.startTimes,{postgresql:'08:17',english:null,nodejs:'01:13',git:null,vim:null});
-  assert.deepEqual(JSON.parse(await readFile(path.join(configured.settings.statisticsPath,'settings.json'),'utf8')).startTimes,configured.startTimes);
+  assert.deepEqual(configured.settings.durationMinutes,{postgresql:15,english:55,nodejs:30,tickets:30});
+  assert.equal(configured.startTimes.postgresql,'08:17');assert.equal(configured.startTimes.english,null);assert.equal(configured.startTimes.nodejs,'01:13');
+  assert.equal(configured.startTimes.git,null);assert.equal(configured.startTimes.vim,null);assert.equal(configured.startTimes.tickets,'18:30');
+  const savedStarts=JSON.parse(await readFile(path.join(configured.settings.statisticsPath,'settings.json'),'utf8')).startTimes;
+  assert.equal(savedStarts.postgresql,'08:17');assert.equal(savedStarts.english,null);assert.equal(savedStarts.nodejs,'01:13');assert.equal(savedStarts.tickets,'18:30');
   await app.evaluate(({BrowserWindow,screen})=>{
     BrowserWindow.prototype.setKiosk=function(){};
     BrowserWindow.prototype.setFullScreen=function(){};

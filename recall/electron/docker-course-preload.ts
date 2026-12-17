@@ -1,5 +1,7 @@
 import {contextBridge,ipcRenderer} from 'electron';
 import type {DockerCourseAPI} from '../src/core/docker-course';
+import {createAssistPageBridge} from './assist-preload-bridge';
+const assistBridge=createAssistPageBridge();
 
 const invoke = (action: string, value?: unknown) => ipcRenderer.invoke('recall:docker-course',action,value);
 const course: DockerCourseAPI = {
@@ -11,7 +13,7 @@ const course: DockerCourseAPI = {
   openSite:day=>invoke('open-site',day),
 };
 contextBridge.exposeInMainWorld('recallDocker',{
-  ...course, onAssistTarget:(callback:()=>void)=>ipcRenderer.on('recall:docker-assist-target',()=>callback()), terminal:()=>invoke('terminal'), chooseTerminal:()=>invoke('choose-terminal'),
+  ...course,...assistBridge,reportExerciseContext:(value:unknown)=>assistBridge.contextEnabled()?invoke('assist-context',value):Promise.resolve({saved:false}), onAssistTarget:(callback:()=>void)=>ipcRenderer.on('recall:docker-assist-target',()=>callback()), terminal:()=>invoke('terminal'), chooseTerminal:()=>invoke('choose-terminal'),
 });
 contextBridge.exposeInMainWorld('recallTutorChat',{
   ask:(value:unknown)=>invoke('chat',value), preferences:(value?:unknown)=>invoke('preferences',value),
