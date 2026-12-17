@@ -5,13 +5,19 @@ import '../../../shared/tutor-luna.css';
 import '../docker-course/style.css';
 import './style.css';
 import type {TicketView} from '../core/daily-tickets';
+import {showAssistHighlight} from '../assist-overlay';
+import type {AssistTarget} from '../core/study-assist';
 
 declare global {
   interface Window {
-    recallTickets:{invoke(action:string,value?:unknown):Promise<unknown>;clock(listener:(elapsed:number)=>void):void};
+    recallTickets:{invoke(action:string,value?:unknown):Promise<unknown>;clock(listener:(elapsed:number)=>void):void;onAssistHighlight(callback:(target:AssistTarget)=>void):()=>void};
   }
 }
 const api=window.recallTickets;
+api.onAssistHighlight(target=>{
+  const result=showAssistHighlight(target);
+  if(result.needsClarification){const note=document.createElement('aside');note.className='notice';note.setAttribute('role','status');note.textContent=result.reason??'Не вдалося точно визначити місце.';document.body.append(note);setTimeout(()=>note.remove(),5000);}
+});
 const root=document.querySelector<HTMLElement>('#tickets')!;
 root.innerHTML=`<header class="top"><div class="brand">${recallIcon('task')} Щоденні тікети</div>
   <span id="clock" aria-label="Час заняття"></span></header>

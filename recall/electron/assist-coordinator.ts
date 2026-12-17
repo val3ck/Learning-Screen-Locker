@@ -1,5 +1,6 @@
 import { BrowserWindow, powerMonitor } from 'electron';
 import { NodeIdlePause } from '../src/core/node-helper';
+import { dispatchAssistHighlight } from './assist-highlight';
 import {
   idleReminderText,
   normalizeAssistSettings,
@@ -39,11 +40,14 @@ export class AssistCoordinator {
     const prefs = normalizeAssistSettings(this.options.settings());
     if (!prefs.enabled) return;
     const stamped: ExerciseContext = { ...ctx, updatedAt: new Date().toISOString() };
+    // The renderer observation that follows this update must carry the same
+    // event ID so one check is not counted twice.
+    ctx.updatedAt = stamped.updatedAt;
     this.contexts.set(ctx.course, stamped);
     this.activeCourseKey = ctx.course;
 
     if (ctx.checkResult) {
-      const res = this.options.assist.recordCheckResult(ctx.scope, ctx.checkResult.passed, ctx.checkResult.problem);
+      const res = this.options.assist.recordCheckResult(ctx.scope, ctx.checkResult.passed, ctx.checkResult.problem, stamped.updatedAt);
       // Stage 11: suggest task/hint improvement after repeated difficulties (>= 3 identical failures)
       if (!ctx.checkResult.passed && res.count >= 3 && prefs.features.versioning) {
         this.options.suggestChangeAfterRepeats?.(stamped, res.count);
@@ -182,8 +186,7 @@ export class AssistCoordinator {
       if (bridge.highlight) return bridge.highlight(target);
       const win = bridge.window();
       if (!win || win.isDestroyed()) throw Error('Вікно вправи недоступне.');
-      win.webContents.send('recall:assist-highlight', target);
-      return { highlighted: true, course: bridge.course };
+      return { ...await dispatchAssistHighlight(win.webContents, target), course: bridge.course };
     }
     throw Error('Недозволена MCP-дія.');
   }

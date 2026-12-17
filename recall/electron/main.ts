@@ -38,10 +38,11 @@ import {eveningSchedule,tickEvening,snoozeEvening,type EveningSchedule} from '..
 import EnglishInstaller from '../integration/install-english.cjs';
 import {StudyAssist} from './study-assist';
 import {RecallMcp} from './recall-mcp';
-import {AssistReminder,normalizeAssistSettings,parseModelJson,type AssistTarget} from '../src/core/study-assist';
+import {captureModeForChoice,normalizeAssistSettings,parseModelJson,assistTargetSelector,type AssistTarget} from '../src/core/study-assist';
 import {nodeHelperSettings} from '../src/core/node-helper';
 import {NodeHelperModel} from './node-helper-model';
 import {AssistCoordinator,type ActiveCourseBridge} from './assist-coordinator';
+import {dispatchAssistHighlight} from './assist-highlight';
 import {AssistVersionsService} from './assist-versions';
 import {EnglishAssessmentJournal} from './english-assessment-journal';
 import {WarningPanel} from './warning-panel';
@@ -96,9 +97,8 @@ let browserTutors:BrowserTutors;
 let dockerCourse:DockerCourseWindow;
 let dailyTickets:DailyTicketsWindow;
 let studyTime:StudyTimeLog;
-const folderClock=new FocusClock(),folderReminder=new AssistReminder();
+const folderClock=new FocusClock();
 let folderAssistPauseUntil=0;
-let folderReminderReview=false;
 const folderTitles=new Map<string,string>();
 let openFolderCourse:string|null=null;
 let englishHost:EnglishHost,englishNative=false,englishSchedule:EveningSchedule;
@@ -154,16 +154,16 @@ const calendarActive=(now=new Date())=>scheduledRecallDay(now,settings.recallCal
 function activeAssistBridge():ActiveCourseBridge|undefined{
   const node=nodeNight?.assistStatus();
   if(node){const id=String(node.sessionId);return {course:'Node.js',sessionId:id,window:()=>nodeNight.assistWindow(),isRunning:()=>nodeNight.assistStatus()?.sessionId===id,
-    pause:minutes=>nodeNight.assistTimer(false,minutes??5,id),resume:()=>nodeNight.assistTimer(true,5,id),focus:()=>{const win=nodeNight.assistWindow();if(win&&!win.isDestroyed()){if(win.isMinimized())win.restore();win.show();win.focus();}},status:()=>({course:'Node.js',...nodeNight.assistStatus()})};}
+    pause:minutes=>nodeNight.assistTimer(false,minutes??5,id),resume:()=>nodeNight.assistTimer(true,5,id),focus:()=>{const win=nodeNight.assistWindow();if(win&&!win.isDestroyed()){if(win.isMinimized())win.restore();win.show();win.focus();}},highlight:async target=>{const win=nodeNight.assistWindow();return win?dispatchAssistHighlight(win.webContents,target):{highlighted:false,needsClarification:true,reason:'Вікно вправи недоступне.'};},status:()=>({course:'Node.js',...nodeNight.assistStatus()})};}
   const tutor=browserTutors?.assistStatus();
   if(tutor){const id=String(tutor.sessionId);return {course:String(tutor.course),sessionId:id,window:()=>browserTutors.assistWindow(),isRunning:()=>browserTutors.assistStatus()?.sessionId===id,
     pause:minutes=>browserTutors.assistPause(minutes??5),resume:()=>browserTutors.assistResume(),focus:()=>browserTutors.assistFocus(),highlight:async target=>browserTutors.assistHighlight(target),status:()=>browserTutors.assistStatus()??{active:false}};}
   const docker=dockerCourse?.assistStatus();
   if(docker){const id=String(docker.sessionId);return {course:'Docker',sessionId:id,window:()=>dockerCourse.assistWindow(),isRunning:()=>dockerCourse.assistStatus()?.sessionId===id,
-    pause:minutes=>dockerCourse.assistPause(minutes??5),resume:()=>dockerCourse.assistResume(),focus:()=>dockerCourse.assistFocus(),status:()=>dockerCourse.assistStatus()??{active:false}};}
+    pause:minutes=>dockerCourse.assistPause(minutes??5),resume:()=>dockerCourse.assistResume(),focus:()=>dockerCourse.assistFocus(),highlight:async target=>{const win=dockerCourse.assistWindow();return win?dispatchAssistHighlight(win.webContents,target):{highlighted:false,needsClarification:true,reason:'Вікно вправи недоступне.'};},status:()=>dockerCourse.assistStatus()??{active:false}};}
   const ticket=dailyTickets?.assistStatus();
   if(ticket){const id=String(ticket.sessionId);return {course:'Daily Tickets',sessionId:id,window:()=>dailyTickets.assistWindow(),isRunning:()=>dailyTickets.assistStatus()?.sessionId===id,
-    pause:minutes=>dailyTickets.assistPause(minutes??5),resume:()=>dailyTickets.assistResume(),focus:()=>dailyTickets.assistFocus(),status:()=>dailyTickets.assistStatus()??{active:false}};}
+    pause:minutes=>dailyTickets.assistPause(minutes??5),resume:()=>dailyTickets.assistResume(),focus:()=>dailyTickets.assistFocus(),highlight:async target=>{const win=dailyTickets.assistWindow();return win?dispatchAssistHighlight(win.webContents,target):{highlighted:false,needsClarification:true,reason:'Вікно вправи недоступне.'};},status:()=>dailyTickets.assistStatus()??{active:false}};}
   const en=englishNative&&englishHost?.running()?englishHost.controller.snapshot():null;
   if(en){const id=en.id;return {course:'English',sessionId:id,window:()=>window,isRunning:()=>englishNative&&englishHost.running()&&englishHost.controller.snapshot()?.id===id,
     pause:minutes=>{englishHost.setInPlaceBreak(Date.now()+(minutes??5)*minuteMs);clock.reset();emit('english');},resume:()=>{englishHost.setInPlaceBreak(undefined);clock.reset();emit('english');},
@@ -481,7 +481,7 @@ async function installHandlers(){
   });
   handle('recall:folder-study',id=>{
     if(id!==null&&(typeof id!=='string'||!knownCourses.has(id)))throw Error('Курс недоступний.');
-    if(openFolderCourse!==id){openFolderCourse=id;folderClock.reset();folderReminder.reset();folderReminderReview=false;}
+    if(openFolderCourse!==id){openFolderCourse=id;folderClock.reset();}
   });
   handle('recall:study-statistics',()=>studyStatistics(courses));
   handle('recall:folder-course-check',async(input:import('../src/core/folder-courses').CourseSubmission)=>{
@@ -501,16 +501,18 @@ async function installHandlers(){
   handle('recall:assist-mcp',(enabled:unknown)=>{if(typeof enabled!=='boolean')throw Error('Некоректний режим MCP.');if(enabled){const assist=normalizeAssistSettings(settings.studyAssist);if(!assist.enabled||!assist.features.mcp)throw Error('Увімкни AI Helper і MCP у його налаштуваннях.');return recallMcp.start();}return recallMcp.stop().then(()=>null);});
   handle('recall:assist-settings',async(value?:unknown)=>{
     if(value!==undefined){
-      const input=value as {enabled?:unknown;sound?:unknown;captureMode?:unknown;features?:unknown;versions?:unknown;node?:unknown};
+      const input=value as {enabled?:unknown;sound?:unknown;captureMode?:unknown;nodeCaptureMode?:unknown;features?:unknown;versions?:unknown;node?:unknown};
       if(!input||typeof input.enabled!=='boolean'||typeof input.sound!=='boolean'||
         input.captureMode!==undefined&&!['recall-window','selected-screen','none'].includes(String(input.captureMode))||
+        input.nodeCaptureMode!==undefined&&!['recall-window','selected-screen','none'].includes(String(input.nodeCaptureMode))||
         input.versions!==undefined&&(!Number.isInteger(input.versions)||Number(input.versions)<1||Number(input.versions)>20)||
         input.features!==undefined&&(!input.features||typeof input.features!=='object'||Array.isArray(input.features)||Object.entries(input.features as object).some(([key,value])=>!['hints','reminders','autoPause','highlights','mcp','fairnessAudit','versioning'].includes(key)||typeof value!=='boolean')))
         throw Error('Некоректні налаштування AI Helper.');
       const normalized=normalizeAssistSettings({...settings.studyAssist,...input,
         ...(input.node!==undefined?{node:nodeHelperSettings(input.node)}:{})});
       settings={...settings,studyAssist:normalized};
-      studyAssist.applyCaptureMode(normalized.captureMode);
+      if(input.captureMode!==undefined)studyAssist.applyCaptureMode(normalized.captureMode);
+      if(input.nodeCaptureMode!==undefined)studyAssist.applyCaptureMode(normalized.nodeCaptureMode,true);
       const allowExerciseContext=normalized.enabled&&normalized.features.hints;
       browserTutors?.setAssistContextEnabled(allowExerciseContext);dockerCourse?.setAssistContextEnabled(allowExerciseContext);dailyTickets?.setAssistContextEnabled(allowExerciseContext);
       await assistVersions?.syncLimit(normalized.versions);
@@ -526,19 +528,19 @@ async function installHandlers(){
     };
   });
   handle('recall:assist-sources',()=>studyAssist.listSources());
-  handle('recall:assist-source',id=>{
+  handle('recall:assist-source',async id=>{
     const selected=studyAssist.chooseSource(id);
-    const captureMode=id===null||id===''?'none':id==='lesson'?'recall-window':'selected-screen';
+    const captureMode=captureModeForChoice(id);
     settings={...settings,studyAssist:normalizeAssistSettings({...settings.studyAssist,captureMode})};
-    void store.write('settings.json',settings);
+    await store.write('settings.json',settings);
     return selected;
   });
-  handle('recall:assist-node-source',id=>{
+  handle('recall:assist-node-source',async id=>{
     nodeNight?.invalidateAssist();
     const selected=studyAssist.chooseSource(id,true);
-    const captureMode=id===null||id===''?'none':id==='lesson'?'recall-window':'selected-screen';
-    settings={...settings,studyAssist:normalizeAssistSettings({...settings.studyAssist,captureMode})};
-    void store.write('settings.json',settings);
+    const nodeCaptureMode=captureModeForChoice(id);
+    settings={...settings,studyAssist:normalizeAssistSettings({...settings.studyAssist,nodeCaptureMode})};
+    await store.write('settings.json',settings);
     return selected;
   });
   handle('recall:assist-preview',()=>{if(window)studyAssist.preview(window);});
@@ -551,19 +553,20 @@ async function installHandlers(){
       throw Error('Некоректний контекст вправи.');
     assistCoordinator?.updateContext(c);return {saved:!!assistCoordinator};
   });
-  handle('recall:assist-highlight',(value:unknown)=>{
+  handle('recall:assist-highlight',async(value:unknown)=>{
     const target=value as AssistTarget;
     const assist=normalizeAssistSettings(settings.studyAssist);
     if(!assist.enabled||!assist.features.highlights)return {highlighted:false,needsClarification:true,reason:'Позначки вимкнені в AI Helper.'};
     if(!target||typeof target!=='object'||Array.isArray(target))throw Error('Не вдалося визначити ціль для позначки.');
     if(target.confidence!==undefined&&(typeof target.confidence!=='number'||!Number.isFinite(target.confidence)||target.confidence<0||target.confidence>1))throw Error('Некоректна впевненість для позначки.');
-    if((target.key!==undefined&&!/^[\w:-]{1,100}$/.test(target.key))||(target.selector!==undefined&&!/^[\w:-]{1,100}$/.test(target.selector))||
+    if((target.key!==undefined&&(typeof target.key!=='string'||!/^[\w:-]{1,100}$/.test(target.key)))||
+      (target.selector!==undefined&&(typeof target.selector!=='string'||!assistTargetSelector({selector:target.selector})))||
       (target.line!==undefined&&(!Number.isInteger(target.line)||target.line<1||target.line>100000))||
       (target.offset!==undefined&&(!Number.isInteger(target.offset)||target.offset<0||target.offset>100000)))throw Error('Некоректне місце для позначки.');
     if(typeof target.confidence==='number'&&target.confidence<0.6)return {highlighted:false,needsClarification:true,reason:'Потрібно уточнити, яке місце показати.'};
     if(!target.key&&!target.selector&&target.line===undefined&&target.offset===undefined)return {highlighted:false,needsClarification:true,reason:'Потрібно уточнити, яке місце показати.'};
     const win=activeAssistBridge()?.window();if(!win||win.isDestroyed())return {highlighted:false,needsClarification:true};
-    win.webContents.send('recall:assist-highlight',target);return {highlighted:true};
+    return dispatchAssistHighlight(win.webContents,target);
   });
   handle('recall:assist-versions-list',(scope:unknown)=>assistVersions!.list(typeof scope==='string'?scope:undefined));
   handle('recall:assist-versions-commit',async(value:unknown)=>{if(!normalizeAssistSettings(settings.studyAssist).features.versioning)throw Error('Історія версій вимкнена.');const input=value as any;if(!input||typeof input!=='object'||typeof input.scope!=='string'||typeof input.course!=='string'||typeof input.lessonId!=='string'||typeof input.taskId!=='string'||typeof input.title!=='string'||typeof input.prompt!=='string')throw Error('Некоректна версія вправи.');return assistVersions!.commit(input.scope,input,'user',typeof input.parentId==='string'?input.parentId:undefined);});
@@ -929,15 +932,12 @@ async function tick(){
     if(openFolderCourse)studyTime.add(`folder:${openFolderCourse}`,folderMs);
     const canAssist=calendarActive(now)&&!locked&&!suspended&&!pausePending&&!quitting&&!systemEnding;
     const externalCourse=openFolderCourse,courseWindow=window;
-    const folderCanAssist=canAssist&&Date.now()>=folderAssistPauseUntil&&!taskBusy()&&!!externalCourse&&!!courseWindow;
-    const folderDue=folderReminder.due(now.getTime(),folderCanAssist,folderMs>0);
-    if(folderMs>0)folderReminderReview=false;
-    if(externalCourse&&courseWindow&&folderCanAssist&&(folderDue||active)&&studyAssist){
+    const folderCanAssist=canAssist&&Date.now()>=folderAssistPauseUntil&&!taskBusy()&&!!externalCourse&&!!courseWindow&&!!courseWindow.isFocused()&&folderMs>0;
+    if(externalCourse&&courseWindow&&folderCanAssist&&studyAssist?.captureSource){
       const title=folderTitles.get(externalCourse)??'Курс Recall';
       void studyAssist.external(courseWindow,{scope:'folder:'+externalCourse,revision:externalCourse,problem:'visual',
         course:title,task:title,detail:'',hint:'Заняття ще відкрите. Хочеш повернутися?',exercise:assistCoordinator?.getActiveContext(title)??undefined},
-        ()=>openFolderCourse===externalCourse&&!taskBusy()&&(!folderDue||!courseWindow.isFocused()),()=>showDashboard(),folderDue,
-        command=>{if(command==='mute')folderReminder.mute();else if(command==='snooze')folderReminder.snooze(Date.now());else folderReminderReview=true;},folderReminderReview);
+        ()=>openFolderCourse===externalCourse&&!taskBusy()&&courseWindow.isFocused(),()=>showDashboard());
     }
     dockerCourse?.tick(active&&!pausePending&&!taskBusy(),canAssist&&!taskBusy());
     const currentEnglish=englishNative?englishHost.controller.document.course.activeSession:null;
@@ -1080,6 +1080,11 @@ if(launchLock)void app.whenReady().then(async()=>{
   studyAssist=new StudyAssist({preloadRoot:__dirname,settings:()=>normalizeAssistSettings(settings.studyAssist),
     nodeModel:new NodeHelperModel(store,()=>englishAI.config().keys,englishAI),
     active:()=>calendarActive()&&!locked&&!suspended&&!quitting&&!systemEnding&&!warningPanel?.visible&&Date.now()>waitingUntil&&Date.now()>mediaUntil,config:()=>englishAI.config(),demo:demo||smoke});
+  const configuredAssist=normalizeAssistSettings(settings.studyAssist);
+  const restoredAssist=normalizeAssistSettings({...configuredAssist,captureMode:studyAssist.captureMode,nodeCaptureMode:studyAssist.nodeCaptureMode});
+  if(configuredAssist.captureMode!==restoredAssist.captureMode||configuredAssist.nodeCaptureMode!==restoredAssist.nodeCaptureMode){
+    settings={...settings,studyAssist:restoredAssist};await store.write('settings.json',settings);
+  }
   warningPanel=new WarningPanel(__dirname,()=>{void snoozeDaily().catch(()=>failOpen());});
   nodeNight=new NodeNight({
     store, studyTime, coursePath:await resolveNodePath(projectRoot,app.isPackaged,settings.coursePath), preloadRoot:__dirname, englishAI, assist:studyAssist,

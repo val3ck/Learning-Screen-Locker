@@ -13,6 +13,7 @@ import {clockDue,kyivDayKey,type ClockTime} from '../src/core/calendar';
 import {SNOOZE_MS} from '../src/core/scheduler';
 import type {TrackMode} from '../src/core/tracks';
 import type {AssistTarget,ExerciseContext} from '../src/core/study-assist';
+import {dispatchAssistHighlight} from './assist-highlight';
 
 export const BROWSER_TUTORS=['git','vim','linux'] as const;
 export type BrowserTutorId=typeof BROWSER_TUTORS[number];
@@ -411,8 +412,7 @@ export class BrowserTutors {
   setAssistContextEnabled(enabled:boolean){const site=this.session?.site.webContents;if(site&&!site.isDestroyed())site.send('recall:assist-context-enabled',enabled);}
   assistHighlight(target:AssistTarget){
     const run=this.session;if(!run?.ready||run.closing||run.site.webContents.isDestroyed())return {highlighted:false,needsClarification:true,reason:'Вікно курсу недоступне.'};
-    if(typeof target.confidence==='number'&&target.confidence<0.6)return {highlighted:false,needsClarification:true,reason:'Потрібно уточнити місце.'};
-    run.site.webContents.send('recall:assist-highlight',target);return {highlighted:true};
+    return dispatchAssistHighlight(run.site.webContents,target);
   }
   assistWindow(){const win=this.session?.window;return win&&!win.isDestroyed()?win:null;}
   assistPause(minutes=5){const run=this.session;if(!run)throw Error('Немає активної вправи.');run.timer.pause(false,minutes);return this.assistStatus();}

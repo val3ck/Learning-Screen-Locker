@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import { applyNodeReviewDecision, applyNodeReviewVote, NodeIdlePause, nodeHelperSettings } from '../src/core/node-helper';
-import {AssistGate,AssistReminder,assistTiming,reminderIntent,bitmapDiffRatio,defaultAssistFeatures,idleReminderText,normalizeAssistSettings,parseModelJson,StuckDetector} from '../src/core/study-assist';
+import {AssistGate,AssistReminder,assistTiming,reminderIntent,bitmapDiffRatio,defaultAssistFeatures,idleReminderText,normalizeAssistSettings,parseModelJson,StuckDetector,assistTargetSelector,assistOpenActionVisible,isAvailableCaptureChoice,captureModeForChoice,restoreAssistCaptureMode,recordObservedCheck} from '../src/core/study-assist';
 
 test('Node auto-pause countdown starts when the reminder is visible and can be cancelled', () => {
   const pause = new NodeIdlePause();
@@ -110,15 +111,74 @@ test('StuckDetector waits for repeated errors or sustained stagnation and applie
   assert.equal(detector.canShow('task','same hint',assistTiming.cooldown),true);
 });
 
+test('Observed failures count once per check and deduplicate the coordinator copy',()=>{
+  const detector=new StuckDetector();
+  const direct={...evidence,problem:'AssertionError: expected 4'};
+  assert.deepEqual(recordObservedCheck(detector,direct,0),{repeated:false,count:1});
+  assert.deepEqual(recordObservedCheck(detector,direct,1),{repeated:true,count:2});
+  const checked={...evidence,problem:'line 8',exercise:{course:'Node.js',lessonId:'lesson',taskId:'task',scope:'node:lesson',prompt:'Task',answer:'code',previousAttempts:[],updatedAt:'check-1',checkResult:{passed:false,summary:'review failed',problem:'same issue'}}};
+  assert.deepEqual(detector.recordCheck('node:lesson',false,'same issue',2,'check-1'),{repeated:false,count:1});
+  assert.deepEqual(recordObservedCheck(detector,checked,3),{repeated:false,count:1});
+  assert.deepEqual(recordObservedCheck(detector,{...checked,exercise:{...checked.exercise,updatedAt:'check-2'}},4),{repeated:true,count:2});
+});
+
 test('AI Helper settings default to the Recall window and validate subfeatures and version limits',()=>{
   const defaults=normalizeAssistSettings({});
   assert.equal(defaults.captureMode,'recall-window');
+  assert.equal(defaults.nodeCaptureMode,'recall-window');
   assert.deepEqual(defaults.features,defaultAssistFeatures);
   assert.equal(normalizeAssistSettings({versions:1,captureMode:'none',features:{hints:false}}).versions,1);
   assert.equal(normalizeAssistSettings({versions:20}).versions,20);
   assert.equal(normalizeAssistSettings({versions:21}).versions,5);
   assert.equal(normalizeAssistSettings({features:{hints:false}}).features.hints,false);
   assert.equal(normalizeAssistSettings({features:{hints:false}}).features.mcp,true);
+});
+
+test('Assist highlighting resolves only safe targets and reports actionable toasts',()=>{
+  assert.equal(assistTargetSelector({key:'feedback'}),'[data-ai-target="feedback"],[data-en-answer="feedback"]');
+  assert.equal(assistTargetSelector({selector:'.feedback'}),'.feedback');
+  assert.equal(assistTargetSelector({selector:'body > *'}),undefined);
+  assert.equal(assistTargetSelector({line:12}),'[data-review-line="12"],[data-ai-target="answer"],[data-ai-target="editor"],textarea,[contenteditable="true"],.monaco-editor');
+  assert.equal(assistOpenActionVisible({preview:false,hasAction:true}),true);
+  assert.equal(assistOpenActionVisible({preview:false}),false);
+  assert.equal(assistOpenActionVisible({preview:true,target:{key:'feedback'},hasAction:true}),false);
+});
+
+test('Docker, Daily Tickets and SQL renderers subscribe to highlights and expose stable task targets',()=>{
+  const docker=readFileSync(new URL('../src/docker-course/app.ts',import.meta.url),'utf8');
+  const tickets=readFileSync(new URL('../src/daily-tickets/app.ts',import.meta.url),'utf8');
+  const sql=readFileSync(new URL('../src/main.ts',import.meta.url),'utf8');
+  const bridge=readFileSync(new URL('../electron/assist-preload-bridge.ts',import.meta.url),'utf8');
+  for(const app of [docker,tickets]){
+    assert.match(app,/showAssistHighlight/);
+    assert.match(app,/onAssistHighlight\(/);
+  }
+  assert.match(sql,/data-ai-target="prompt"/);
+  assert.match(sql,/data-ai-target="feedback"/);
+  assert.match(bridge,/if\(listeners\.size\).*listener\(target\).*else draw\(target\)/);
+});
+
+test('Capture source choice accepts listed windows and screens while keeping course modes separate',()=>{
+  assert.equal(isAvailableCaptureChoice('window:one','window:one'),true);
+  assert.equal(isAvailableCaptureChoice('screen:one','screen:one'),true);
+  assert.equal(isAvailableCaptureChoice('window:missing','screen:one'),false);
+  assert.equal(captureModeForChoice('lesson'),'recall-window');
+  assert.equal(captureModeForChoice(null),'none');
+  assert.equal(restoreAssistCaptureMode('selected-screen'),'recall-window');
+  assert.equal(restoreAssistCaptureMode('none'),'none');
+  const settings=normalizeAssistSettings({captureMode:'none',nodeCaptureMode:'selected-screen'});
+  assert.equal(settings.captureMode,'none');
+  assert.equal(settings.nodeCaptureMode,'selected-screen');
+});
+
+test('Only AssistCoordinator owns the five-minute external-course idle reminder',()=>{
+  const docker=readFileSync(new URL('../electron/docker-course-window.ts',import.meta.url),'utf8');
+  const main=readFileSync(new URL('../electron/main.ts',import.meta.url),'utf8');
+  const assist=readFileSync(new URL('../electron/study-assist.ts',import.meta.url),'utf8');
+  assert.doesNotMatch(docker,/AssistReminder|reminder\.due\(/);
+  assert.doesNotMatch(main,/folderReminder|folderDue/);
+  assert.match(main,/assistCoordinator\?\.tickIdle\(\)/);
+  assert.match(assist,/recordObservedCheck\(this\.detector, evidence, Date\.now\(\)\)/);
 });
 
 test('Idle nudges stay neutral in Recall and use selected-screen context only when allowed',()=>{

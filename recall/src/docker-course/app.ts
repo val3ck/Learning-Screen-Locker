@@ -4,6 +4,8 @@ import '../../../shared/recall-design.css';
 import '../../../shared/tutor-luna.css';
 import {dockerCourseTitle,dockerDays,dockerMinutes,dockerUrl,isDockerDay,type DockerCourseAPI,type DockerDay,type DockerProgress,type DockerReport} from '../core/docker-course';
 import {composeStarter,lessons} from './lessons';
+import {showAssistHighlight} from '../assist-overlay';
+import type {AssistTarget} from '../core/study-assist';
 import './style.css';
 
 declare global {
@@ -12,11 +14,16 @@ declare global {
     recallDocker: DockerCourseAPI & {
       chooseTerminal(): Promise<void>;
       terminal(): Promise<{selecting: boolean; title?: string}>;
+      onAssistHighlight(callback:(target:AssistTarget)=>void):()=>void;
     };
   }
 }
 
 const api = window.recallDocker;
+api.onAssistHighlight(target=>{
+  const result=showAssistHighlight(target);
+  if(result.needsClarification){const note=document.createElement('aside');note.className='notice';note.setAttribute('role','status');note.textContent=result.reason??'Не вдалося точно визначити місце.';document.body.append(note);setTimeout(()=>note.remove(),5000);}
+});
 const root = document.querySelector<HTMLElement>('#docker-course')!;
 root.innerHTML = `<header class="top"><div class="brand">${recallIcon('terminal')} <span>Docker <small>Recall</small></span></div>
   <button data-home type="button" class="secondary" hidden>До курсу</button></header>

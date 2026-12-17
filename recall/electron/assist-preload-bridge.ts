@@ -1,4 +1,5 @@
 import {ipcRenderer} from 'electron';
+import {assistTargetSelector} from '../src/core/study-assist';
 
 type PageTarget={key?:string;selector?:string;offset?:number;line?:number;label?:string;confidence?:number};
 type PageContext={lessonId:string;lessonTitle?:string;taskId:string;scope:string;prompt:string;answer:string;previousAttempts?:unknown[];checkResult?:unknown};
@@ -7,7 +8,7 @@ type PageContext={lessonId:string;lessonTitle?:string;taskId:string;scope:string
 export function createAssistPageBridge(contextChannel?:string){
   const listeners=new Set<(target:PageTarget)=>void>();
   let contextEnabled=false;
-  const onHighlight=(_event:unknown,target:PageTarget)=>{draw(target);for(const listener of listeners)listener(target);};
+  const onHighlight=(_event:unknown,target:PageTarget)=>{if(listeners.size){for(const listener of listeners)listener(target);}else draw(target);};
   ipcRenderer.on('recall:assist-highlight',onHighlight);
   const api={
     reportExerciseContext:(context:PageContext)=>contextEnabled&&contextChannel?ipcRenderer.invoke(contextChannel,context):Promise.resolve({saved:false}),
@@ -45,12 +46,8 @@ export function createAssistPageBridge(contextChannel?:string){
 
 function draw(target:PageTarget){
   if(!target||typeof target!=='object'||typeof target.confidence==='number'&&target.confidence<.6)return;
-  const key=target.key??target.selector;
-  let element:HTMLElement|null=null;
-  if(typeof key==='string'&&/^[\w:-]{1,100}$/.test(key)){
-    const safe=CSS.escape(key);element=document.querySelector<HTMLElement>('[data-ai-target="'+safe+'"],[data-en-answer="'+safe+'"]');
-  }
-  if(!element&&(target.offset!==undefined||target.line!==undefined||key))element=document.querySelector<HTMLElement>('[data-ai-target="answer"],[data-ai-target="editor"],textarea,[contenteditable="true"],.monaco-editor');
+  const selector=assistTargetSelector(target);let element:HTMLElement|null=null;
+  try{if(selector)element=document.querySelector<HTMLElement>(selector);}catch{return;}
   if(!element)return;
   document.querySelector('[data-recall-assist-highlight]')?.remove();
   element.scrollIntoView({block:'center',inline:'nearest',behavior:'smooth'});

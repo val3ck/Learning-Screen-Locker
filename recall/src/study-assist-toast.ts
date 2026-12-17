@@ -1,5 +1,6 @@
 import './study-assist-toast.css';
 import {chatIdentity,paintChatIdentity} from '../../shared/luna-chat';
+import {assistOpenActionVisible} from './core/study-assist';
 import type {StudyAssistToastAPI} from '../electron/study-assist-preload';
 
 const api=(window as unknown as {studyAssist:StudyAssistToastAPI}).studyAssist;
@@ -35,9 +36,10 @@ void api.message().then(message=>{
   else who.textContent='◈ Recall';
   byId('course').textContent=message.course;
   byId('message').textContent=message.text;
-  byId('open').hidden=!!message.preview||!message.target&&!message.reminder;
+  byId('open').hidden=!assistOpenActionVisible(message);
   if(message.target)byId('open').textContent='Показати місце';
   else if(message.reminder)byId('open').textContent='Повернутися';
+  else byId('open').textContent='Відкрити вправу';
   byId('snooze').hidden=byId('reply').hidden=!message.reminder;
   if(message.countdown){
     const countdown=byId('countdown');

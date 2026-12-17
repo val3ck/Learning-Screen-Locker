@@ -72,7 +72,7 @@ function AnnotatedCode({ code, findings }: { code: string; findings: CodeFinding
       {reviewLines(code).map((line, index) => {
         let offset = 0;
         const issues = (byLine.get(index + 1) ?? []).sort((a, b) => a.location!.start - b.location!.start);
-        return <div className="code-review-line" data-review-line={index+1} tabIndex={-1} key={index}>
+        return <div className="code-review-line" data-review-line={index+1} data-ai-target={'review-line-'+(index+1)} tabIndex={-1} key={index}>
           <span aria-hidden="true">{index + 1}</span>
           <code>{issues.map(issue => {
             const { start, end } = issue.location!;
@@ -214,7 +214,7 @@ export function CodeReview({ lesson, onDraft, onAssessment }: {
       </div>
     </form>
     {assist?.assistTest&&<details><summary>Результат тесту з термінала</summary>
-      <textarea id={inputId+'-tests'} aria-label="Вивід тесту" rows={4} maxLength={4000} value={testOutput} onChange={event=>{
+      <textarea id={inputId+'-tests'} data-ai-target="feedback" aria-label="Вивід тесту" rows={4} maxLength={4000} value={testOutput} onChange={event=>{
         setTestOutput(event.target.value);setTestHint('');void assist.assistClear?.().catch(()=>{});
       }}/>
       <button className="button secondary" type="button" disabled={!testOutput.trim()} onClick={()=>void assist.assistTest!(testOutput)

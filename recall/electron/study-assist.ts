@@ -9,6 +9,9 @@ import {
   assistTiming,
   normalizeAssistSettings,
   parseModelJson,
+  isAvailableCaptureChoice,
+  recordObservedCheck,
+  restoreAssistCaptureMode,
   reminderIntent,
   StuckDetector,
   type AssistCaptureMode,
@@ -56,8 +59,11 @@ export class StudyAssist {
     demo: boolean;
     nodeModel: NodeHelperModel;
   }) {
-    const initialMode = this.normalized.captureMode;
-    this.applyCaptureMode(initialMode);
+    const initial = this.normalized;
+    // Capture source IDs are OS-session scoped, so a saved external source must
+    // fall back to the safe lesson window after Recall restarts.
+    this.applyCaptureMode(restoreAssistCaptureMode(initial.captureMode));
+    this.applyCaptureMode(restoreAssistCaptureMode(initial.nodeCaptureMode), true);
 
     const onlyToast = (event: Electron.IpcMainInvokeEvent) => {
       if (event.sender !== this.window?.webContents || event.senderFrame !== event.sender.mainFrame) {
@@ -147,21 +153,23 @@ export class StudyAssist {
     }
   }
 
-  applyCaptureMode(mode: AssistCaptureMode) {
-    if (mode === 'none') {
-      this.source = undefined;
-      this.nodeSource = undefined;
-    } else if (mode === 'recall-window') {
-      this.source = 'lesson';
-      this.nodeSource = 'lesson';
+  applyCaptureMode(mode: AssistCaptureMode, node = false) {
+    const current = node ? this.nodeSource : this.source;
+    const next = mode === 'none' ? undefined : mode === 'recall-window' ? 'lesson' : current === 'lesson' ? undefined : current;
+    if (node) {
+      this.nodeSource = next;
+      this.cancelNodeVisual();
+    } else {
+      this.source = next;
+      this.frameTimestamps.clear();
+      this.generation++;
+      this.work?.abort();
     }
-    this.cancelNodeVisual();
-    this.frameTimestamps.clear();
   }
 
-  recordCheckResult(scope: string, passed: boolean, problem?: string) {
+  recordCheckResult(scope: string, passed: boolean, problem?: string, eventId?: string) {
     if (!this.normalized.enabled) return { repeated: false, count: 0 };
-    return this.detector.recordCheck(scope, passed, problem, Date.now());
+    return this.detector.recordCheck(scope, passed, problem, Date.now(), eventId);
   }
 
   repeatedFailureCount(scope: string): number {
@@ -171,6 +179,7 @@ export class StudyAssist {
   observe(id: string, evidence: AssistEvidence, window: BrowserWindow, current: () => boolean, open: () => void) {
     const prefs = this.normalized;
     if (!prefs.enabled || !prefs.features.hints) return;
+    recordObservedCheck(this.detector, evidence, Date.now());
     const gate = this.candidates.get(id)?.gate ?? new AssistGate();
     gate.observe(evidence, Date.now());
     this.candidates.set(id, { gate, window, current, open });
@@ -246,7 +255,7 @@ export class StudyAssist {
 
   chooseSource(id: unknown, node = false) {
     const chosen = typeof id === 'string' ? this.available.get(id) : undefined;
-    if (id !== null && id !== '' && id !== 'lesson' && (!chosen || chosen.kind !== 'screen')) {
+    if (!isAvailableCaptureChoice(id, chosen?.id)) {
       throw Error('Спочатку онови список вікон та екранів.');
     }
     const next: CaptureChoice | undefined = id === 'lesson' ? 'lesson' : chosen;
@@ -271,7 +280,13 @@ export class StudyAssist {
   }
 
   get captureMode(): AssistCaptureMode {
-    const active = this.nodeSource ?? this.source;
+    const active = this.source;
+    if (!active) return 'none';
+    return active === 'lesson' ? 'recall-window' : 'selected-screen';
+  }
+
+  get nodeCaptureMode(): AssistCaptureMode {
+    const active = this.nodeSource;
     if (!active) return 'none';
     return active === 'lesson' ? 'recall-window' : 'selected-screen';
   }
@@ -301,7 +316,7 @@ export class StudyAssist {
     context?: ExerciseContext,
   ) {
     const prefs = this.normalized;
-    const source = prefs.captureMode === 'none' ? undefined : this.nodeSource;
+    const source = prefs.nodeCaptureMode === 'none' ? undefined : this.nodeSource;
     if (!prefs.enabled || !prefs.features.hints || !options.hints || !source || this.options.demo || !current() || this.nodePending) return;
     const now = Date.now();
     const intervalMs = Math.max(20_000, Math.min(300_000, options.interval * 1000));
@@ -610,7 +625,7 @@ export class StudyAssist {
       },
     });
     this.window = win;
-    this.message = { ...content, sound: content.preview || this.normalized.sound };
+    this.message = { ...content, hasAction: !!open, sound: content.preview || this.normalized.sound };
     this.openTarget = () => {
       if (current && !current()) return;
       open?.();

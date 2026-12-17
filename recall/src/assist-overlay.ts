@@ -1,8 +1,8 @@
-import type {AssistTarget} from './core/study-assist';
+import {assistTargetSelector,type AssistTarget} from './core/study-assist';
 export interface HighlightResult{highlighted:boolean;needsClarification?:boolean;reason?:string}
 let frame:HTMLElement|undefined,badge:HTMLElement|undefined,observer:MutationObserver|undefined,cleanup:(()=>void)|undefined;
 function remove(){cleanup?.();cleanup=undefined;observer?.disconnect();observer=undefined;frame?.remove();badge?.remove();frame=undefined;badge=undefined;}
-function locate(t:AssistTarget):HTMLElement|null{const key=t.key??t.selector;if(key&&/^[\w:-]{1,100}$/.test(key)){const found=document.querySelector<HTMLElement>('[data-ai-target="'+CSS.escape(key)+'"],[data-en-answer="'+CSS.escape(key)+'"]');if(found)return found;}if(t.line!==undefined||t.offset!==undefined||key)return document.querySelector<HTMLElement>('[data-ai-target="answer"],[data-ai-target="editor"]');return null;}
+function locate(t:AssistTarget):HTMLElement|null{const selector=assistTargetSelector(t);if(!selector)return null;try{return document.querySelector<HTMLElement>(selector);}catch{return null;}}
 export function showAssistHighlight(target:AssistTarget,duration=6500):HighlightResult{
  remove();if(typeof target.confidence==='number'&&(!Number.isFinite(target.confidence)||target.confidence<.6))return {highlighted:false,needsClarification:true,reason:'Потрібно уточнити місце підказки.'};
  const el=locate(target);if(!el)return {highlighted:false,needsClarification:true,reason:'Не вдалося точно визначити місце.'};

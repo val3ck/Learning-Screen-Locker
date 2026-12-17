@@ -3,7 +3,6 @@ import path from 'node:path';
 import {dockerDays,dockerUrl,isDockerDay,type DockerProgress} from '../src/core/docker-course';
 import {FocusClock} from '../src/core/learning';
 import {DockerPractice,newDockerProgress,validDockerProgress} from './docker-practice';
-import {AssistReminder} from '../src/core/study-assist';
 import type {StudyAssist} from './study-assist';
 import {LinuxTerminalFocus} from './linux-terminal-focus';
 import type {Store} from './store';
@@ -20,8 +19,6 @@ export class DockerCourseWindow {
   private readonly terminal = new LinuxTerminalFocus();
   private changing = false;
   private asking = false;
-  private readonly reminder=new AssistReminder();
-  private repeatNeedsReview=false;
   private revision=0;
   private seenCheck=false;
   private assistPauseUntil=0;
@@ -71,7 +68,7 @@ export class DockerCourseWindow {
           if (value && (!this.progress.prepared || value === 2 && !this.progress.completed[1] || value === 3 && !this.progress.completed[2])) {
             throw Error('Спочатку заверши підготовку та попередню вправу.');
           }
-          this.clock.reset();this.reminder.reset();this.seenCheck=false;this.revision++;this.repeatNeedsReview=false;this.exerciseContext=undefined;this.options.assist?.clear('docker');
+          this.clock.reset();this.seenCheck=false;this.revision++;this.exerciseContext=undefined;this.options.assist?.clear('docker');
           await this.save({...this.progress,day:value});
           if(value){const previous=this.progress.reports[value];this.setExerciseContext({course:'Docker',lessonId:'docker-day-'+value,lessonTitle:dockerDays[value-1].title,taskId:'docker-day-'+value,
             scope:'docker:'+value,prompt:dockerDays[value-1].outcome,answer:'',previousAttempts:previous?[{at:previous.checkedAt,status:previous.passed?'passed':'failed',summary:previous.checks.map(check=>`${check.label}: ${check.passed?'ok':'needs work'}`).join('; ').slice(0,500)}]:[]});}
@@ -126,7 +123,7 @@ export class DockerCourseWindow {
       if (this.window !== win) return;
       this.window = undefined;
       this.clock.reset();
-      this.terminal.close();this.reminder.reset();this.seenCheck=false;this.revision++;this.repeatNeedsReview=false;this.options.assist?.clear('docker');
+      this.terminal.close();this.seenCheck=false;this.revision++;this.options.assist?.clear('docker');
       void this.options.studyTime.checkpoint(Date.now(),true).catch(()=>{});
       this.options.updated();
     });
@@ -161,20 +158,14 @@ export class DockerCourseWindow {
     this.options.studyTime.add('folder:docker-compose',elapsed);
     const win=this.window,day=this.progress.day,revision=this.revision;
     const eligible=!!win&&!!day&&available&&!this.changing&&!this.progress.completed[day];
-    const due=this.reminder.due(Date.now(),eligible,elapsed>0);
-    if(!win||!day||!eligible||(!due&&!active))return;
+    if(!win||!day||!eligible||!active||!focused)return;
     const failed=this.seenCheck?this.progress.reports[day]?.checks.find(check=>!check.passed):undefined;
     void this.options.assist?.external(win,{scope:'docker-'+day,revision:String(revision),problem:failed?.label??'active',course:'Docker',
       task:dockerDays[day-1].outcome,detail:failed?failed.label+': '+failed.detail:'',
-      exercise:this.exerciseContext,
+      exercise:this.exerciseContext,target:failed?{key:'feedback',confidence:0.95,label:'Результат перевірки'}:undefined,
       hint:'Docker ще відкритий. Хочеш повернутися до вправи?'},
-      ()=>this.window===win&&this.progress.day===day&&this.revision===revision&&!this.changing&&
-        (!due||!win.isFocused()&&!this.terminal.active),()=>this.focusReport(),due,command=>{
-        if(command==='mute')this.reminder.mute();
-        else if(command==='snooze')this.reminder.snooze(Date.now());
-        else this.repeatNeedsReview=true;
-      },this.repeatNeedsReview);
-    if(elapsed>0)this.repeatNeedsReview=false;
+      ()=>this.window===win&&this.progress.day===day&&this.revision===revision&&!this.changing,
+      ()=>this.focusReport());
   }
 
   close() { this.window?.destroy(); }

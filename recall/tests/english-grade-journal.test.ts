@@ -97,6 +97,11 @@ test('Accepted AI scores keep the task, checked draft, rubric, explanation, mode
   controller.acceptAI(assessment);
 
   const entry=controller.document.course.gradeJournal.entries[0];
+  const acceptedRow=(controller.view().attempt as any).aiAssessments.writing.answers[0];
+  assert.equal(acceptedRow.auditId,entry.id);
+  const rendered=renderAIBlock(controller.view(),'');
+  assert.ok(rendered.includes(`data-grade-audit="${entry.id}"`));
+  assert.ok(rendered.includes('data-en-action="grade-second-review"'));
   assert.equal(entry.block,'writing');
   assert.equal(entry.task,items[0].task);
   assert.equal(entry.context,items[0].context);
@@ -109,6 +114,8 @@ test('Accepted AI scores keep the task, checked draft, rubric, explanation, mode
   assert.match(controller.document.course.gradeJournal.prompts[entry.ai!.systemPromptId!],/exact task/);
   assert.doesNotMatch(JSON.stringify(controller.document.course.gradeJournal),/mock-api-key|Authorization:\s*Bearer/i);
   assert.equal((controller.view().attempt as any).aiAssessments.writing.answers[0].systemPrompt,undefined);
+  const reopened=new EnglishController(validateEnglishDocument(controller.document));
+  assert.equal((reopened.view().attempt as any).aiAssessments.writing.answers[0].auditId,entry.id);
 
   const cached=structuredClone(assessment);
   cached.cache={checked:0,reused:1,total:1};

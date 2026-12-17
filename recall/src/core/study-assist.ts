@@ -26,6 +26,7 @@ export interface AssistSettings {
   enabled: boolean;
   sound: boolean;
   captureMode?: AssistCaptureMode;
+  nodeCaptureMode?: AssistCaptureMode;
   features?: Partial<AssistFeatureFlags>;
   versions?: number;
   node?: import('./node-helper').NodeHelperSettings;
@@ -91,12 +92,49 @@ export interface AssistMessage {
   countdown?: boolean;
   clarify?: boolean;
   target?: AssistTarget;
+  hasAction?: boolean;
+}
+
+export function assistTargetSelector(target: AssistTarget): string | undefined {
+  const selector = target.selector;
+  if (typeof selector === 'string' && (
+    /^#[\w-]{1,100}$/.test(selector) ||
+    /^\.[\w-]{1,100}$/.test(selector) ||
+    /^\[data-ai-target="[\w:-]{1,100}"\]$/.test(selector) ||
+    /^\[data-review-line="\d{1,6}"\]$/.test(selector)
+  )) return selector;
+  if (typeof target.key === 'string' && /^[\w:-]{1,100}$/.test(target.key)) {
+    return `[data-ai-target="${target.key}"],[data-en-answer="${target.key}"]`;
+  }
+  if (target.line !== undefined || target.offset !== undefined) {
+    const editor = '[data-ai-target="answer"],[data-ai-target="editor"],textarea,[contenteditable="true"],.monaco-editor';
+    return Number.isInteger(target.line) && target.line! > 0 && target.line! <= 100_000
+      ? `[data-review-line="${target.line}"],${editor}` : editor;
+  }
+  return undefined;
+}
+
+export function assistOpenActionVisible(message: Pick<AssistMessage, 'preview' | 'target' | 'reminder' | 'hasAction'>): boolean {
+  return !message.preview && (!!message.target || !!message.reminder || message.hasAction === true);
+}
+
+export function isAvailableCaptureChoice(id: unknown, chosenId?: string): boolean {
+  return id === null || id === '' || id === 'lesson' || typeof id === 'string' && id === chosenId;
+}
+
+export function captureModeForChoice(id: unknown): AssistCaptureMode {
+  return id === null || id === '' ? 'none' : id === 'lesson' ? 'recall-window' : 'selected-screen';
+}
+
+export function restoreAssistCaptureMode(mode: AssistCaptureMode): AssistCaptureMode {
+  return mode === 'selected-screen' ? 'recall-window' : mode;
 }
 
 export function normalizeAssistSettings(value: unknown): {
   enabled: boolean;
   sound: boolean;
   captureMode: AssistCaptureMode;
+  nodeCaptureMode: AssistCaptureMode;
   versions: number;
   features: AssistFeatureFlags;
   node?: import('./node-helper').NodeHelperSettings;
@@ -107,6 +145,10 @@ export function normalizeAssistSettings(value: unknown): {
     input.captureMode === 'selected-screen' || input.captureMode === 'none' || input.captureMode === 'recall-window'
       ? input.captureMode
       : 'recall-window';
+  const nodeCaptureMode: AssistCaptureMode =
+    input.nodeCaptureMode === 'selected-screen' || input.nodeCaptureMode === 'none' || input.nodeCaptureMode === 'recall-window'
+      ? input.nodeCaptureMode
+      : 'recall-window';
   const versions = typeof input.versions === 'number' && Number.isInteger(input.versions) && input.versions >= 1 && input.versions <= 20
     ? input.versions
     : 5;
@@ -114,6 +156,7 @@ export function normalizeAssistSettings(value: unknown): {
     enabled: input.enabled !== false,
     sound: input.sound !== false,
     captureMode,
+    nodeCaptureMode,
     versions,
     features: {
       hints: rawFeatures.hints !== false,
@@ -180,6 +223,7 @@ export function idleReminderText(
 export class StuckDetector {
   private readonly errors = new Map<string, { problem: string; count: number; firstAt: number; lastAt: number }>();
   private readonly cooldowns = new Map<string, number>();
+  private readonly checkEvents = new Map<string, true>();
   private readonly visuals = new Map<string, {
     bitmap?: Uint8Array;
     stagnantSince: number;
@@ -187,7 +231,16 @@ export class StuckDetector {
     lastAttemptRevision: string;
   }>();
 
-  recordCheck(scope: string, passed: boolean, problem: string | undefined, now: number) {
+  recordCheck(scope: string, passed: boolean, problem: string | undefined, now: number, eventId?: string) {
+    const eventKey = eventId ? `${scope}:${eventId}` : undefined;
+    if (eventKey && this.checkEvents.has(eventKey)) {
+      const count = this.repeatedFailureCount(scope);
+      return { repeated: count >= 2, count };
+    }
+    if (eventKey) {
+      this.checkEvents.set(eventKey, true);
+      if (this.checkEvents.size > 256) this.checkEvents.delete(this.checkEvents.keys().next().value!);
+    }
     if (passed || !problem) {
       this.errors.delete(scope);
       return { repeated: false, count: 0 };
@@ -275,7 +328,23 @@ export class StuckDetector {
     this.errors.clear();
     this.visuals.clear();
     this.cooldowns.clear();
+    this.checkEvents.clear();
   }
+}
+
+/** Records direct failed checks and avoids counting the same accepted context twice. */
+export function recordObservedCheck(detector: StuckDetector, evidence: AssistEvidence, now: number) {
+  const check = evidence.exercise?.checkResult;
+  if (check) {
+    return detector.recordCheck(
+      evidence.exercise!.scope,
+      check.passed,
+      check.passed ? undefined : check.problem || evidence.problem,
+      now,
+      evidence.exercise!.updatedAt,
+    );
+  }
+  return detector.recordCheck(evidence.scope, false, evidence.problem, now);
 }
 
 export class AssistGate {

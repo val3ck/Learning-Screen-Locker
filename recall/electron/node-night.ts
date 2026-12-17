@@ -787,7 +787,8 @@ export class NodeNight {
       const failure=input.replace(/\u001b\[[0-9;]*m/g,'').split(/\r?\n/).find(line=>/^(?:\s*(?:not ok\b|✖|AssertionError|TypeError|ReferenceError|SyntaxError))/i.test(line));
       if(!failure){this.options.assist?.clear('node');return;}
       this.options.assist?.observe('node',{scope:'node:'+lessonId,revision:input,problem:failure.slice(0,140),course:'Node.js',task:lesson.task,
-        detail:failure.slice(0,140),hint:'Візьми перший тест, що впав. Звір фактичний результат з очікуваним і простеж цей ввід у своїй функції.'},win,
+        detail:failure.slice(0,140),hint:'Візьми перший тест, що впав. Звір фактичний результат з очікуваним і простеж цей ввід у своїй функції.',
+        target:{key:'feedback',confidence:0.95,label:'Результат тестів'}},win,
         ()=>this.running===run&&this.browser===win&&this.lessonIdFromUrl(win.webContents.getURL())===lessonId,
         ()=>win.webContents.send('recall:node-assist-target',{test:true}));
     });
@@ -851,7 +852,8 @@ export class NodeNight {
       if(win&&issue?.location&&this.options.helper().hints&&!this.assistStatus()?.paused){
         const line:number=issue.location.line;
         this.options.assist?.observe('node',{scope:'node:'+visibleLesson,revision:input.code,problem:issue.severity+':'+line,course:'Node.js',
-          task:lesson.task,detail:issue.explanation,hint:'Глянь рядок '+line+'. Простеж, яке значення сюди приходить у випадку, що не відповідає умові.'},win,
+          task:lesson.task,detail:issue.explanation,hint:'Глянь рядок '+line+'. Простеж, яке значення сюди приходить у випадку, що не відповідає умові.',
+          exercise:exerciseContext,target:{line,confidence:0.95,label:'Рядок '+line}},win,
           ()=>this.running===run&&this.browser===win&&this.lessonIdFromUrl(win.webContents.getURL())===visibleLesson,
           ()=>win.webContents.send('recall:node-assist-target',{line}));
       }else this.options.assist?.clear('node');

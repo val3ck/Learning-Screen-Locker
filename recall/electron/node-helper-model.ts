@@ -53,31 +53,14 @@ export class NodeHelperModel {
     if (signal.aborted) return;
     const text = JSON.stringify(data);
     const openrouterKey = this.credentials().openrouter;
-
-    // Text-only fallback via Recall's shared provider chain when OpenRouter key isn't configured
-    if (!image && this.aiClient) {
-      if (!await this.adjustUsage(1, settings.limit) || signal.aborted) return;
-      try {
-        const cfg = this.aiClient.config();
-        const result = await this.aiClient.chain(async (provider, routeCfg) => {
-          const raw = await this.aiClient!.generate(provider, { system, user: text, maxOutputTokens: tokens, signal }, routeCfg);
-          if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw Error('Invalid JSON response');
-          return { value: raw as Record<string, unknown>, model: routeCfg.models?.[provider] || provider };
-        }, cfg.order, 'assist-text', cfg);
-        return signal.aborted ? undefined : result;
-      } catch {
-        await this.adjustUsage(-1, settings.limit).catch(() => {});
-        return;
-      }
-    }
-
-    if (!openrouterKey) return;
+    if (!openrouterKey) return image ? undefined : this.requestTextFallback(settings, system, text, signal, tokens);
     const model = stage === 'senior' ? settings.senior : 'openrouter/free';
     const allowedFree = model === 'openrouter/free' || model.endsWith(':free');
-    if (!allowedFree && !settings.paid) return;
+    if (!allowedFree && !settings.paid) return image ? undefined : this.requestTextFallback(settings, system, text, signal, tokens);
     if (!await this.adjustUsage(1, settings.limit) || signal.aborted) return;
 
     let succeeded = false;
+    let result: { model: string; value: Record<string, unknown> } | undefined;
     try {
       const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
         method: 'POST',
@@ -101,17 +84,45 @@ export class NodeHelperModel {
           ],
         }),
       });
-      if (!response.ok) return;
-      const envelope = await response.json();
-      const content = envelope.choices?.[0]?.message?.content;
-      if (typeof content !== 'string' || content.length > 30_000 || signal.aborted) return;
-      const parsed = parseModelJson(content);
-      if (!parsed) return;
-      succeeded = true;
-      const reported = typeof envelope.model === 'string' ? envelope.model.slice(0, 140) : model;
-      return { model: reported, value: parsed };
+      if (response.ok) {
+        const envelope = await response.json();
+        const content = envelope.choices?.[0]?.message?.content;
+        const parsed = typeof content === 'string' && content.length <= 30_000 && !signal.aborted
+          ? parseModelJson(content) : undefined;
+        if (parsed) {
+          succeeded = true;
+          const reported = typeof envelope.model === 'string' ? envelope.model.slice(0, 140) : model;
+          result = { model: reported, value: parsed };
+        }
+      }
+    } catch {
+      // A failed OpenRouter response falls through to the shared text provider chain.
     } finally {
       if (!succeeded) await this.adjustUsage(-1, settings.limit).catch(() => {});
+    }
+    if (result || image) return result;
+    return this.requestTextFallback(settings, system, text, signal, tokens);
+  }
+
+  private async requestTextFallback(
+    settings: NodeHelperSettings,
+    system: string,
+    text: string,
+    signal: AbortSignal,
+    tokens: number,
+  ) {
+    if (!this.aiClient || signal.aborted || !await this.adjustUsage(1, settings.limit)) return;
+    try {
+      const cfg = this.aiClient.config();
+      const result = await this.aiClient.chain(async (provider, routeCfg) => {
+        const raw = await this.aiClient!.generate(provider, { system, user: text, maxOutputTokens: tokens, signal }, routeCfg);
+        if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw Error('Invalid JSON response');
+        return { value: raw as Record<string, unknown>, model: routeCfg.models?.[provider] || provider };
+      }, cfg.order, 'assist-text', cfg);
+      return signal.aborted ? undefined : result;
+    } catch {
+      await this.adjustUsage(-1, settings.limit).catch(() => {});
+      return;
     }
   }
 }
