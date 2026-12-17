@@ -1,5 +1,6 @@
 import {lunaSettings,bindLunaSettings} from './luna-settings';
 import './style.css';
+import './assist-version-editor.css';
 import '../../shared/recall-design.css';
 import {recallIcon, setRecallMotion} from '../../shared/recall-design.mjs';
 import './focus-controls.css';
@@ -381,7 +382,17 @@ function settings(){
       <label>Node.js <select id="node-assist-capture"><option value="">Без знімків</option><option value="lesson">Лише вікно Recall</option></select></label></div>
     <div class="button-row"><button class="button secondary" id="assist-test">Перевірити OpenRouter</button><button class="button secondary" id="assist-mcp-start">Увімкнути локальний MCP</button><button class="button secondary" id="assist-mcp-stop">Вимкнути MCP</button></div>
     <input id="assist-mcp-config" aria-label="Конфігурація MCP" readonly hidden><p id="assist-status" role="status"></p></section>
-    <section class="panel settings-panel"><h2>Історія версій умов і підказок</h2><p>Зміни зберігаються як окремі ревізії. Відкат додає нову версію й не стирає попередні.</p><div class="button-row"><button class="button secondary" id="assist-versions-refresh">Оновити історію</button><span id="assist-versions-status" role="status"></span></div><div id="assist-version-rows"></div><pre id="assist-version-diff" hidden></pre></section>
+    <section class="panel settings-panel"><h2>Історія версій умов і підказок</h2><p>Зміни зберігаються як окремі ревізії. Відкат додає нову версію й не стирає попередні.</p>
+      <details class="assist-version-editor"><summary>Зберегти нову версію</summary><form id="assist-version-form">
+        <div class="assist-version-fields"><label>Тип<select id="assist-version-kind"><option value="prompt">Промпт ШІ</option><option value="hint">Підказка</option><option value="exercise">Умова вправи</option></select></label>
+          <label>Ключ історії<input id="assist-version-scope" maxlength="220" pattern="[A-Za-z0-9_:./-]+" required value="manual:custom:exercise"></label>
+          <label>Курс<input id="assist-version-course" maxlength="100" required></label><label>ID уроку<input id="assist-version-lesson" maxlength="120" required></label>
+          <label>Ключ вправи<input id="assist-version-task" maxlength="120" required></label><label>Назва<input id="assist-version-title" maxlength="240" required></label></div>
+        <label id="assist-version-content-label"><span>Текст промпта</span><textarea id="assist-version-content" maxlength="16000" rows="5" required></textarea></label>
+        <label>Коротко про зміну<textarea id="assist-version-note" maxlength="600" rows="2" required></textarea></label>
+        <div class="button-row"><button class="button primary" type="submit">Зберегти версію</button><span id="assist-version-form-status" role="status"></span></div>
+      </form></details>
+      <div class="button-row"><button class="button secondary" id="assist-versions-refresh">Оновити історію</button><span id="assist-versions-status" role="status"></span></div><div id="assist-version-rows"></div><pre id="assist-version-diff" hidden></pre></section>
     <section class="panel settings-panel"><h2>Перевірка оцінок English</h2><p>Усі відповіді й оцінки зберігаються локально. Інший прохід моделі перевіряє те саме завдання, відповідь і критерії; він додає висновок до журналу, не змінюючи початкову оцінку.</p><div class="button-row"><button class="button secondary" id="english-audit-refresh">Оновити журнал</button><span id="english-audit-status" role="status"></span></div><div id="english-audit-rows"></div></section>
     <section class="panel settings-panel"><h2>Календар Recall</h2><p>Автоматичні заняття й нагадування працюють у вибрані дні. Відлік нового дня починається о 05:00 за Києвом. Вправи можна починати вручну щодня.</p>
     <div class="button-row" role="group" aria-label="Дні тижня">${['Пн','Вт','Ср','Чт','Пт','Сб','Нд'].map((label,index)=>`<label><input type="checkbox" data-recall-weekday value="${(index+1)%7}"> ${label}</label>`).join('')}</div>
@@ -535,11 +546,15 @@ function bindEnglishAssessmentAudit(){
 function bindAssistVersionHistory(){
   const host=$('assist-version-rows'),status=$('assist-versions-status'),diff=$<HTMLPreElement>('assist-version-diff'),refresh=$<HTMLButtonElement>('assist-versions-refresh');
   if(!host||!status||!diff||!refresh)return;
+  const form=$<HTMLFormElement>('assist-version-form')!,formStatus=$('assist-version-form-status')!,kind=$<HTMLSelectElement>('assist-version-kind')!,contentField=$<HTMLTextAreaElement>('assist-version-content')!,contentLabel=$<HTMLSpanElement>('assist-version-content-label')!.querySelector('span')!;
+  const submit=form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+  const updateContentLimit=()=>{contentField.maxLength=kind.value==='prompt'?16000:kind.value==='hint'?4000:12000;contentLabel.textContent=kind.value==='prompt'?'Текст промпта ШІ':kind.value==='hint'?'Текст підказки':'Умова вправи';contentField.setAttribute('aria-label',contentLabel.textContent);};
+  kind.addEventListener('change',updateContentLimit);updateContentLimit();
   const render=async()=>{
     refresh.disabled=true;status.textContent='Завантажую версії…';
     try{
       const revisions=await window.recall.assistVersionsList();host.replaceChildren();diff.hidden=true;
-      if(!revisions.length){status.textContent='Збережених версій ще немає. Їх можна додати з MCP після узгодженої зміни умови або підказки.';return;}
+      if(!revisions.length){status.textContent='Поки немає версій. Створи першу у формі вище або додай її через MCP.';return;}
       const groups=new Map<string,typeof revisions>();for(const item of revisions)groups.set(item.scope,[...(groups.get(item.scope)||[]),item]);
       for(const [scope,items] of groups){
         items.sort((a,b)=>b.version-a.version);
@@ -559,6 +574,30 @@ function bindAssistVersionHistory(){
     }catch(error){status.textContent='Не вдалося завантажити версії: '+String(error);}
     finally{refresh.disabled=false;}
   };
+  form.onsubmit=event=>{event.preventDefault();void (async()=>{
+    submit.disabled=true;formStatus.textContent='Зберігаю…';
+    try{
+      const scope=$<HTMLInputElement>('assist-version-scope')!.value.trim();
+      const revisions=await window.recall.assistVersionsList(scope),previous=revisions.at(-1);
+      const content:import('./core/assist-versions').AssistVersionContent={
+        course:$<HTMLInputElement>('assist-version-course')!.value.trim(),
+        lessonId:$<HTMLInputElement>('assist-version-lesson')!.value.trim(),
+        taskId:$<HTMLInputElement>('assist-version-task')!.value.trim(),
+        title:$<HTMLInputElement>('assist-version-title')!.value.trim(),
+        prompt:previous?.prompt??'',
+        ...(previous?.systemPrompt===undefined?{}:{systemPrompt:previous.systemPrompt}),
+        ...(previous?.guidance===undefined?{}:{guidance:previous.guidance}),
+      };
+      if(kind.value==='prompt')content.systemPrompt=contentField.value;
+      else if(kind.value==='hint')content.guidance=contentField.value;
+      else content.prompt=contentField.value;
+      const saved=await window.recall.assistVersionsCommit({...content,scope,changeNote:$<HTMLTextAreaElement>('assist-version-note')!.value.trim(),...(previous?{parentId:previous.id}:{})});
+      contentField.value='';$<HTMLTextAreaElement>('assist-version-note')!.value='';
+      formStatus.textContent='Створено v'+saved.version+'.';
+      await render();
+    }catch(error){formStatus.textContent='Не вдалося зберегти версію: '+String(error);}
+    finally{submit.disabled=false;}
+  })();};
   refresh.onclick=()=>void render();void render();
 }
 function bindAssistSettings(){

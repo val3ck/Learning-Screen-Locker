@@ -114,6 +114,18 @@ export function assistTargetSelector(target: AssistTarget): string | undefined {
   return undefined;
 }
 
+export function assistLineRange(text: string, line: number): { start: number; end: number } | undefined {
+  if (!Number.isInteger(line) || line < 1 || line > 100_000) return;
+  let start = 0;
+  for (let current = 1; current < line; current++) {
+    const next = text.indexOf('\n', start);
+    if (next < 0) return;
+    start = next + 1;
+  }
+  const newline = text.indexOf('\n', start);
+  return { start, end: newline < 0 ? text.length : newline };
+}
+
 export function assistOpenActionVisible(message: Pick<AssistMessage, 'preview' | 'target' | 'reminder' | 'hasAction'>): boolean {
   return !message.preview && (!!message.target || !!message.reminder || message.hasAction === true);
 }

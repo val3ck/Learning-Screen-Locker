@@ -45,7 +45,7 @@ import * as course from './course';
     }
     const ids=new Set();
     const entries=input.entries.map(entry=>{
-      if(!entry||typeof entry.id!=='string'||!/^grade-[a-z0-9]+$/.test(entry.id)||ids.has(entry.id)||
+      if(!entry||typeof entry.id!=='string'||!(/^(?:grade-[a-z0-9]+|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/i).test(entry.id)||ids.has(entry.id)||
         !['attemptId','lessonId','lessonTitle','lessonVersion','block','taskId','task','context','checkedAnswer','checkedAt','criterion'].every(key=>typeof entry[key]==='string')||
         !['ai','local'].includes(entry.source)||!Number.isFinite(Date.parse(entry.checkedAt))||
         !entry.result||typeof entry.result!=='object'||Array.isArray(entry.result)||
@@ -85,7 +85,8 @@ import * as course from './course';
     const lesson=data.lesson||{};
     const provider=journalText(data.provider,300),model=journalText(data.model,300);
     const identity=JSON.stringify([data.attemptId,data.runId||'',data.lessonId,data.lessonVersion||lesson.version,data.block,taskId,String(data.checkedAnswer??''),source,criterion,provider,model]);
-    const id='grade-'+journalHash(identity);
+    const suppliedId=typeof data.id==='string'&&/^(?:grade-[a-z0-9]+|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/i.test(data.id)?data.id:undefined;
+    const id=suppliedId||'grade-'+journalHash(identity);
     const existing=journal.entries.find(entry=>entry.id===id);if(existing)return existing;
     let ai;
     if(source==='ai'){
@@ -218,8 +219,9 @@ import * as course from './course';
     acceptAI(a){
       const s=this.current(),bundle=course.learning.assessmentBundle(s,a.area);
       for(const row of a.answers||[]){const item=bundle.answers.find(answer=>answer.key===row.key);if(!item)continue;
-        const entry=appendGradeJournal(this.state,{attemptId:s.id,lesson:s.lesson,lessonId:s.lessonId,block:a.area,taskId:row.taskId||item.taskId||row.key,task:item.task,context:item.context||item.reference||'',checkedAnswer:item.text,source:'ai',criterion:'ai-rubric-5x0-4',checkedAt:a.checkedAt,provider:row.provider||a.provider,model:row.model||a.model,systemPrompt:row.systemPrompt||a.systemPrompt,gradingInput:row.gradingInput||a.gradingInput,result:{passed:!!row.passed,correct:!!row.passed,score:row.score,...(row.cached?{cached:true}:{})},rubric:row.scores,explanation:{summary:row.summary||'',...(row.taskFeedback?{taskFeedback:row.taskFeedback}:{}),...(row.nextStep?{nextStep:row.nextStep}:{}),corrections:row.corrections||[]}});
-        row.auditId=entry.id;
+        const auditId=typeof row.auditId==='string'&&/^(?:grade-[a-z0-9]+|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/i.test(row.auditId)?row.auditId:undefined;
+        const entry=appendGradeJournal(this.state,{id:auditId,attemptId:s.id,lesson:s.lesson,lessonId:s.lessonId,block:a.area,taskId:row.taskId||item.taskId||row.key,task:item.task,context:item.context||item.reference||'',checkedAnswer:item.text,source:'ai',criterion:'ai-rubric-5x0-4',checkedAt:a.checkedAt,provider:row.provider||a.provider,model:row.model||a.model,systemPrompt:row.systemPrompt||a.systemPrompt,gradingInput:row.gradingInput||a.gradingInput,result:{passed:!!row.passed,correct:!!row.passed,score:row.score,...(row.cached?{cached:true}:{})},rubric:row.scores,explanation:{summary:row.summary||'',...(row.taskFeedback?{taskFeedback:row.taskFeedback}:{}),...(row.nextStep?{nextStep:row.nextStep}:{}),corrections:row.corrections||[]}});
+        if(!auditId&&entry?.id)row.auditId=entry.id;
       }
       const result=course.learning.acceptAssessment(s,a);
       for(const row of a.answers||[]){delete row.systemPrompt;delete row.gradingInput;}

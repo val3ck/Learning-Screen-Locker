@@ -31,7 +31,9 @@ test('Assist rollback is a new revision and diff shows the changed prompt',()=>{
 });
 
 test('Assist revision storage redacts API credentials and enforces text limits',()=>{
-  const result=makeAssistRevision(emptyAssistVersions(),{...content('Never store sk-abcdefghijklmnop'),scope:'English:lesson:writing'},'safe');
+  const result=makeAssistRevision(emptyAssistVersions(),{...content('Never store sk-abcdefghijklmnop'),scope:'English:lesson:writing',changeNote:'Clarified the task prompt.'},'safe');
   assert.equal(result.revision.prompt,'Never store [redacted]');
+  assert.equal(result.revision.changeNote,'Clarified the task prompt.');
+  assert.equal(validAssistVersions({...result.state,entries:[{...result.revision,changeNote:'x'.repeat(601)}]}),false);
   assert.throws(()=>makeAssistRevision(emptyAssistVersions(),{...content('x'.repeat(12001)),scope:'English:lesson:writing'},'too-long'));
 });

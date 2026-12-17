@@ -264,6 +264,12 @@ export class NodeNight {
 
   assistWindow() { return this.browser && !this.browser.isDestroyed() ? this.browser : null; }
 
+  private focusEditorLine(line: number) {
+    const win = this.assistWindow();
+    if (!win || !Number.isInteger(line) || line < 1 || line > 100_000) return;
+    win.webContents.send('recall:node-assist-target', { line });
+  }
+
   private checkIdle(now: number, idle: number, available: boolean) {
     const state = this.assistStatus(), options = this.options.helper();
     const valid = () => !!state && this.assistStatus()?.sessionId === state.sessionId &&
@@ -290,7 +296,7 @@ export class NodeNight {
     }
     if (!this.idlePause.due(now, idle)) return;
     const title = this.course?.candidate?.title;
-    const message = idleReminderText(this.options.assist?.captureMode ?? 'recall-window', 'Node.js', title);
+    const message = idleReminderText(this.options.assist?.captureModeFor(true) ?? 'recall-window', 'Node.js', title);
     this.options.assist?.nodeReminder(state.sessionId, this.browser!, message,
       options.autoPause, valid, () => this.idlePause.shown(Date.now(), options.autoPause), action => {
         if (!valid()) return;
@@ -309,7 +315,7 @@ export class NodeNight {
         const url=win.webContents.getURL(),id=this.lessonIdFromUrl(url),lesson=id&&lessonById.get(id);
         if(lesson)void this.options.assist.inspectNode(win,run.id+':'+id,lesson.task,helper,
           ()=>this.browser===win&&this.running===run&&this.phase===section&&this.assistRevision===revision&&!this.assistStatus()?.paused&&!win.isDestroyed()&&win.webContents.getURL()===url,
-          ()=>{win.show();win.focus();},this.latestAssistContext?.lessonId===id?this.latestAssistContext:undefined);
+          target=>{win.show();win.focus();if(target?.line!==undefined)this.focusEditorLine(target.line);},this.latestAssistContext?.lessonId===id?this.latestAssistContext:undefined);
       }
       this.applyDeadline();
       this.publish();

@@ -251,7 +251,11 @@ async function start() {
 }
 void start();
 
-(window as unknown as {recallDocker?:{onAssistTarget?(callback:()=>void):void}}).recallDocker?.onAssistTarget?.(()=>{
-  const target=document.querySelector<HTMLElement>('#report, #docker-course h1');
-  target?.scrollIntoView({block:'center'});target?.focus();
+(window as unknown as {recallDocker?:{onAssistTarget?(callback:(target?:AssistTarget)=>void):void}}).recallDocker?.onAssistTarget?.(target=>{
+  const fallback:AssistTarget={key:'feedback',selector:'#report',confidence:0.95,label:'Результат перевірки'};
+  const result=showAssistHighlight(target??fallback);
+  if(result.needsClarification){
+    const note=document.createElement('aside');note.className='notice';note.setAttribute('role','status');
+    note.textContent=result.reason??'Не вдалося точно визначити місце.';document.body.append(note);setTimeout(()=>note.remove(),5000);
+  }
 });

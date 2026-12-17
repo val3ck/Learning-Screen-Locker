@@ -7,7 +7,7 @@ import type {StudyAssist} from './study-assist';
 import {LinuxTerminalFocus} from './linux-terminal-focus';
 import type {Store} from './store';
 import type {StudyTimeLog} from './study-time';
-import type {ExerciseContext} from '../src/core/study-assist';
+import type {AssistTarget,ExerciseContext} from '../src/core/study-assist';
 
 const progressFile = 'modules/docker-compose/practice.json';
 
@@ -88,7 +88,7 @@ export class DockerCourseWindow {
           if(win&&failed&&!report.passed){
             this.options.assist?.observe('docker',{scope:'docker-'+value,revision:String(revision),problem:failed.label,course:'Docker',exercise:this.exerciseContext,
               task:dockerDays[value-1].outcome,detail:failed.detail,hint:'Звір крок «'+failed.label+'». Почни з результату останньої перевірки.'},win,
-              ()=>this.window===win&&this.revision===revision&&!this.changing,()=>this.focusReport());
+              ()=>this.window===win&&this.revision===revision&&!this.changing,target=>this.focusReport(target));
           }else this.options.assist?.clear('docker');
           this.options.updated();
         } else throw Error('Невідома дія курсу.');
@@ -136,8 +136,9 @@ export class DockerCourseWindow {
     }
   }
 
-  private focusReport(){
-    void this.open().then(()=>this.window?.webContents.send('recall:docker-assist-target')).catch(()=>{});
+  private async focusReport(target?:AssistTarget){
+    await this.open();
+    if(!target)this.window?.webContents.send('recall:docker-assist-target',{key:'feedback',selector:'#report',confidence:0.95,label:'Результат перевірки'});
   }
 
   assistStatus(){
@@ -165,7 +166,7 @@ export class DockerCourseWindow {
       exercise:this.exerciseContext,target:failed?{key:'feedback',confidence:0.95,label:'Результат перевірки'}:undefined,
       hint:'Docker ще відкритий. Хочеш повернутися до вправи?'},
       ()=>this.window===win&&this.progress.day===day&&this.revision===revision&&!this.changing,
-      ()=>this.focusReport());
+      target=>this.focusReport(target));
   }
 
   close() { this.window?.destroy(); }

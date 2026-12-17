@@ -26,7 +26,7 @@ const freeRoute = 'openrouter/free';
 const isFree = (id: unknown): id is string => typeof id === 'string' && (id === freeRoute || /^[\w./-]+:free$/.test(id));
 const clean = (value: unknown, limit: number) => (typeof value === 'string' ? value.trim().slice(0, limit) : '');
 
-type Candidate = { gate: AssistGate; window: BrowserWindow; current: () => boolean; open: () => void };
+type Candidate = { gate: AssistGate; window: BrowserWindow; current: () => boolean; open: (target?: AssistTarget) => void | Promise<void> };
 type Capture = { id: string; kind: 'screen' | 'window'; name: string; display?: string };
 type CaptureChoice = Capture | 'lesson';
 type ToastAction = 'mute' | 'snooze' | 'review' | 'open' | 'close' | 'pause';
@@ -35,7 +35,7 @@ export class StudyAssist {
   private candidates = new Map<string, Candidate>();
   private window?: BrowserWindow;
   private message?: AssistMessage;
-  private openTarget?: () => void;
+  private openTarget?: (target?: AssistTarget) => Promise<void>;
   private respond?: (command: ToastAction) => void;
   private countdownScope?: string;
   private stillCurrent?: () => boolean;
@@ -81,9 +81,10 @@ export class StudyAssist {
       }
       if (action === 'open') {
         const open = this.openTarget;
+        const target = this.message?.target;
         if (this.countdownScope) this.respond?.('open');
         this.closeToast();
-        open?.();
+        await open?.(target);
         return;
       }
       if (action === 'close' || action === 'pause') {
@@ -176,7 +177,7 @@ export class StudyAssist {
     return this.detector.repeatedFailureCount(scope);
   }
 
-  observe(id: string, evidence: AssistEvidence, window: BrowserWindow, current: () => boolean, open: () => void) {
+  observe(id: string, evidence: AssistEvidence, window: BrowserWindow, current: () => boolean, open: (target?: AssistTarget) => void | Promise<void>) {
     const prefs = this.normalized;
     if (!prefs.enabled || !prefs.features.hints) return;
     recordObservedCheck(this.detector, evidence, Date.now());
@@ -279,16 +280,16 @@ export class StudyAssist {
     return this.nodeSource === 'lesson' ? { id: 'lesson', name: 'Вікно поточного уроку' } : this.nodeSource ?? null;
   }
 
-  get captureMode(): AssistCaptureMode {
-    const active = this.source;
+  captureModeFor(node: boolean): AssistCaptureMode {
+    const active = node ? this.nodeSource : this.source;
     if (!active) return 'none';
     return active === 'lesson' ? 'recall-window' : 'selected-screen';
   }
 
+  get captureMode(): AssistCaptureMode { return this.captureModeFor(false); }
+
   get nodeCaptureMode(): AssistCaptureMode {
-    const active = this.nodeSource;
-    if (!active) return 'none';
-    return active === 'lesson' ? 'recall-window' : 'selected-screen';
+    return this.captureModeFor(true);
   }
 
   cancelNodeVisual() {
@@ -312,7 +313,7 @@ export class StudyAssist {
     task: string,
     options: NodeHelperSettings,
     current: () => boolean,
-    open: () => void,
+    open: (target?: AssistTarget) => void | Promise<void>,
     context?: ExerciseContext,
   ) {
     const prefs = this.normalized;
@@ -434,7 +435,7 @@ export class StudyAssist {
     origin: BrowserWindow,
     evidence: AssistEvidence,
     current: () => boolean,
-    open: () => void,
+    open: (target?: AssistTarget) => void | Promise<void>,
     reminder?: 'first' | 'repeat',
     respond?: (command: 'mute' | 'snooze' | 'review') => void,
     reviewRequested = false,
@@ -591,13 +592,13 @@ export class StudyAssist {
     if (this.countdownScope === scope) this.closeToast();
   }
 
-  nodeHelp(origin: BrowserWindow, text: string, current: () => boolean, open?: () => void, model?: string, target?: AssistTarget) {
+  nodeHelp(origin: BrowserWindow, text: string, current: () => boolean, open?: (target?: AssistTarget) => void | Promise<void>, model?: string, target?: AssistTarget) {
     const prefs = this.normalized;
     if (this.options.demo || !current() || !prefs.enabled || !prefs.features.hints) return false;
     return this.present({ course: 'Node.js', text, model, target }, origin, open, undefined, current);
   }
 
-  showHelp(origin: BrowserWindow, course: string, text: string, current: () => boolean, open?: () => void, model?: string, target?: AssistTarget) {
+  showHelp(origin: BrowserWindow, course: string, text: string, current: () => boolean, open?: (target?: AssistTarget) => void | Promise<void>, model?: string, target?: AssistTarget) {
     const prefs = this.normalized;
     if (this.options.demo || !current() || !prefs.enabled || !prefs.features.hints) return false;
     return this.present({ course, text, model, target }, origin, open, undefined, current);
@@ -606,7 +607,7 @@ export class StudyAssist {
   private present(
     content: Omit<AssistMessage, 'sound'>,
     origin: BrowserWindow,
-    open?: () => void,
+    open?: (target?: AssistTarget) => void | Promise<void>,
     respond?: StudyAssist['respond'],
     current?: () => boolean,
     shown?: () => void,
@@ -626,10 +627,11 @@ export class StudyAssist {
     });
     this.window = win;
     this.message = { ...content, hasAction: !!open, sound: content.preview || this.normalized.sound };
-    this.openTarget = () => {
+    this.openTarget = async target => {
       if (current && !current()) return;
-      open?.();
-      if (content.target && !origin.isDestroyed()) origin.webContents.send('recall:assist-highlight', content.target);
+      await open?.(target ?? content.target);
+      const highlight = target ?? content.target;
+      if (highlight && !origin.isDestroyed()) origin.webContents.send('recall:assist-highlight', highlight);
     };
     this.respond = respond;
     this.stillCurrent = current;

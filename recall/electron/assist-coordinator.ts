@@ -109,7 +109,7 @@ export class AssistCoordinator {
 
     if (!pause.due(now, idle)) return;
     const ctx = this.getActiveContext(bridge.course);
-    const text = idleReminderText(this.options.assist.captureMode, bridge.course, ctx?.lessonTitle);
+    const text = idleReminderText(this.options.assist.captureModeFor(false), bridge.course, ctx?.lessonTitle);
     const valid = () => bridge.isRunning() && !win.isDestroyed();
     this.options.assist.courseReminder(
       scope,

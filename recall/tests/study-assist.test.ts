@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import { applyNodeReviewDecision, applyNodeReviewVote, NodeIdlePause, nodeHelperSettings } from '../src/core/node-helper';
-import {AssistGate,AssistReminder,assistTiming,reminderIntent,bitmapDiffRatio,defaultAssistFeatures,idleReminderText,normalizeAssistSettings,parseModelJson,StuckDetector,assistTargetSelector,assistOpenActionVisible,isAvailableCaptureChoice,captureModeForChoice,restoreAssistCaptureMode,recordObservedCheck} from '../src/core/study-assist';
+import {AssistGate,AssistReminder,assistLineRange,assistTiming,reminderIntent,bitmapDiffRatio,defaultAssistFeatures,idleReminderText,normalizeAssistSettings,parseModelJson,StuckDetector,assistTargetSelector,assistOpenActionVisible,isAvailableCaptureChoice,captureModeForChoice,restoreAssistCaptureMode,recordObservedCheck} from '../src/core/study-assist';
 
 test('Node auto-pause countdown starts when the reminder is visible and can be cancelled', () => {
   const pause = new NodeIdlePause();
@@ -146,16 +146,46 @@ test('Assist highlighting resolves only safe targets and reports actionable toas
 
 test('Docker, Daily Tickets and SQL renderers subscribe to highlights and expose stable task targets',()=>{
   const docker=readFileSync(new URL('../src/docker-course/app.ts',import.meta.url),'utf8');
+  const dockerWindow=readFileSync(new URL('../electron/docker-course-window.ts',import.meta.url),'utf8');
   const tickets=readFileSync(new URL('../src/daily-tickets/app.ts',import.meta.url),'utf8');
   const sql=readFileSync(new URL('../src/main.ts',import.meta.url),'utf8');
   const bridge=readFileSync(new URL('../electron/assist-preload-bridge.ts',import.meta.url),'utf8');
+  const nodePreload=readFileSync(new URL('../electron/node-night-preload.ts',import.meta.url),'utf8');
   for(const app of [docker,tickets]){
     assert.match(app,/showAssistHighlight/);
     assert.match(app,/onAssistHighlight\(/);
   }
+  assert.match(docker,/onAssistTarget\?\.\(target=>\{[\s\S]*showAssistHighlight\(target\?\?fallback\)/);
+  assert.match(dockerWindow,/target=>this\.focusReport\(target\)/);
   assert.match(sql,/data-ai-target="prompt"/);
   assert.match(sql,/data-ai-target="feedback"/);
   assert.match(bridge,/if\(listeners\.size\).*listener\(target\).*else draw\(target\)/);
+  assert.match(nodePreload,/createAssistPageBridge\(\)/);
+  assert.match(nodePreload,/recall:node-assist-target/);
+});
+
+test('Node line targets select the requested line and capture modes do not leak between courses',()=>{
+  assert.deepEqual(assistLineRange('const first = 1;\nreturn first;\n',2),{start:17,end:30});
+  assert.deepEqual(assistLineRange('one\n\nthree',2),{start:4,end:4});
+  assert.equal(assistLineRange('one',2),undefined);
+  const nodeNight=readFileSync(new URL('../electron/node-night.ts',import.meta.url),'utf8');
+  const coordinator=readFileSync(new URL('../electron/assist-coordinator.ts',import.meta.url),'utf8');
+  const preload=readFileSync(new URL('../electron/node-night-preload.ts',import.meta.url),'utf8');
+  const bridge=readFileSync(new URL('../electron/assist-preload-bridge.ts',import.meta.url),'utf8');
+  assert.match(nodeNight,/captureModeFor\(true\)/);
+  assert.match(nodeNight,/target=>\{win\.show\(\);win\.focus\(\);if\(target\?\.line!==undefined\)this\.focusEditorLine\(target\.line\);\}/);
+  assert.match(coordinator,/captureModeFor\(false\)/);
+  assert.match(preload,/setSelectionRange\(range\.start,range\.end\)/);
+  assert.match(bridge,/assistLineRange\(element\.value,target\.line\)/);
+});
+
+test('Settings expose a manual assist-version form wired to the existing commit API',()=>{
+  const main=readFileSync(new URL('../src/main.ts',import.meta.url),'utf8');
+  assert.match(main,/id="assist-version-form"/);
+  assert.match(main,/contentLabel\.textContent=kind\.value==='prompt'\?'Текст промпта ШІ':kind\.value==='hint'\?'Текст підказки':'Умова вправи'/);
+  assert.match(main,/id="assist-version-kind"[\s\S]*value="prompt"[\s\S]*value="hint"[\s\S]*value="exercise"/);
+  assert.match(main,/assistVersionsCommit\(\{\.\.\.content,scope,changeNote:/);
+  assert.match(main,/Створи першу у формі вище/);
 });
 
 test('Capture source choice accepts listed windows and screens while keeping course modes separate',()=>{

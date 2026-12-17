@@ -1,0 +1,10 @@
+.assist-version-editor{margin:18px 0;padding:14px 16px;border:1px solid #dce3d4;border-radius:9px;background:#f7f8f2}
+.assist-version-editor>summary{color:#315843;font-weight:650;cursor:pointer}
+#assist-version-form{display:grid;gap:14px;margin-top:16px}
+.assist-version-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#assist-version-form label{display:grid;gap:6px;font-size:12px;font-weight:600;color:#4f6254}
+#assist-version-form input,#assist-version-form select,#assist-version-form textarea{width:100%;min-width:0;padding:9px 11px;border:1px solid #cbd7c4;border-radius:6px;background:#fffef9;color:#243c30;font:inherit;font-weight:400}
+#assist-version-form textarea{resize:vertical;line-height:1.55}
+#assist-version-form .button-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+#assist-version-form [role=status]{font-size:12px;color:#657463}
+@media(max-width:700px){.assist-version-fields{grid-template-columns:minmax(0,1fr)}}

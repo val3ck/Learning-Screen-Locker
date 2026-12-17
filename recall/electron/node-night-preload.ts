@@ -1,6 +1,18 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import {createAssistPageBridge} from './assist-preload-bridge';
+import {assistLineRange} from '../src/core/study-assist';
 const assistBridge=createAssistPageBridge();
+
+ipcRenderer.on('recall:node-assist-target',(_event,target:unknown)=>{
+  const line=target&&typeof target==='object'?(target as {line?:unknown}).line:undefined;
+  if(!Number.isInteger(line)||(line as number)<1||(line as number)>100_000)return;
+  const direct=document.querySelector<HTMLElement>('[data-review-line="'+line+'"]');
+  if(direct){direct.scrollIntoView({block:'center'});direct.focus();return;}
+  const editors=[...document.querySelectorAll<HTMLTextAreaElement>('[data-ai-target="editor"],[data-ai-target="answer"],textarea')].filter(element=>element.offsetParent!==null&&!element.readOnly);
+  const editor=editors[0];if(!editor)return;
+  const range=assistLineRange(editor.value,line as number);if(!range)return;
+  editor.scrollIntoView({block:'center'});editor.focus();editor.setSelectionRange(range.start,range.end);
+});
 
 contextBridge.exposeInMainWorld('recallAppearance', {
   ...assistBridge,

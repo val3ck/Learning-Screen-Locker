@@ -17,8 +17,9 @@ export async function dispatchAssistHighlight(contents: WebContents, target: Ass
   if (!selector) return { highlighted: false, needsClarification: true, reason: 'Потрібно уточнити, яке місце показати.' };
   let exists = false;
   try {
+    const lineCheck=target.line===undefined?'return true;':"if(el.matches('[data-review-line=\""+target.line+"\"]'))return true;const value=typeof el.value==='string'?el.value:el.textContent||'';return "+target.line+"<=value.split(/\\r?\\n/).length;";
     exists = await contents.executeJavaScript(
-      `(()=>{try{return !!document.querySelector(${JSON.stringify(selector)})}catch{return false}})()`,
+      '(()=>{try{const el=document.querySelector('+JSON.stringify(selector)+');if(!el)return false;'+lineCheck+'}catch{return false}})()',
     );
   } catch {
     return { highlighted: false, needsClarification: true, reason: 'Не вдалося перевірити місце у відкритій вправі.' };

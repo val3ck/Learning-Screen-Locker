@@ -124,6 +124,42 @@ test('Accepted AI scores keep the task, checked draft, rubric, explanation, mode
   assert.equal(controller.document.course.gradeJournal.entries.length,1,'cached acceptance must not duplicate a check');
 });
 
+test('An Electron audit ID survives English acceptance, renderer output, journal lookup and both review actions',async t=>{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'recall-grade-id-e2e-'));
+  t.after(()=>{try{fs.rmSync(root,{recursive:true,force:true});}catch{}});
+  const host=new EnglishHost(root),externalId='d4a7c813-3b9e-4f42-8a51-77ec23915ab6';
+  host.start();
+  host.action({type:'select-block',value:'6'});
+  const text='The team should compare attendance before and after the reminder test.';
+  host.action({type:'answer',key:'writing',value:text});
+  const attempt=host.controller.document.course.activeSession!;
+  const items=host.controller.assessmentBundle('writing').answers;
+  const bundle=P.context(attempt.lesson,'writing',items);
+  const raw={answers:bundle.answers.map((answer:any)=>({key:answer.key,relevance:'on_task',
+    scores:{task:4,grammar:3,vocabulary:3,clarity:4,coherence:3},summary:'The answer gives a concrete comparison.',
+    strengths:['It names an outcome to compare.'],corrections:[],nextStep:'Keep the measure consistent.'}))};
+  const assessment:any={...P.validateGrade(raw,bundle),provider:'mock-provider',model:'mock-model'};
+  assessment.answers=assessment.answers.map((row:any)=>({...row,auditId:externalId}));
+  const journal=new EnglishAssessmentJournal(path.join(root,'modules','english'));
+  await journal.append({id:externalId,attemptId:attempt.id,lessonId:attempt.lessonId,lessonTitle:attempt.lesson.title,lessonVersion:String(attempt.lesson.version),
+    block:'writing',taskId:'writing',task:items[0].task,context:items[0].context,checkedAnswer:text,checkedAt:assessment.checkedAt,source:'ai',
+    criterion:'ai-rubric-5x0-4',result:{score:assessment.answers[0].score},rubric:assessment.answers[0].scores,
+    explanation:{summary:assessment.answers[0].summary},ai:{provider:'mock-provider',model:'mock-model'}});
+  host.aiChange(controller=>controller.acceptAI(assessment),true);
+  const view=host.view(),rendered=renderAIBlock(view,'');
+  assert.ok(rendered.includes('data-grade-audit=\"'+externalId+'\"'));
+  assert.equal((view.attempt as any).aiAssessments.writing.answers[0].auditId,externalId);
+
+  const stored=await journal.findById(externalId);
+  assert.equal(stored?.checkedAnswer,text);
+  const review=await journal.recordSecondReview({recordId:externalId,model:'second-pass',prompt:'Check the same answer and task.',criteria:'Task fulfilment and clarity.',confirmed:true,revisedVerdict:'The score is supported.',revisedScore:82,explanation:'The answer identifies a measurable comparison.'});
+  const fairness=await journal.recordFairness(externalId,'fair','The score matches the response.');
+  assert.equal(review.recordId,externalId);
+  assert.equal(fairness.recordId,externalId);
+  assert.equal((await journal.findById(externalId))?.secondReview?.revisedScore,82);
+  host.release();
+});
+
 test('Local wording checks save their criterion and outcome without turning them into a meaning grade',()=>{
   const controller=new EnglishController(newEnglishDocument());
   controller.start();

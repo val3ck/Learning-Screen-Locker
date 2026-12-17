@@ -1,5 +1,5 @@
 import {ipcRenderer} from 'electron';
-import {assistTargetSelector} from '../src/core/study-assist';
+import {assistLineRange,assistTargetSelector} from '../src/core/study-assist';
 
 type PageTarget={key?:string;selector?:string;offset?:number;line?:number;label?:string;confidence?:number};
 type PageContext={lessonId:string;lessonTitle?:string;taskId:string;scope:string;prompt:string;answer:string;previousAttempts?:unknown[];checkResult?:unknown};
@@ -49,6 +49,13 @@ function draw(target:PageTarget){
   const selector=assistTargetSelector(target);let element:HTMLElement|null=null;
   try{if(selector)element=document.querySelector<HTMLElement>(selector);}catch{return;}
   if(!element)return;
+  if(target.line!==undefined){
+    if(element instanceof HTMLTextAreaElement){
+      const range=assistLineRange(element.value,target.line);if(!range)return;
+      element.scrollIntoView({block:'center'});element.focus();element.setSelectionRange(range.start,range.end);
+    }else if(element.isContentEditable){element.scrollIntoView({block:'center'});element.focus();}
+    else element.scrollIntoView({block:'center'});
+  }
   document.querySelector('[data-recall-assist-highlight]')?.remove();
   element.scrollIntoView({block:'center',inline:'nearest',behavior:'smooth'});
   const box=document.createElement('div');box.dataset.recallAssistHighlight='true';box.setAttribute('role','status');

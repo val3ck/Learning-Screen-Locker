@@ -10,6 +10,7 @@ import {kyivDayKey} from '../../core/calendar';
 import {envelopeValid,type LearningAction,type LearningController,type LearningEnvelope,type LearningOutcome,type ActivityState} from '../../core/learning';
 import type {EnglishDocument,EnglishCourseState,EnglishDay,EnglishRunPayload,EnglishView,EnglishAttempt,EnglishPractice,EnglishChoice,EnglishLanguageReport,EnglishLesson} from './types';
 const {Engine,validateImport,normal,defaultState}=EngineModule as any;
+const validGradeAuditId=(value:unknown):value is string=>typeof value==='string'&&/^(?:grade-[a-z0-9]+|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/i.test(value);
 export const ENGLISH_TARGET_MS=defaultDuration('english')*minuteMs,ENGLISH_SURRENDER_MS=EARLY_EXIT_MS,ENGLISH_EXTENSION_MS=30*60000;
 export const ENGLISH_REVIEW_LIMIT=3;
 const clone=<T>(value:T):T=>structuredClone(value);
@@ -217,8 +218,9 @@ export class EnglishController implements LearningController {
     if(a.snapshot!==JSON.stringify(bundle.answers.map((r:any)=>[r.key,r.text])))throw new Error('Practice draft changed. Submit it again.');
     (p as any).aiAssessment=a;p.result={correct:a.passed,assisted:p.revealed||p.attempts>0,scope:'ai',at:a.checkedAt,message:a.answers[0].summary};
     const session=this.document.course.sessions.slice().reverse().find(s=>s.lessonId===run.payload.lessonId);
-    const journalEntry=this.engine.recordGrade({attemptId:session?.id||run.id,runId:run.id,lesson:session?.lesson||Course.getLesson(run.payload.lessonId),lessonId:run.payload.lessonId,block:'reinforcement',taskId:p.id+'-'+run.payload.practiceIndex,task:p.prompt,context:p.reference?.text||p.clue||p.hint||p.explanation,checkedAnswer:p.value,source:'ai',criterion:'ai-rubric-5x0-4',checkedAt:a.checkedAt,provider:a.answers[0]?.provider||a.provider,model:a.answers[0]?.model||a.model,systemPrompt:a.answers[0]?.systemPrompt||a.systemPrompt,gradingInput:a.answers[0]?.gradingInput||a.gradingInput,result:{passed:!!a.passed,correct:!!a.passed,score:a.answers[0]?.score},rubric:a.answers[0]?.scores,explanation:{summary:a.answers[0]?.summary||'',...(a.answers[0]?.taskFeedback?{taskFeedback:a.answers[0].taskFeedback}:{}),...(a.answers[0]?.nextStep?{nextStep:a.answers[0].nextStep}:{})}});
-    a.answers[0].auditId=journalEntry.id;
+    const auditId=validGradeAuditId(a.answers[0]?.auditId)?a.answers[0].auditId:undefined;
+    const journalEntry=this.engine.recordGrade({id:auditId,attemptId:session?.id||run.id,runId:run.id,lesson:session?.lesson||Course.getLesson(run.payload.lessonId),lessonId:run.payload.lessonId,block:'reinforcement',taskId:p.id+'-'+run.payload.practiceIndex,task:p.prompt,context:p.reference?.text||p.clue||p.hint||p.explanation,checkedAnswer:p.value,source:'ai',criterion:'ai-rubric-5x0-4',checkedAt:a.checkedAt,provider:a.answers[0]?.provider||a.provider,model:a.answers[0]?.model||a.model,systemPrompt:a.answers[0]?.systemPrompt||a.systemPrompt,gradingInput:a.answers[0]?.gradingInput||a.gradingInput,result:{passed:!!a.passed,correct:!!a.passed,score:a.answers[0]?.score},rubric:a.answers[0]?.scores,explanation:{summary:a.answers[0]?.summary||'',...(a.answers[0]?.taskFeedback?{taskFeedback:a.answers[0].taskFeedback}:{}),...(a.answers[0]?.nextStep?{nextStep:a.answers[0].nextStep}:{})}});
+    if(!auditId)a.answers[0].auditId=journalEntry.id;
     for(const row of a.answers||[]){delete row.systemPrompt;delete row.gradingInput;}
     delete a.systemPrompt;delete a.gradingInput;
     p.attempts++;
