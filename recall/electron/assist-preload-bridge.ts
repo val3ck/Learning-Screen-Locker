@@ -1,7 +1,7 @@
 import {ipcRenderer} from 'electron';
-import {assistLineRange,assistTargetSelector} from '../src/core/study-assist';
+import {assistLineRange,assistTargetSelector,type AssistTarget} from '../src/core/study-assist';
 
-type PageTarget={key?:string;selector?:string;offset?:number;line?:number;label?:string;confidence?:number};
+type PageTarget=AssistTarget;
 type PageContext={lessonId:string;lessonTitle?:string;taskId:string;scope:string;prompt:string;answer:string;previousAttempts?:unknown[];checkResult?:unknown};
 
 /** Small, isolated-world bridge used by course windows that own their renderer. */
@@ -49,7 +49,7 @@ function draw(target:PageTarget){
   const selector=assistTargetSelector(target);let element:HTMLElement|null=null;
   try{if(selector)element=document.querySelector<HTMLElement>(selector);}catch{return;}
   if(!element)return;
-  if(target.line!==undefined){
+  if(target.line!==undefined&&!target.passive){
     if(element instanceof HTMLTextAreaElement){
       const range=assistLineRange(element.value,target.line);if(!range)return;
       element.scrollIntoView({block:'center'});element.focus();element.setSelectionRange(range.start,range.end);
@@ -57,10 +57,10 @@ function draw(target:PageTarget){
     else element.scrollIntoView({block:'center'});
   }
   document.querySelector('[data-recall-assist-highlight]')?.remove();
-  element.scrollIntoView({block:'center',inline:'nearest',behavior:'smooth'});
+  if(!target.passive)element.scrollIntoView({block:'center',inline:'nearest',behavior:'smooth'});
   const box=document.createElement('div');box.dataset.recallAssistHighlight='true';box.setAttribute('role','status');
   box.style.cssText='position:fixed;z-index:2147483000;pointer-events:none;border:3px solid #7351c7;border-radius:10px;box-shadow:0 0 0 3px #7351c733,0 0 22px #7351c755;transition:all .18s ease';
-  const badge=document.createElement('span');badge.textContent=typeof target.label==='string'?target.label.slice(0,120):'AI Helper показує це місце';badge.style.cssText='position:fixed;z-index:2147483001;pointer-events:none;padding:5px 9px;border-radius:8px;background:#30224f;color:#fff;font:600 13px system-ui';
+  const badge=document.createElement('span');badge.textContent='↘ '+(target.model??(typeof target.label==='string'?target.label.slice(0,120):'AI Helper'));badge.style.cssText='position:fixed;z-index:2147483001;pointer-events:none;padding:5px 9px;border-radius:8px;background:#30224f;color:#fff;font:600 13px system-ui';
   document.body.append(box,badge);
   const update=()=>{if(!element!.isConnected){box.remove();badge.remove();return;}const r=element!.getBoundingClientRect();box.style.left=Math.max(0,r.left-4)+'px';box.style.top=Math.max(0,r.top-4)+'px';box.style.width=Math.max(24,r.width+8)+'px';box.style.height=Math.max(24,r.height+8)+'px';badge.style.left=Math.max(8,Math.min(innerWidth-220,r.left))+'px';badge.style.top=Math.max(8,r.top-32)+'px';};
   update();const dispose=()=>{window.removeEventListener('scroll',update,true);window.removeEventListener('resize',update);box.remove();badge.remove();};

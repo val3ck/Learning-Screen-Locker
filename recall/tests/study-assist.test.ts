@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import { applyNodeReviewDecision, applyNodeReviewVote, NodeIdlePause, nodeHelperSettings } from '../src/core/node-helper';
-import {AssistGate,AssistReminder,assistLineRange,assistTiming,reminderIntent,bitmapDiffRatio,defaultAssistFeatures,idleReminderText,normalizeAssistSettings,parseModelJson,StuckDetector,assistTargetSelector,assistOpenActionVisible,isAvailableCaptureChoice,captureModeForChoice,restoreAssistCaptureMode,recordObservedCheck} from '../src/core/study-assist';
+import {AssistGate,AssistReminder,assistLineRange,assistTiming,reminderIntent,bitmapDiffRatio,defaultAssistFeatures,idleReminderText,normalizeAssistSettings,parseModelJson,StuckDetector,assistTargetSelector,assistOpenActionVisible,isAvailableCaptureChoice,captureModeForChoice,englishDraftHint,matchAssistDisplay,restoreAssistCaptureMode,recordObservedCheck} from '../src/core/study-assist';
 
 test('Node auto-pause countdown starts when the reminder is visible and can be cancelled', () => {
   const pause = new NodeIdlePause();
@@ -172,9 +172,13 @@ test('Node line targets select the requested line and capture modes do not leak 
   const coordinator=readFileSync(new URL('../electron/assist-coordinator.ts',import.meta.url),'utf8');
   const preload=readFileSync(new URL('../electron/node-night-preload.ts',import.meta.url),'utf8');
   const bridge=readFileSync(new URL('../electron/assist-preload-bridge.ts',import.meta.url),'utf8');
-  assert.match(nodeNight,/captureModeFor\(true\)/);
+  assert.match(nodeNight,/assist\?\.nodeReminder\(state\.sessionId, this\.browser!, title,/);
   assert.match(nodeNight,/target=>\{win\.show\(\);win\.focus\(\);if\(target\?\.line!==undefined\)this\.focusEditorLine\(target\.line\);\}/);
-  assert.match(coordinator,/captureModeFor\(false\)/);
+  assert.match(coordinator,/\.courseReminder\(/);
+  const assist=readFileSync(new URL('../electron/study-assist.ts',import.meta.url),'utf8');
+  assert.match(assist,/this\.courseReminder\(scope, 'Node\.js'/);
+  assert.match(assist,/this\.desktopDisplay\(node\)/);
+  assert.match(assist,/const node = course === 'Node\.js'/);
   assert.match(preload,/setSelectionRange\(range\.start,range\.end\)/);
   assert.match(bridge,/assistLineRange\(element\.value,target\.line\)/);
 });
@@ -194,7 +198,7 @@ test('Capture source choice accepts listed windows and screens while keeping cou
   assert.equal(isAvailableCaptureChoice('window:missing','screen:one'),false);
   assert.equal(captureModeForChoice('lesson'),'recall-window');
   assert.equal(captureModeForChoice(null),'none');
-  assert.equal(restoreAssistCaptureMode('selected-screen'),'recall-window');
+  assert.equal(restoreAssistCaptureMode('selected-screen'),'selected-screen');
   assert.equal(restoreAssistCaptureMode('none'),'none');
   const settings=normalizeAssistSettings({captureMode:'none',nodeCaptureMode:'selected-screen'});
   assert.equal(settings.captureMode,'none');
@@ -218,4 +222,27 @@ test('Idle nudges stay neutral in Recall and use selected-screen context only wh
   assert.match(idleReminderText('none','English'),/English/);
   assert.match(idleReminderText('selected-screen','Docker','Volumes','граєш'),/граєш/);
   assert.match(idleReminderText('selected-screen','Docker'),/Docker/);
+  assert.doesNotMatch(idleReminderText('recall-window','Docker',undefined,'відкритий термінал',false),/термінал|паузу/);
+});
+
+
+test('Restoring an authorized screen ignores source order and refuses ambiguous replacement',()=>{
+  const saved={id:'21',label:'Test secondary',width:1920,height:1080,identifiable:true};
+  assert.deepEqual(matchAssistDisplay(saved,[{...saved,id:'22',label:'Main'},saved]),saved);
+  const renamedId={...saved,id:'23'};
+  assert.deepEqual(matchAssistDisplay(saved,[renamedId]),renamedId);
+  assert.equal(matchAssistDisplay(saved,[renamedId,{...saved,id:'24'}]),undefined);
+  assert.equal(matchAssistDisplay({...saved,identifiable:false},[renamedId]),undefined);
+  assert.equal(matchAssistDisplay(saved,[{...saved,label:'Other display'}]),undefined);
+  assert.deepEqual(normalizeAssistSettings({captureMode:'selected-screen',selectedDisplay:saved}).selectedDisplay,saved);
+  assert.equal(normalizeAssistSettings({captureMode:'none',selectedDisplay:saved}).selectedDisplay,undefined);
+});
+
+test('The English draft hint anchors the exact repeated word to its current card',()=>{
+  const draft='We are getting feedback. We may work longer and getting fewer results.';
+  const hint=englishDraftHint(draft,'vocab-1')!;
+  assert.equal(hint.target.key,'vocab-1');
+  assert.equal(hint.target.offset,draft.lastIndexOf('getting'));
+  assert.equal(englishDraftHint('We may work longer and get fewer results.','vocab-1'),undefined);
+  assert.equal(englishDraftHint('We may work longer, and getting feedback helps.','vocab-1'),undefined);
 });

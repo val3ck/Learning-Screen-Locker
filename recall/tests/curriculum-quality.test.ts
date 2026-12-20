@@ -58,6 +58,7 @@ test('All 84 lessons follow v2 5-layer progressive structure with enriched conce
       assert.equal(step.questionIndex,index,`${lesson.id} fragment must point to its question`);
       assert.equal(step.answerKey,`reading-${index}`,`${lesson.id} answer key must remain stable`);
       assert.equal(step.questionId,question.id,`${lesson.id} fragment must retain the stable question ID`);
+      assert.ok(question.openPrompt.endsWith(question.prompt),`${lesson.id} must ask about this excerpt`);
       assert.ok(step.requiredFacts?.length>=1&&step.requiredFacts.length<=2,`${lesson.id} needs a short checklist of requested facts`);
       assert.equal(question.options[question.correct],step.requiredFacts.join(' '));
       for(const term of step.glossary||[])assert.ok(step.text.toLowerCase().includes(term.term.toLowerCase()),`${lesson.id} glossary term must appear in its first-use fragment`);

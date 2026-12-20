@@ -432,6 +432,8 @@ probe|A limited check used to test whether a service has recovered.`.split('\n')
   function learningMemory(session,history=[]){const reports=[...history.slice(-3).flatMap(s=>Object.values(s.aiAssessments||{})),...Object.values(session.aiAssessments||{})];return reports.flatMap(a=>(a.conclusion?.priorities||[]).filter(validConclusion).map(c=>({area:a.area,skill:c.skill,focus:c.focus,rule:c.rule}))).slice(-8);}
    function assessmentContext(session,area,item){
      const lesson=session.lesson,key=item.key,index=Number(key.split('-').at(-1));
+     const adapted=session.lessonAdaptations?.findLast(change=>change.area===area&&change.key===key);
+     if(adapted&&session.taskRevisions?.[area]===adapted.id)return [item.context??(area==='grammar'?session.lesson.grammar.context:undefined),adapted.explanation].filter(Boolean).join(' ');
      if(item.context)return item.context;
      if(area==='review'){const row=session.reviews[index];return row?.context||row?.explanation||'';}
      if(area==='vocabulary'){const word=lesson.vocabulary[index];return word?[word.definition,word.example].filter(Boolean).join('\n'):'';}
@@ -469,7 +471,7 @@ probe|A limited check used to test whether a service has recovered.`.split('\n')
   }
   function listeningGistPassed(session){
     const report=session.listeningGist,row=report?.answers[0];
-    return !blockedPilotGist(session)&&row?.relevance==='on_task'&&row.scores.task>=3&&
+    return !blockedPilotGist(session)&&row?.relevance==='on_task'&&row.scores.task>=3&&report.taskRevision===session.taskRevisions?.listening&&
       report.snapshot===JSON.stringify([['listening-0',session.answers['listening-0']||'']]);
   }
   function assessmentBundle(session,area){if(area==='speaking'&&Object.values(session.recordingNeedsTranscript||{}).some(Boolean))throw Error('Review a fresh transcript for each new recording, or type its contents before grading.');let items=areaItems(session,area);
@@ -479,13 +481,13 @@ probe|A limited check used to test whether a service has recovered.`.split('\n')
       if(!listeningGistPassed(session))items=items.slice(0,1);
     }
     const answers=items.map(a=>({...a,text:session.answers[a.key]||''}));if(answers.some(a=>!a.text.trim()||/^\[(Local audio|Локальний аудіозапис)/.test(a.text)))throw Error('Finish every answer or confirm its transcript before submitting this block.');return {area,answers};}
-  function aiPassed(session,area){if(area==='listening'&&session.lesson.listening.version===2&&!listeningGistPassed(session))return false;const a=session.aiAssessments?.[area];if(!a||!a.passed)return false;try{return a.snapshot===JSON.stringify(assessmentBundle(session,area).answers.map(a=>[a.key,a.text]));}catch{return false;}}
+  function aiPassed(session,area){if(area==='listening'&&session.lesson.listening.version===2&&!listeningGistPassed(session))return false;const a=session.aiAssessments?.[area];if(!a||!a.passed||a.taskRevision!==session.taskRevisions?.[area])return false;try{return a.snapshot===JSON.stringify(assessmentBundle(session,area).answers.map(a=>[a.key,a.text]));}catch{return false;}}
 
   function validTextLevel(v){return !!v&&['A1','A1–A2','A2','A2–B1','B1','B1–B2','B2','B2–C1','C1','C1–C2','C2','insufficient'].includes(v.band)&&typeof v.reason==='string'&&v.reason.length<=600&&Array.isArray(v.evidence)&&v.evidence.length<=2&&v.evidence.every(x=>typeof x==='string'&&x.length<=180);}
   function validAssessment(a){return !!a&&a.version===1&&(a.conclusion===undefined||validBlockConclusion(a.conclusion))&&a.source==='ai'&&typeof a.snapshot==='string'&&a.snapshot.length<200000&&typeof a.passed==='boolean'&&Number.isFinite(a.score)&&a.score>=0&&a.score<=100&&['review','vocabulary','reading','listening','grammar','speaking','writing','practice'].includes(a.area)&&['provider','model','checkedAt'].every(k=>typeof a[k]==='string'&&a[k].length<300)&&Array.isArray(a.answers)&&a.answers.length>0&&a.answers.length<=10&&a.answers.every(r=>r&&typeof r.key==='string'&&typeof r.passed==='boolean'&&typeof r.summary==='string'&&typeof r.nextStep==='string'&&(r.auditId===undefined||typeof r.auditId==='string'&&r.auditId.length<=180)&&(r.textLevel===undefined||validTextLevel(r.textLevel))&&(r.conclusion===undefined||validConclusion(r.conclusion))&&Number.isFinite(r.score)&&r.score>=0&&r.score<=100&&r.scores&&['task','grammar','vocabulary','clarity','coherence'].every(k=>Number.isInteger(r.scores[k])&&r.scores[k]>=0&&r.scores[k]<=4)&&Array.isArray(r.strengths)&&r.strengths.every(v=>typeof v==='string')&&Array.isArray(r.corrections)&&r.corrections.length<=3&&r.corrections.every(c=>c&&['original','replacement','explanation'].every(k=>typeof c[k]==='string')&&['style','error'].includes(c.kind)));}
 
   function recordMistakes(session,reports){const items=[...(session.mistakeLog||[])];for(const report of reports)for(const row of report.answers||[])for(const c of row.corrections||[]){if(c.kind!=='error')continue;const entry={key:row.key,original:c.original,replacement:c.replacement,explanation:c.explanation,at:report.checkedAt};const old=items.find(x=>x.key===entry.key&&x.original===entry.original&&x.replacement===entry.replacement);if(old)Object.assign(old,entry);else items.push(entry);}session.mistakeLog=items.slice(-200);}
-  function acceptAssessment(session,a){if(!validAssessment(a)||!['review','vocabulary','reading','listening','grammar','speaking','writing'].includes(a.area)||typeof a.provider!=='string'||typeof a.model!=='string'||!Array.isArray(a.answers)||a.answers.some(r=>typeof r.key!=='string'||typeof r.passed!=='boolean'||!Number.isFinite(r.score)))throw Error('Invalid AI assessment.');const b=assessmentBundle(session,a.area);if(a.snapshot!==JSON.stringify(b.answers.map(r=>[r.key,r.text])))throw Error('These answers changed during assessment. Submit the current draft again.');if(a.answers.length!==b.answers.length||a.answers.some(r=>!b.answers.some(x=>x.key===r.key)))throw Error('Incomplete AI assessment.');
+  function acceptAssessment(session,a){if(!validAssessment(a)||!['review','vocabulary','reading','listening','grammar','speaking','writing'].includes(a.area)||typeof a.provider!=='string'||typeof a.model!=='string'||!Array.isArray(a.answers)||a.answers.some(r=>typeof r.key!=='string'||typeof r.passed!=='boolean'||!Number.isFinite(r.score)))throw Error('Invalid AI assessment.');const b=assessmentBundle(session,a.area);if(a.taskRevision!==session.taskRevisions?.[a.area]||a.snapshot!==JSON.stringify(b.answers.map(r=>[r.key,r.text])))throw Error('These answers changed during assessment. Submit the current draft again.');if(a.answers.length!==b.answers.length||a.answers.some(r=>!b.answers.some(x=>x.key===r.key)))throw Error('Incomplete AI assessment.');
     if(b.answers[0]?.intent==='listening-gist'&&b.answers.length===1){
       const row=a.answers[0];
       if(session.lesson.connectedPilot&&row.scores.task<3){
@@ -502,7 +504,14 @@ probe|A limited check used to test whether a service has recovered.`.split('\n')
       session.listeningGist=a;
       return a;
     }
-    recordMistakes(session,[...Object.values(session.aiAssessments||{}),a]);session.aiLastScores??={};if(typeof session.aiLastScores[a.area]==='number')a.previousScore=session.aiLastScores[a.area];session.aiLastScores[a.area]=a.score;session.aiAssessments??={};const previous=session.aiAssessments[a.area];if(previous&&previous.snapshot!==a.snapshot){session.coachingHistory=[...(session.coachingHistory||[]),{area:previous.area,at:previous.checkedAt,conclusion:previous.conclusion,answers:previous.answers.map(r=>({key:r.key,summary:r.summary,conclusion:r.conclusion}))}].slice(-20);}session.aiAssessments[a.area]=a;for(const r of a.answers){if(r.cached&&session.results[r.key]?.scope==='ai'&&session.results[r.key]?.correct===r.passed)continue;const assisted=!!session.revealed?.[r.key]||!!session.aiHints?.some(h=>h.area===a.area&&h.kind!=='navigation')||session.attempts.some(t=>t.key===r.key&&!t.correct&&!t.ungraded);session.results[r.key]={correct:r.passed,assisted,scope:'ai',at:a.checkedAt};session.attempts.push({key:r.key,answer:session.answers[r.key],correct:r.passed,assisted,scope:'ai',at:a.checkedAt,provider:a.provider,score:r.score,cached:!!r.cached});}return a;}
+    recordMistakes(session,[...Object.values(session.aiAssessments||{}),a]);session.aiLastScores??={};if(typeof session.aiLastScores[a.area]==='number')a.previousScore=session.aiLastScores[a.area];session.aiLastScores[a.area]=a.score;session.aiAssessments??={};const previous=session.aiAssessments[a.area];if(previous&&previous.snapshot!==a.snapshot){session.coachingHistory=[...(session.coachingHistory||[]),{area:previous.area,at:previous.checkedAt,conclusion:previous.conclusion,answers:previous.answers.map(r=>({key:r.key,summary:r.summary,conclusion:r.conclusion}))}].slice(-20);}session.aiAssessments[a.area]=a;for(const r of a.answers){if(r.cached&&session.results[r.key]?.scope==='ai'&&session.results[r.key]?.correct===r.passed)continue;const previousIndex=a.replacesAttemptKey===r.key?session.attempts.findLastIndex(t=>t.key===r.key&&t.scope==='ai'&&t.answer===session.answers[r.key]):-1;
+      const assisted=previousIndex>=0?session.attempts[previousIndex].assisted:
+        !!session.revealed?.[r.key]||!!session.aiHints?.some(h=>h.area===a.area&&h.kind!=='navigation')||
+          session.attempts.some(t=>t.key===r.key&&!t.correct&&!t.ungraded);
+      session.results[r.key]={correct:r.passed,assisted,scope:'ai',at:a.checkedAt};
+      const replacement={key:r.key,answer:session.answers[r.key],correct:r.passed,assisted,scope:'ai',at:a.checkedAt,provider:a.provider,score:r.score,cached:!!r.cached};
+      if(previousIndex>=0)session.attempts[previousIndex]=replacement;
+      else session.attempts.push(replacement);}return a;}
 
 
   // Topic facts come from the lesson. The action, form and example on each
@@ -697,7 +706,7 @@ probe|A limited check used to test whether a service has recovered.`.split('\n')
     }
     const memory=learningMemory({aiAssessments:{}},history);if(memory.length&&JSON.stringify(memory)!==JSON.stringify(session.priorLearning)){session.priorLearning=memory;changed=true;}
     if(session.lesson?.learningLanguageVersion!==4){session.lesson=englishLesson(session.lesson);session.learningUpgradeNotice='Your earlier answers are kept. Express your own view and submit the whole block for AI feedback.';changed=true;}
-    else if(englishLessonPrompts(session.lesson,sourceLesson))changed=true;
+    else if(!session.lessonAdaptations?.length&&englishLessonPrompts(session.lesson,sourceLesson))changed=true;
     let reviewChanged=false,assessmentChanged=false;
     session.reviews=session.reviews.map((item,i)=>{
       if(item.reviewTaskVersion===REVIEW_TASK_VERSION)return item;

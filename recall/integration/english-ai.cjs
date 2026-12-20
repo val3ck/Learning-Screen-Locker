@@ -222,7 +222,7 @@ class EnglishAI{
    };
   }
   gradePrompt(bundle){const prompt=P.gradePrompt(bundle);return bundle.area==='reading'?{...prompt,system:prompt.system+' '+READING_GRADE_RULE}:prompt;}
-  gradeKey(bundle,answer,c){const task={...answer,key:'answer'};delete task.previousFeedback;delete task.learningContext;const prompt=this.gradePrompt({...bundle,answers:[task]});return crypto.createHash('sha256').update(JSON.stringify({schema:3,system:prompt.system,context:JSON.parse(prompt.user),...this.textCacheConfig(c)})).digest('hex');}
+  gradeKey(bundle,answer,c){const task={...answer,key:'answer'};delete task.previousFeedback;delete task.learningContext;const prompt=this.gradePrompt({...bundle,answers:[task]});return crypto.createHash('sha256').update(JSON.stringify({taskRevision:bundle.taskRevision,schema:3,system:prompt.system,context:JSON.parse(prompt.user),...this.textCacheConfig(c)})).digest('hex');}
  async grade(bundle,configuration){
   if(!bundle||!Array.isArray(bundle.answers)||!bundle.answers.length||bundle.answers.length>10)throw Error('Invalid assessment bundle.');
   const c=configuration||this.requestConfig(bundle,this.config()),cache=this.readCache(),hits=new Map(),pending=[],keys=new Map();
@@ -274,7 +274,7 @@ class EnglishAI{
   const rows=bundle.answers.map(answer=>hits.get(answer.key)||fresh.get(answer.key));
   const assessment=P.validateGrade({answers:rows},bundle),providers=[...new Set(rows.map(r=>r.provider))],models=[...new Set(rows.map(r=>r.model))];
    assessment.answers=assessment.answers.map((answer,i)=>({...answer,cached:rows[i].cached,provider:rows[i].provider,model:rows[i].model,systemPrompt:rows[i].systemPrompt,gradingInput:rows[i].gradingInput,...(rows[i].routing?{routing:rows[i].routing}:{}),...(rows[i].cachedAt?{cachedAt:rows[i].cachedAt}:{})}));
-  assessment.provider=providers.length===1?providers[0]:'mixed';assessment.model=models.join(' + ').slice(0,250);assessment.lessonId=bundle.lessonId;const savedRoute=rows.find(r=>r.routing?.switched)?.routing;if(result.routing)assessment.routing=result.routing;else if(savedRoute)assessment.routing={...savedRoute,cached:true};assessment.cache={reused:hits.size,checked:pending.length,total:rows.length};
+  assessment.provider=providers.length===1?providers[0]:'mixed';assessment.model=models.join(' + ').slice(0,250);assessment.lessonId=bundle.lessonId;if(bundle.taskRevision)assessment.taskRevision=bundle.taskRevision;const savedRoute=rows.find(r=>r.routing?.switched)?.routing;if(result.routing)assessment.routing=result.routing;else if(savedRoute)assessment.routing={...savedRoute,cached:true};assessment.cache={reused:hits.size,checked:pending.length,total:rows.length};
   const overviewKey=this.overviewKey(bundle,assessment.answers,c);
   overview=overview||cache[overviewKey]?.overview;
   if(overview){try{const checked=Coaching.validateOverview({summary:overview.summary,strengths:overview.strengthEvidence,weaknesses:overview.weaknesses,nextStep:overview.nextStep},bundle.answers.map(a=>a.key));assessment.conclusion={...assessment.conclusion,...checked};if(!cache[overviewKey]?.overview&&!this.writeCache({[overviewKey]:{at:Date.now(),overview:checked,provider:assessment.provider,model:assessment.model}}))cacheWarning=true;}catch{}}

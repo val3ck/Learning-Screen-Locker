@@ -39,7 +39,14 @@ export class EnglishScreen {
     }catch{/* The explicit Load mistakes action remains available. */}
   }
   private message(text:string){const n=this.root.querySelector<HTMLElement>('#en-notice');if(n){n.textContent=text;n.hidden=false;}}
-  render(){const shortBreak=this.state.run?.status==='active'&&this.state.run.payload.pauseUntil!==undefined;this.root.innerHTML=renderEnglishScreen({...this.state,speakingModel:this.chatModels.speaking},this.recordingKey,this.inspectedReports,this.selectedWork)+(shortBreak?'':renderSharedAISettings());if(this.state.readonly)for(const element of this.root.querySelectorAll<HTMLInputElement|HTMLTextAreaElement|HTMLButtonElement>('input,textarea,button'))if(!['open-browser','import','home','check-saved','view-saved','open-review','review-groups','review-group-ai','shared-ai-settings'].includes(element.dataset.enAction||''))element.disabled=true;if(!shortBreak)this.root.querySelector('.en-screen')?.insertAdjacentHTML('afterbegin',renderTranslatorTools());this.bind();this.updateGradeButtons();enhanceEnglishAnswers(this.root);installContextTranslator(this.root,request=>window.recall.englishTranslate(request));this.luna.sync(this.state);const log=this.root.querySelector('.en-dialogue-log');if(log)log.scrollTop=log.scrollHeight;void this.restoreAudio();}
+  render(){const shortBreak=this.state.run?.status==='active'&&this.state.run.payload.pauseUntil!==undefined;this.root.innerHTML=renderEnglishScreen({...this.state,speakingModel:this.chatModels.speaking},this.recordingKey,this.inspectedReports,this.selectedWork)+(shortBreak?'':renderSharedAISettings());if(this.state.readonly)for(const element of this.root.querySelectorAll<HTMLInputElement|HTMLTextAreaElement|HTMLButtonElement>('input,textarea,button'))if(!['open-browser','import','home','check-saved','view-saved','open-review','review-groups','review-group-ai','shared-ai-settings'].includes(element.dataset.enAction||''))element.disabled=true;if(!shortBreak)this.root.querySelector('.en-screen')?.insertAdjacentHTML('afterbegin',renderTranslatorTools());if(this.state.attempt?.lessonAdaptations?.length&&this.state.run?.status==='active'&&this.state.run.payload.phase==='lesson'&&!shortBreak){
+      const card=document.createElement('aside');card.className='en-notice';
+      const note=document.createElement('p');note.textContent=this.state.attempt.lessonAdaptations.at(-1)?.explanation??'';
+      card.append(note);
+      card.insertAdjacentHTML('beforeend',btn('rollback-task','Restore previous task'));
+      this.root.querySelector('.en-route')?.after(card);
+    }
+    this.bind();this.updateGradeButtons();enhanceEnglishAnswers(this.root);installContextTranslator(this.root,request=>window.recall.englishTranslate(request));this.luna.sync(this.state);const log=this.root.querySelector('.en-dialogue-log');if(log)log.scrollTop=log.scrollHeight;void this.restoreAudio();}
   private bind(){
     const speed=this.root.querySelector<HTMLSelectElement>('[data-en-listening-rate]');if(speed)speed.onchange=()=>{const rate=Number(speed.value);if(![0.75,0.85,1].includes(rate))return;try{localStorage.setItem('english-listening-rate',String(rate));}catch{}if(this.nativeSpeechAudio){this.nativeSpeechAudio.preservesPitch=true;this.nativeSpeechAudio.playbackRate=rate;}};
     for(const field of this.root.querySelectorAll<HTMLInputElement|HTMLTextAreaElement>('[data-en-answer]'))field.addEventListener(field instanceof HTMLInputElement?'change':'input',()=>{this.pending.set(field.dataset.enAnswer!,field.value);const row=this.root.querySelector('[data-en-report-key="'+CSS.escape(field.dataset.enAnswer!)+'"]');if(row){const status=row.querySelector('.en-answer-status');if(status){status.className='en-answer-status needs-work';status.textContent='Edited — previous feedback kept; resubmit this answer';}const title=this.root.querySelector('.en-ai-report>h3');if(title)title.textContent='Draft changed — check the edited answer';for(const b of this.root.querySelectorAll<HTMLButtonElement>('[data-en-action=advance],[data-en-action=complete-lesson]'))b.disabled=true;}void window.recall.activity('interaction');void this.run(()=>this.flush());});
@@ -101,6 +108,7 @@ export class EnglishScreen {
       try{
         const result=await window.recall.englishAI({action:'hint',area,targetKey:key,question,luna});
         this.state=result.view;this.onUpdate(this.state);await this.flush();
+        if(result.adaptation)this.render();
         return {text:[result.hint.clarification,result.hint.hint,result.hint.nextStep].filter(Boolean).join('\n\n'),
           model:result.hint.model,local:result.hint.provider==='local'};
       }finally{this.stopHeartbeat();}
@@ -192,6 +200,11 @@ export class EnglishScreen {
       this.message('Reading saved feedback…');
       const result=await window.recall.englishAI({action:type});
       this.state={...this.state,reviewGroups:result.groups,reviewGroupMessage:result.message};this.render();return;
+    }
+    if(type==='rollback-task'){
+      const area=this.state.lesson.blocks[this.state.attempt?.blockIndex??-1]?.id;
+      const result=await window.recall.englishAI({action:'rollback-task',area});
+      this.state=result.view;this.onUpdate(this.state);this.render();return;
     }
     if(type==='start'||type==='extend'||type==='resume-topic'){this.state=await window.recall.englishStart(type==='extend',type==='resume-topic'?button.dataset.key:undefined);this.onUpdate(this.state);this.render();const run=this.state.run;if(run?.status==='active'&&!run.endedAt)await window.recall.sessionReady(run.id);return;}
     if(type==='pause-extension'){await this.stopRecording();this.stopSpeech();this.state=await window.recall.englishPauseExtension();this.onUpdate(this.state);this.render();return;}

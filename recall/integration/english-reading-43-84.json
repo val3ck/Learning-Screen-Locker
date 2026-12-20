@@ -55,7 +55,13 @@
       "result": "The profile panel now follows the selection across three quick changes. The appointment list remains usable during loading.",
       "handoff": "Write a test note that distinguishes responsiveness from showing the correct record.",
       "transfer": "A music app opens artist details asynchronously. Switching artists quickly can still show the wrong profile.",
-      "grammar": "The browser is waiting for a profile response. If the receptionist changes patients, the selected ID can differ from the ID on the response. The team needs a rule for what can appear on screen."
+      "grammar": "The browser is waiting for a profile response. If the receptionist changes patients, the selected ID can differ from the ID on the response. The team needs a rule for what can appear on screen.",
+      "grammarPrompts": [
+        "State what can happen if the receptionist changes patients while the request is pending.",
+        "Explain when the receptionist can work on appointments while the profile loads.",
+        "Say when the page will be able to show profile details for the current patient.",
+        "Explain what the page must compare if a profile arrives after the selection changes."
+      ]
     }
   },
   {
@@ -114,7 +120,13 @@
       "result": "The retry loads appointments without hiding the profile. An expired session now takes both panels back to sign-in.",
       "handoff": "Write a short QA note with the two retry outcomes.",
       "transfer": "A dashboard loads a balance and a document list together. Retrying a failed list needlessly reloads the balance.",
-      "grammar": "The document panel is ready to retry while the balance stays visible. If the login has expired, a retry cannot finish until the user signs in again."
+      "grammar": "The document panel is ready to retry while the balance stays visible. If the login has expired, a retry cannot finish until the user signs in again.",
+      "grammarPrompts": [
+        "Say what the user can do if the login is still valid when they retry the document request.",
+        "Explain when the balance can stay visible while the document loads.",
+        "Say when the retry will be able to finish after an expired login.",
+        "State what the user must do if the document request reports an expired login."
+      ]
     }
   },
   {
@@ -185,7 +197,13 @@
       "result": "Two workers finished the batch in time and kept reminder delays steady. A larger pool made reminders slower.",
       "handoff": "Explain the chosen pool size and what to watch if the batch grows.",
       "transfer": "A report service overlaps network calls while PDF rendering uses CPU workers on the same machine.",
-      "grammar": "The trial can run reminder traffic beside a background report, since they are separate jobs. If the pool becomes busy, the team needs to protect reminder work."
+      "grammar": "The trial can run reminder traffic beside a background report, since they are separate jobs. If the pool becomes busy, the team needs to protect reminder work.",
+      "grammarPrompts": [
+        "Say what can happen to reminders if the report uses all available connections.",
+        "Describe when reminder work and a report can run alongside each other.",
+        "State when the report will resume after a rush of reminders.",
+        "State what the team must protect if the connection pool becomes busy."
+      ]
     }
   },
   {
@@ -242,7 +260,13 @@
       "result": "Closing the download now closes the query. A slow active download still produces all rows.",
       "handoff": "Write a verification note with both cases and the count check for a completed export.",
       "transfer": "An export streams a large log file, but an abandoned download keeps reading from storage.",
-      "grammar": "The server is counting open downloads. If a user closes the browser, the connection ends. The reader has its own cancellation step before the next download check."
+      "grammar": "The server is counting open downloads. If a user closes the browser, the connection ends. The reader has its own cancellation step before the next download check.",
+      "grammarPrompts": [
+        "Say what can happen to a download if the user closes the browser.",
+        "Describe when a new user can start downloading while another download is active.",
+        "Say when the server will count a download as closed.",
+        "State what the reader must do if the connection ends before the next read."
+      ]
     }
   },
   {
@@ -301,7 +325,13 @@
       "result": "The export now shows a rising row count throughout the slow run. It stays within the same memory limit.",
       "handoff": "Write the support note that explains the new progress signal and how to recognize a stalled export.",
       "transfer": "A backup waits on slow storage. Its progress bar claims it has stopped even as written bytes increase.",
-      "grammar": "The writer can report its saved row count while the reader is working. If a write fails, the export needs to stop and preserve the last reliable count."
+      "grammar": "The writer can report its saved row count while the reader is working. If a write fails, the export needs to stop and preserve the last reliable count.",
+      "grammarPrompts": [
+        "Say what the writer can report if it saves a batch successfully.",
+        "State when the reader and writer can work at the same time.",
+        "Say when you will be able to report the last reliable row count after a write.",
+        "State what the export must do if a write fails."
+      ]
     }
   },
   {
@@ -348,7 +378,13 @@
       "result": "Both results show their data time. The manager can now identify when two counts describe different sets of bookings.",
       "handoff": "Write a short note explaining which time to check before comparing the numbers.",
       "transfer": "A stock dashboard updates its live count while a warehouse report is still exporting an older set of items.",
-      "grammar": "The dashboard requests bookings and report rows separately. If both reads use one fixed cutoff, the team can compare their totals when the export finishes."
+      "grammar": "The dashboard requests bookings and report rows separately. If both reads use one fixed cutoff, the team can compare their totals when the export finishes.",
+      "grammarPrompts": [
+        "State what the team can compare if both reads use the same cutoff.",
+        "Describe when booking reads and report reads can run independently.",
+        "Say when the team will compare the exported totals.",
+        "Say what the team must check if totals disagree even with one cutoff."
+      ]
     }
   },
   {
@@ -401,7 +437,13 @@
       "result": "Canceling a waiting job now leaves the two active exports running and frees its place in the queue.",
       "handoff": "Write the operator note with when cancellation takes effect and a case to exercise next.",
       "transfer": "A batch image service limits active jobs. A canceled waiting job still starts when a worker becomes free.",
-      "grammar": "The queue holds a waiting export and a running export. A waiting export can be canceled before a worker starts. The user needs a different response once the export is already running."
+      "grammar": "The queue holds a waiting export and a running export. A waiting export can be canceled before a worker starts. The user needs a different response once the export is already running.",
+      "grammarPrompts": [
+        "Say what the user can do if the export is still waiting in the queue.",
+        "Explain when a worker can run an export while another waits.",
+        "Say when a waiting export will start if a worker becomes available.",
+        "Say what the system must explain if a cancellation request reaches a running export."
+      ]
     }
   },
   {
@@ -454,7 +496,13 @@
       "result": "An empty recipient produces no delivery record. An attempted send that fails at the provider still leaves a record for support.",
       "handoff": "Write a PR description that names the behavior change and each verification.",
       "transfer": "Refactoring a report job preserves its parser output, but an invalid input still creates a misleading completion record.",
-      "grammar": "The team wants to validate before writing a completion record because the earlier record confused support. That change improves diagnosis, although email errors still need a trace of their own."
+      "grammar": "The team wants to validate before writing a completion record because the earlier record confused support. That change improves diagnosis, although email errors still need a trace of their own.",
+      "grammarPrompts": [
+        "Give the team’s reason for validating before recording completion.",
+        "Mention the diagnostic benefit and an email failure it does not cover, using although.",
+        "Name the cause of support’s confusion using because of.",
+        "Use however to distinguish completion status from the evidence needed for email errors."
+      ]
     }
   },
   {
@@ -513,7 +561,13 @@
       "result": "The integration test now shows the intended clinic date on both servers.",
       "handoff": "Write the test update explaining which time zone the report uses and where that choice is verified.",
       "transfer": "A schedule import accepts calendar objects and strings, but a midnight event is displayed on different days on two machines.",
-      "grammar": "The team plans to pass an explicit time zone at the report boundary. It makes the date predictable, although integrations that rely on a default will need to name their zone."
+      "grammar": "The team plans to pass an explicit time zone at the report boundary. It makes the date predictable, although integrations that rely on a default will need to name their zone.",
+      "grammarPrompts": [
+        "Give the reason for passing a time zone explicitly.",
+        "Use although to connect predictable dates to the change required from older integrations.",
+        "Explain why some integrations need updates, using because of.",
+        "Use however to explain one cost of removing the default zone."
+      ]
     }
   },
   {
@@ -572,7 +626,13 @@
       "result": "The new result separates accepted from delivered. All channel tests now agree on the shape.",
       "handoff": "Tell the dashboard developer what the two statuses mean and when to update the display.",
       "transfer": "A file exporter has common options for PDF and CSV, but the new image exporter reports errors in a different shape.",
-      "grammar": "The team wants a common delivery result because two providers return different status names. A common result simplifies the interface, but it offers less detail about how fast a device will receive the message."
+      "grammar": "The team wants a common delivery result because two providers return different status names. A common result simplifies the interface, but it offers less detail about how fast a device will receive the message.",
+      "grammarPrompts": [
+        "Explain why the team wants a shared delivery result.",
+        "Use although to connect the simpler interface to what it hides about delivery speed.",
+        "Explain why comparing the providers is harder, using because of.",
+        "Use however to explain why support might still want provider-specific detail."
+      ]
     }
   },
   {
@@ -625,7 +685,13 @@
       "result": "The first month shows one delayed refund release. The team keeps the module and schedules another review after peak season.",
       "handoff": "Write a decision record with the evidence and the condition for reassessment.",
       "transfer": "A billing team isolates invoices in a module. Invoice fixes still wait for unrelated releases.",
-      "grammar": "A refund fix waited because the shared release was paused. Releasing refunds separately would avoid that wait, although the same operators would have more software to deploy."
+      "grammar": "A refund fix waited because the shared release was paused. Releasing refunds separately would avoid that wait, although the same operators would have more software to deploy.",
+      "grammarPrompts": [
+        "Explain why the team is considering releasing refunds separately.",
+        "Use although to connect quicker refund releases to extra deployment work.",
+        "State why the previous refund fix waited, using because of.",
+        "Use however to connect the benefit of an independent release with its operational cost."
+      ]
     }
   },
   {
@@ -678,7 +744,13 @@
       "result": "Ordinary reports show their last update time. The final report waits until the data copy has caught up.",
       "handoff": "Write the operating note that explains the two report modes.",
       "transfer": "A separate analytics service reads a delayed copy of orders. Its final monthly report is expected to include every sale.",
-      "grammar": "A reporting page will show when its data was last refreshed. That makes the report easier to interpret, but it can still omit a recent appointment because of replication delay."
+      "grammar": "A reporting page will show when its data was last refreshed. That makes the report easier to interpret, but it can still omit a recent appointment because of replication delay.",
+      "grammarPrompts": [
+        "Explain why the page will show when the data was refreshed.",
+        "Use although to compare clearer reporting with the chance a recent booking is missing.",
+        "Explain why the latest appointment may be absent, using because of.",
+        "Use however to explain why a refresh time alone still needs context."
+      ]
     }
   },
   {
@@ -731,7 +803,13 @@
       "result": "The error categories now match the other senders. A temporary error retries and a permanent one stops.",
       "handoff": "Write a review update with the two tests and the error detail support can safely use.",
       "transfer": "A third payment provider is added behind an interface, but it reports every declined payment as the same error.",
-      "grammar": "The team chose two categories because support needs to know which errors can be retried. Common categories simplify triage, although a vendor’s exact reason may still be needed later."
+      "grammar": "The team chose two categories because support needs to know which errors can be retried. Common categories simplify triage, although a vendor’s exact reason may still be needed later.",
+      "grammarPrompts": [
+        "Explain why the team chose two error categories.",
+        "Use although to connect faster triage with the need for the vendor’s exact reason.",
+        "Explain why some errors should be retried and others reviewed, using because of and one plausible example.",
+        "Use however to distinguish a shared category from the evidence needed for a vendor-specific issue."
+      ]
     }
   },
   {
@@ -790,7 +868,13 @@
       "result": "The queue drained and the legacy counter stayed at zero during the next run. The new receipt has the correct currency.",
       "handoff": "Write the migration note with the conditions for removing legacy support.",
       "transfer": "An invoice worker changes its message schema while older messages are still waiting in a queue.",
-      "grammar": "The team will temporarily read both field names because the queue still contains old messages. Compatibility keeps those messages useful, although it postpones removing an old code path."
+      "grammar": "The team will temporarily read both field names because the queue still contains old messages. Compatibility keeps those messages useful, although it postpones removing an old code path.",
+      "grammarPrompts": [
+        "Explain why the team will read both field names.",
+        "Use although to connect compatibility with the cost of keeping an old code path.",
+        "Explain why the team cannot remove the old field reader today, using because of.",
+        "Use however to explain what still needs to happen before the old path is removed."
+      ]
     }
   },
   {
@@ -853,7 +937,13 @@
       "result": "At the opening rush, the replay shows high connection wait but low query time. The team keeps the query change and opens a separate pool ticket.",
       "handoff": "Write the performance update with the evidence and one measurement for the pool work.",
       "transfer": "A tracking API handles the same number of parcels every hour, but some clients wait much longer when many drivers sign in.",
-      "grammar": "The trace shows a gap before the database begins the query. The team has not confirmed whether the request is waiting for a connection or something else."
+      "grammar": "The trace shows a gap before the database begins the query. The team has not confirmed whether the request is waiting for a connection or something else.",
+      "grammarPrompts": [
+        "Suggest what might explain the gap before the database starts its query.",
+        "Recommend a check that would separate connection wait from query time.",
+        "Say what the trace gap alone does not prove.",
+        "Suggest how the trace gap and a busy connection pool could be related."
+      ]
     }
   },
   {
@@ -912,7 +1002,13 @@
       "result": "Two holiday requests now use one database read. The after-hours team can still force a refresh when the clinic opens unexpectedly.",
       "handoff": "Write a release note that explains how a valid empty schedule is treated.",
       "transfer": "A product search caches results, but an empty list is fetched from the database every time.",
-      "grammar": "A request with no results always runs the database query, but a request with one appointment hits the cache. The team is checking whether the application treats those values differently."
+      "grammar": "A request with no results always runs the database query, but a request with one appointment hits the cache. The team is checking whether the application treats those values differently.",
+      "grammarPrompts": [
+        "Suggest why an empty result might keep reaching the database.",
+        "Recommend one check of how the cache stores an empty list.",
+        "Say what one successful cache hit does not prove about empty results.",
+        "Suggest how the repeated queries could be connected to the way empty values are handled."
+      ]
     }
   },
   {
@@ -971,7 +1067,13 @@
       "result": "The import refreshes only the clinics it changes. An unchanged clinic still gets a cache hit.",
       "handoff": "Tell operators how the import affects cached hours and which two behaviors were checked.",
       "transfer": "A staff edit updates cached prices promptly. A bulk import still leaves the old public prices in place.",
-      "grammar": "Staff edits and imported updates reach the same database. Only the staff edits appear on the public page immediately. The team has not traced where each action sends its cache update."
+      "grammar": "Staff edits and imported updates reach the same database. Only the staff edits appear on the public page immediately. The team has not traced where each action sends its cache update.",
+      "grammarPrompts": [
+        "Suggest why an imported change might take longer to appear publicly.",
+        "Recommend a check comparing notifications from a staff edit and an import.",
+        "Say what an immediate staff edit does not prove about imports.",
+        "Suggest how the delayed update could be connected to a missing cache notification."
+      ]
     }
   },
   {
@@ -1024,7 +1126,13 @@
       "result": "A failed lookup no longer sticks around. The next healthy wave shares one new lookup and succeeds.",
       "handoff": "Write what happens after both successful and failed fills and what the team should count during a failure.",
       "transfer": "A shared thumbnail fetch prevents duplicate requests, but callers keep seeing an earlier error after the service recovers.",
-      "grammar": "Two callers receive the same error even after the database recovers. The team has not yet checked how long the shared lookup stays stored after an error."
+      "grammar": "Two callers receive the same error even after the database recovers. The team has not yet checked how long the shared lookup stays stored after an error.",
+      "grammarPrompts": [
+        "Suggest why callers might still see an error after the database returns.",
+        "Recommend a check of how long the failed shared lookup stays stored.",
+        "Say what the database recovery alone does not prove about the lookup cache.",
+        "Suggest how the identical errors could be connected to one stored lookup result."
+      ]
     }
   },
   {
@@ -1077,7 +1185,13 @@
       "result": "Both groups completed the replay. The manager view showed a much higher wait and needs its own target.",
       "handoff": "Write a performance test summary with separate observations for the two groups.",
       "transfer": "A dashboard load test covers customers but excludes the staff screen, which loads several larger panels.",
-      "grammar": "The new replay log shows customer and staff requests separately. Only the staff median changed. One short trial is not enough to determine whether account type or time of day caused the difference."
+      "grammar": "The new replay log shows customer and staff requests separately. Only the staff median changed. One short trial is not enough to determine whether account type or time of day caused the difference.",
+      "grammarPrompts": [
+        "Suggest why only the staff requests might show a different median.",
+        "Recommend a measurement that separates account type from time of day.",
+        "Say what the one short trial does not prove about the cause.",
+        "Suggest how the change in staff median could be connected to the timing of the trial."
+      ]
     }
   },
   {
@@ -1130,7 +1244,13 @@
       "result": "The replay keeps the smaller peak and shows an edited time on the next visit.",
       "handoff": "Explain how routine expiry and explicit edits now interact, and name the two test checks.",
       "transfer": "A catalog spreads cache expiry to avoid a noon spike. Staff still need an edited price to appear immediately.",
-      "grammar": "The cache started returning an old schedule after an edit, even though expiry times were spread out. The team needs a check that isolates invalidation from ordinary expiry."
+      "grammar": "The cache started returning an old schedule after an edit, even though expiry times were spread out. The team needs a check that isolates invalidation from ordinary expiry.",
+      "grammarPrompts": [
+        "Suggest what might explain seeing an old schedule after an edit.",
+        "Recommend a test that distinguishes expiry from an immediate update after an edit.",
+        "Say what spreading out expiry times does not prove about updates.",
+        "Suggest how the stale schedule could be related to the way edits clear stored data."
+      ]
     }
   },
   {
@@ -1183,7 +1303,13 @@
       "result": "In the delayed test, the page fell back to fresh data at opening. The early visibility check still passed.",
       "handoff": "Write the opening checklist with the import signal and the fallback when it arrives late.",
       "transfer": "An event site preloads a ticket list, but seat availability is imported just before tickets go on sale.",
-      "grammar": "The cache showed no times for the first minute. The warm-up finished before opening, but the data import may have finished later. The team has not checked the two timestamps side by side."
+      "grammar": "The cache showed no times for the first minute. The warm-up finished before opening, but the data import may have finished later. The team has not checked the two timestamps side by side.",
+      "grammarPrompts": [
+        "Suggest why the cache might show no slots after warm-up.",
+        "Recommend which two timestamps the team should compare.",
+        "Say what a completed warm-up does not prove about the imported slots.",
+        "Suggest how the empty first minute could be related to a late import."
+      ]
     }
   },
   {
@@ -1236,7 +1362,13 @@
       "result": "In the weekend drill the backup contact acknowledged the alert and the owner saw the same record on Monday.",
       "handoff": "Write the handover rules for the shared queue and what to check in the next drill.",
       "transfer": "A cloud project has a backup owner, but urgent storage alerts go only to that person's private inbox.",
-      "grammar": "Cost alerts are currently sent to one owner. Last week a backup contact was added, and the team plans to have alerts delivered to a shared queue."
+      "grammar": "Cost alerts are currently sent to one owner. Last week a backup contact was added, and the team plans to have alerts delivered to a shared queue.",
+      "grammarPrompts": [
+        "Describe where a cost alert is currently sent.",
+        "Describe what contact was added last week, using was.",
+        "Say where several future cost alerts are meant to be delivered, using are.",
+        "Report when the backup contact was added."
+      ]
     }
   },
   {
@@ -1299,7 +1431,13 @@
       "result": "The preview check now passes on 8081, while the test host still answers on 8080. The runbook had the old preview address.",
       "handoff": "Write the deployment note with both addresses and what operators should update.",
       "transfer": "A service runs inside a container on one fixed port. Two hosts publish it on different external ports.",
-      "grammar": "The service port is published to a host port in each environment. Yesterday the preview mapping was changed, and the smoke test was still pointed at the earlier port."
+      "grammar": "The service port is published to a host port in each environment. Yesterday the preview mapping was changed, and the smoke test was still pointed at the earlier port.",
+      "grammarPrompts": [
+        "Describe how a service port is exposed on the host.",
+        "Report what was changed in yesterday’s preview environment.",
+        "Describe how the port mappings are set across environments.",
+        "Report which mapping was changed and when."
+      ]
     }
   },
   {
@@ -1352,7 +1490,13 @@
       "result": "The scheduled move removed the noon wait. A manual report still needs a lower connection limit.",
       "handoff": "Write a capacity note with the working schedule and the limit the report needs.",
       "transfer": "Adding API copies has helped a checkout service, but a daily export still fills its shared database pool.",
-      "grammar": "Database connections are shared by the API and scheduled reports. The report was moved to the afternoon yesterday, and connection wait is measured separately from query time."
+      "grammar": "Database connections are shared by the API and scheduled reports. The report was moved to the afternoon yesterday, and connection wait is measured separately from query time.",
+      "grammarPrompts": [
+        "Describe how connection wait is measured.",
+        "Report what was moved to the afternoon yesterday.",
+        "Say how connections are shared between the API and reports.",
+        "Report what was rescheduled yesterday."
+      ]
     }
   },
   {
@@ -1405,7 +1549,13 @@
       "result": "The new check passes for weekend clinics and the repeated canary holds steady. The team still wants an evening test before wider release.",
       "handoff": "Write a release decision that gives the evidence and the condition for expanding traffic.",
       "transfer": "A five-percent rollout of a shipping feature fails mainly for orders from one delivery region.",
-      "grammar": "Each candidate is tested with the same release checklist. Tuesday’s rollout was paused after the first clinic’s limited trial. The team is adding a weekend sample to the check."
+      "grammar": "Each candidate is tested with the same release checklist. Tuesday’s rollout was paused after the first clinic’s limited trial. The team is adding a weekend sample to the check.",
+      "grammarPrompts": [
+        "Describe how each release candidate is checked.",
+        "Say what was paused after the first clinic trial.",
+        "Say how candidates are tested across clinic schedules.",
+        "Report when the rollout was paused."
+      ]
     }
   },
   {
@@ -1476,7 +1626,13 @@
       "result": "The busy-hour traces show that group bookings wait longer in scheduling. Normal bookings remain steady.",
       "handoff": "Write a note that tells on-call staff which span and which group to watch next.",
       "transfer": "A report trace shows the renderer is faster after a fix. Large reports now spend most of their time waiting for storage.",
-      "grammar": "A span is recorded for each part of the booking request. Yesterday a slow group booking was traced, and the scheduling span took more time than billing."
+      "grammar": "A span is recorded for each part of the booking request. Yesterday a slow group booking was traced, and the scheduling span took more time than billing.",
+      "grammarPrompts": [
+        "Describe what is recorded for each part of a booking request.",
+        "Report what was traced yesterday.",
+        "Say how individual booking steps are measured, using the plural “spans”.",
+        "Report when the slow group booking was traced."
+      ]
     }
   },
   {
@@ -1535,7 +1691,13 @@
       "result": "The small replay showed that idle connections settle after the pool limit was reduced. Checkout time improved under load.",
       "handoff": "Write the next-canary note with both thresholds the release team should watch.",
       "transfer": "A new worker release fixes slow startup but leaves too many idle database connections open.",
-      "grammar": "The total connection count is measured during the small rollout. On Friday a candidate was paused after the idle count rose. The checkout delay will be tracked in the next trial."
+      "grammar": "The total connection count is measured during the small rollout. On Friday a candidate was paused after the idle count rose. The checkout delay will be tracked in the next trial.",
+      "grammarPrompts": [
+        "Describe when the total connection count is measured.",
+        "Describe what was done to a candidate on Friday.",
+        "Say when connection counts are recorded during a rollout.",
+        "Report when and under what condition the candidate was paused."
+      ]
     }
   },
   {
@@ -1588,7 +1750,13 @@
       "result": "The release note now links the exact digest with its commit and build run. The deployment log agrees with that record.",
       "handoff": "Write a handover that tells support how to match a deployed image with its build.",
       "transfer": "Two release notes point at one source commit but different images. The team needs to know which build passed its checks.",
-      "grammar": "Each container image is identified by a digest. The approved one was tested on a clean host yesterday. Build and test records are collected for the release note."
+      "grammar": "Each container image is identified by a digest. The approved one was tested on a clean host yesterday. Build and test records are collected for the release note.",
+      "grammarPrompts": [
+        "Describe how one container image is identified.",
+        "Report where the approved image was tested yesterday.",
+        "Say how the build and test records are handled for release notes.",
+        "Say when the approved image was tested."
+      ]
     }
   },
   {
@@ -1647,7 +1815,13 @@
       "result": "Reception can update the phone number and still cannot edit billing. The manager retains billing access.",
       "handoff": "Write a permissions review with the allowed action and two denied actions worth verifying.",
       "transfer": "Library staff should update a member's email address without gaining the ability to erase charges.",
-      "grammar": "The receptionist needs to correct a phone number. The account already sees contact details, and the proposed permission should leave billing changes unavailable."
+      "grammar": "The receptionist needs to correct a phone number. The account already sees contact details, and the proposed permission should leave billing changes unavailable.",
+      "grammarPrompts": [
+        "Name one billing action the receptionist must not be allowed to perform.",
+        "Say which extra access the receptionist does not have to request for this change.",
+        "State what the system must check before saving a phone edit.",
+        "Recommend one check that proves the new role keeps billing changes unavailable."
+      ]
     }
   },
   {
@@ -1700,7 +1874,13 @@
       "result": "The case-insensitive cases pass and the existing apostrophe case still works. Accent behavior is now documented for a separate review.",
       "handoff": "Write a safe search QA note with the two behaviors proved and the product question still open.",
       "transfer": "A directory search now handles punctuation correctly, but people still get different results based on capitalization.",
-      "grammar": "The search accepts punctuation and treats the text as data. The team still needs to define how capitalization works. A search should never need to rewrite the SQL based on the typed name."
+      "grammar": "The search accepts punctuation and treats the text as data. The team still needs to define how capitalization works. A search should never need to rewrite the SQL based on the typed name.",
+      "grammarPrompts": [
+        "Say what typed names must not be allowed to do to the SQL.",
+        "Explain what a user should not have to remove from a name to search for it.",
+        "State what the search must do with punctuation, given the case.",
+        "Recommend one test for a name that contains an apostrophe."
+      ]
     }
   },
   {
@@ -1765,7 +1945,13 @@
       "result": "The scheduled test sends to the test inbox. Its identity cannot use the live account.",
       "handoff": "Write the rotation handover with both verified identities and the job that still needs periodic review.",
       "transfer": "A reporting credential has been rotated in the application, but a scheduled report job still loads the revoked value.",
-      "grammar": "The scheduler now has its own service identity. It needs permission to use the test inbox, and it should never be able to send through the live provider."
+      "grammar": "The scheduler now has its own service identity. It needs permission to use the test inbox, and it should never be able to send through the live provider.",
+      "grammarPrompts": [
+        "State where the scheduler must not be able to send test messages.",
+        "Say which account access the scheduler does not have to receive.",
+        "State the permission the scheduler must have for the test inbox.",
+        "Recommend one check that verifies test delivery without live-provider access."
+      ]
     }
   },
   {
@@ -1818,7 +2004,13 @@
       "result": "The newest drill meets both the time and data-age targets. The team will repeat it after a backup schedule change.",
       "handoff": "Write the drill summary with both recovery targets and what would trigger another test.",
       "transfer": "A shop can restore quickly from its nightly backup but would lose orders placed that morning.",
-      "grammar": "The restore test may write to a separate database. The account does not need production access, and its job must preserve the latest backup for comparison."
+      "grammar": "The restore test may write to a separate database. The account does not need production access, and its job must preserve the latest backup for comparison.",
+      "grammarPrompts": [
+        "Say where the restore account must not write during the drill.",
+        "Say which access the restore account does not have to receive.",
+        "State which copy the restore job must keep for later comparison.",
+        "Recommend one check that verifies the test target before restoring."
+      ]
     }
   },
   {
@@ -1877,7 +2069,13 @@
       "result": "In the handover drill, one person accepted ownership before the previous shift left. The alert timeline shows both actions.",
       "handoff": "Write the updated incident follow-up with the evidence and who should check it in another shift.",
       "transfer": "A support alert reaches the right queue, but two teams each assume the other team is handling it.",
-      "grammar": "The alert can be read by both teams. The receiving responder needs to confirm ownership, while people outside the shift do not have to handle the alert."
+      "grammar": "The alert can be read by both teams. The receiving responder needs to confirm ownership, while people outside the shift do not have to handle the alert.",
+      "grammarPrompts": [
+        "State who must not be assigned the alert just because they can read it.",
+        "Say which people do not have to handle the alert.",
+        "Name what the on-duty responder must confirm.",
+        "Recommend one check that would show the alert has an owner."
+      ]
     }
   },
   {
@@ -1924,7 +2122,13 @@
       "result": "The recovery account now expires after the drill. A fresh request is logged for a second restore attempt.",
       "handoff": "Write a sign-off note that covers restored access rules and cleanup of the temporary account.",
       "transfer": "A test transfer uses a temporary admin account. The transfer succeeds, but the account remains active afterward.",
-      "grammar": "A temporary account can restore data to the test database. The restore must record when it finishes, and the account should not remain active for later work."
+      "grammar": "A temporary account can restore data to the test database. The restore must record when it finishes, and the account should not remain active for later work.",
+      "grammarPrompts": [
+        "Say what must not happen to the temporary account after its work ends.",
+        "Say which system the operator does not have to use to test the restore.",
+        "State which completion event the restore job must record.",
+        "Recommend one check of whether the temporary account was disabled."
+      ]
     }
   },
   {
@@ -1977,7 +2181,13 @@
       "result": "The rehearsal identifies the contact service and its owner. It keeps the release stopped until access is checked again.",
       "handoff": "Write the incident follow-up with what the message contains and when operators should retry.",
       "transfer": "A deployment check blocks a missing storage credential but gives an operator only a generic failure message.",
-      "grammar": "The release check needs to tell the operator which service failed. It can link to instructions for its owner, but it should never show a credential in the output."
+      "grammar": "The release check needs to tell the operator which service failed. It can link to instructions for its owner, but it should never show a credential in the output.",
+      "grammarPrompts": [
+        "Say what must not be printed in the release output.",
+        "Say what detail operators do not have to see to identify a failed service.",
+        "State what the release check must identify when it fails.",
+        "Recommend one test of the output for a failed service."
+      ]
     }
   },
   {
@@ -2036,7 +2246,13 @@
       "result": "After a conflict, the slot disappears immediately and the rest of the browse list still comes from the replica.",
       "handoff": "Document the read rule and the test that proves an occupied slot disappears.",
       "transfer": "A store shows inventory from a delayed copy. An order is rejected at checkout, but the product still appears available on refresh.",
-      "grammar": "A delayed replica can still show the released appointment as available. The server has two options after a conflict: refresh only that slot from the primary or direct every refresh there."
+      "grammar": "A delayed replica can still show the released appointment as available. The server has two options after a conflict: refresh only that slot from the primary or direct every refresh there.",
+      "grammarPrompts": [
+        "Predict the effect if the system refreshed only the conflicting slot from the primary.",
+        "Describe a possible consequence if every refresh went to the primary.",
+        "Explain how checking the primary after a conflict could reduce stale reads.",
+        "Compare the database load you would expect if every refresh used the primary."
+      ]
     }
   },
   {
@@ -2095,7 +2311,13 @@
       "result": "The drill shows a count of exhausted reminders. Support replayed a small sample after checking that those messages were still due.",
       "handoff": "Write the support procedure with a condition for replay and the result to confirm.",
       "transfer": "A batch import retries temporary storage failures. After all attempts, waiting and permanently failed files look the same.",
-      "grammar": "A provider can stay unavailable after the retry limit. The system could keep those jobs in the pending list or give them a distinct failed status that support can review."
+      "grammar": "A provider can stay unavailable after the retry limit. The system could keep those jobs in the pending list or give them a distinct failed status that support can review.",
+      "grammarPrompts": [
+        "Predict what support would see if exhausted jobs got a distinct failed status.",
+        "Describe what might happen if the provider stayed unavailable after the limit.",
+        "Explain how the queue could reduce confusion by handling exhausted jobs separately.",
+        "Say what support would need to check if exhausted jobs remained pending."
+      ]
     }
   },
   {
@@ -2154,7 +2376,13 @@
       "result": "The simultaneous replay leaves one payment and both deliveries receive an acknowledgement. The staff dashboard shows it once.",
       "handoff": "Write the payment review note with the sequential and simultaneous checks.",
       "transfer": "An event receiver ignores duplicates one at a time. Two workers may still process one event at the same moment.",
-      "grammar": "Two deliveries with one event ID can reach different workers at the same time. The team can prevent duplicate rows by enforcing the ID at the database boundary."
+      "grammar": "Two deliveries with one event ID can reach different workers at the same time. The team can prevent duplicate rows by enforcing the ID at the database boundary.",
+      "grammarPrompts": [
+        "Predict what would happen if the database enforced one row per event ID.",
+        "Describe what might happen if two workers saw the event before either saved a row.",
+        "Explain how enforcing the event ID in the database could prevent duplicates.",
+        "Predict what the second worker would see if the first had already saved the same event."
+      ]
     }
   },
   {
@@ -2207,7 +2435,13 @@
       "result": "The replay found two deliveries of the same event to the sender, but only one reminder reached the test inbox.",
       "handoff": "Write a recovery note that distinguishes deliveries from visible reminders.",
       "transfer": "An outbox sends an invoice event, then its worker restarts before it records delivery.",
-      "grammar": "A worker can stop after publishing and before recording delivery. A retry can reuse the event ID, or it can accidentally make the downstream sender see a new event."
+      "grammar": "A worker can stop after publishing and before recording delivery. A retry can reuse the event ID, or it can accidentally make the downstream sender see a new event.",
+      "grammarPrompts": [
+        "Predict what would happen if a retry reused the original event ID.",
+        "Describe what might happen if a worker stopped between publishing and saving the delivery record.",
+        "Explain how reusing an event ID could reduce duplicate sends.",
+        "Describe what a downstream sender would see if the retry assigned a new event ID."
+      ]
     }
   },
   {
@@ -2266,7 +2500,13 @@
       "result": "The batch ramp kept bookings responsive and error rates low. The oldest low-priority reminders still waited longer.",
       "handoff": "Write a recovery update with what worked and what priority rule should be tested next.",
       "transfer": "A shipping provider passes its first health check after an outage but fails again when a full backlog is released.",
-      "grammar": "The provider currently handles five queued messages per minute without errors. The team is considering doubling the first batch or increasing the size only after measuring the next batch."
+      "grammar": "The provider currently handles five queued messages per minute without errors. The team is considering doubling the first batch or increasing the size only after measuring the next batch.",
+      "grammarPrompts": [
+        "Predict what the team would learn if it doubled the first batch.",
+        "Describe what might happen if the provider could only handle its current rate.",
+        "Explain how measuring the next batch could reduce overload risk.",
+        "Say when you would increase the rate if six messages per minute caused errors."
+      ]
     }
   },
   {
@@ -2325,7 +2565,13 @@
       "result": "The drill skips expired reminders and sends current notices once. Support can see which records were skipped.",
       "handoff": "Write the recovery report with the rule and a check for the clinic that accepts late notices.",
       "transfer": "A delivery queue comes back online after a long outage. Some saved notifications refer to orders already collected.",
-      "grammar": "A reminder can expire while a queue is offline. Sending it after its appointment would confuse the patient, but some other messages remain relevant after a delay."
+      "grammar": "A reminder can expire while a queue is offline. Sending it after its appointment would confuse the patient, but some other messages remain relevant after a delay.",
+      "grammarPrompts": [
+        "Predict what a patient would receive if the queue sent every reminder after recovery.",
+        "Describe what might happen if the queue stayed down longer than a reminder remained useful.",
+        "Explain how checking the appointment time could prevent late reminders.",
+        "Explain how your policy would differ if a queued message stayed useful for several days."
+      ]
     }
   },
   {
@@ -2384,7 +2630,13 @@
       "result": "The dashboard now shows one saved booking and a pending reminder during the outage. After recovery, it shows one delivered reminder and an empty queue.",
       "handoff": "Write the final drill handover with the evidence and a follow-up test for a much longer outage.",
       "transfer": "A checkout service recovers orders before it can send receipts. The operator needs to know when receipt delivery has caught up.",
-      "grammar": "The first recovery drill restored bookings before reminders. The incident lead needs a signal that distinguishes an open booking service from a reminder queue that has caught up."
+      "grammar": "The first recovery drill restored bookings before reminders. The incident lead needs a signal that distinguishes an open booking service from a reminder queue that has caught up.",
+      "grammarPrompts": [
+        "Predict what staff would see if the readiness check measured only booking availability.",
+        "Describe what might still be wrong if the booking page returned during recovery.",
+        "Explain how comparing a queue measure with booking availability could make the status clearer.",
+        "Say how you would report the recovery if bookings worked but old reminders were still waiting."
+      ]
     }
   }
 ]

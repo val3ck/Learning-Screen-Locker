@@ -22,11 +22,42 @@ export const defaultAssistFeatures: AssistFeatureFlags = {
   versioning: true,
 };
 
+export interface SavedAssistDisplay {
+  id: string;
+  label: string;
+  width: number;
+  height: number;
+  identifiable?: boolean;
+}
+
+function savedDisplay(value: unknown): SavedAssistDisplay | undefined {
+  const display = value as SavedAssistDisplay | undefined;
+  if (!display || typeof display.id !== 'string' || !/^-?\d{1,18}$/.test(display.id) ||
+      typeof display.label !== 'string' || display.label.length > 160 ||
+      !Number.isInteger(display.width) || !Number.isInteger(display.height) ||
+      display.width < 1 || display.height < 1) return;
+  return { id: display.id, label: display.label, width: display.width, height: display.height, identifiable:display.identifiable===true };
+}
+
+export function matchAssistDisplay(saved: SavedAssistDisplay, available: SavedAssistDisplay[]) {
+  const sameId = available.find(display => display.id === saved.id && display.label === saved.label);
+  if (sameId) return sameId;
+  if (!saved.label || saved.identifiable!==true) return;
+  const matches = available.filter(display => display.label === saved.label &&
+    display.width === saved.width && display.height === saved.height);
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
 export interface AssistSettings {
   enabled: boolean;
   sound: boolean;
+  geminiFreeConfirmed?: boolean;
+  dailyRequestLimit?: number;
+  mcpAutoStart?: boolean;
   captureMode?: AssistCaptureMode;
   nodeCaptureMode?: AssistCaptureMode;
+  selectedDisplay?: SavedAssistDisplay;
+  nodeSelectedDisplay?: SavedAssistDisplay;
   features?: Partial<AssistFeatureFlags>;
   versions?: number;
   node?: import('./node-helper').NodeHelperSettings;
@@ -54,8 +85,11 @@ export interface ExerciseContext {
     problem?: string;
     line?: number;
     offset?: number;
+    id?: string;
   };
   updatedAt?: string;
+  blockIndex?: number;
+  revision?: string;
 }
 
 export interface AssistEvidence {
@@ -80,6 +114,9 @@ export interface AssistTarget {
   label?: string;
   rect?: { x: number; y: number; width: number; height: number };
   confidence?: number;
+  model?: string;
+  hint?: string;
+  passive?: boolean;
 }
 
 export interface AssistMessage {
@@ -126,6 +163,19 @@ export function assistLineRange(text: string, line: number): { start: number; en
   return { start, end: newline < 0 ? text.length : newline };
 }
 
+export function englishDraftHint(text: string, key: string) {
+  // Restrict this check to coordinated verbs after a modal, with a direct
+  // "and + verb" and no new subject. Other constructions need more context.
+  const match = /\b(?:may|might|could|can|should|will|must)\s+(?:work|wait|try|save|test|run)\s+(?:(?:longer|harder|faster|again|first|later|more|less)\s+)?and\s+(getting|saving|testing|running|waiting|trying|working)\b/i.exec(text);
+  if (!match || match.index === undefined) return;
+  const quote = match[1];
+  return {
+    problem: 'verbs-after-modal',
+    message: 'Порівняй форми двох дієслів після модального. Яка форма стоїть перед «and»?',
+    target: { key, quote, offset: match.index + match[0].lastIndexOf(quote), confidence: 1, model: 'Recall · локальна підказка' },
+  };
+}
+
 export function assistOpenActionVisible(message: Pick<AssistMessage, 'preview' | 'target' | 'reminder' | 'hasAction'>): boolean {
   return !message.preview && (!!message.target || !!message.reminder || message.hasAction === true);
 }
@@ -139,15 +189,20 @@ export function captureModeForChoice(id: unknown): AssistCaptureMode {
 }
 
 export function restoreAssistCaptureMode(mode: AssistCaptureMode): AssistCaptureMode {
-  return mode === 'selected-screen' ? 'recall-window' : mode;
+  return mode;
 }
 
 export function normalizeAssistSettings(value: unknown): {
   enabled: boolean;
   sound: boolean;
+  geminiFreeConfirmed: boolean;
+  dailyRequestLimit: number;
+  mcpAutoStart: boolean;
   captureMode: AssistCaptureMode;
   nodeCaptureMode: AssistCaptureMode;
   versions: number;
+  selectedDisplay?: SavedAssistDisplay;
+  nodeSelectedDisplay?: SavedAssistDisplay;
   features: AssistFeatureFlags;
   node?: import('./node-helper').NodeHelperSettings;
 } {
@@ -167,8 +222,14 @@ export function normalizeAssistSettings(value: unknown): {
   return {
     enabled: input.enabled !== false,
     sound: input.sound !== false,
+    geminiFreeConfirmed: input.geminiFreeConfirmed === true,
+    dailyRequestLimit: Number.isInteger(input.dailyRequestLimit)&&Number(input.dailyRequestLimit)>=1&&Number(input.dailyRequestLimit)<=240
+      ? Number(input.dailyRequestLimit):30,
+    mcpAutoStart: input.mcpAutoStart === true,
     captureMode,
     nodeCaptureMode,
+    selectedDisplay: captureMode === 'selected-screen' ? savedDisplay(input.selectedDisplay) : undefined,
+    nodeSelectedDisplay: nodeCaptureMode === 'selected-screen' ? savedDisplay(input.nodeSelectedDisplay) : undefined,
     versions,
     features: {
       hints: rawFeatures.hints !== false,
@@ -221,15 +282,22 @@ export function idleReminderText(
   course: string,
   lessonTitle?: string,
   visibleActivity?: string,
+  autoPause = true,
 ): string {
   const topic = lessonTitle ? ` («${lessonTitle.slice(0, 60)}»)` : '';
-  if (mode !== 'selected-screen') {
-    return `5 хвилин без активності в ${course}${topic}. Через 30 секунд поставлю таймер на паузу, прогрес збережеться.`;
+  const next = autoPause ? ' Через 30 с поставлю таймер на паузу. Прогрес збережеться.' : '';
+  if (mode === 'selected-screen' && visibleActivity) {
+    const jokes: Record<string, string> = {
+      'відкрита вкладка браузера': 'Ще одна вкладка? Класика.',
+      'відкритий месенджер': 'Месенджер уже відкрив свій урок.',
+      'відкритий редактор': 'Редактор перехопив ефір.',
+      'відкритий термінал': 'Термінал узяв слово.',
+      'інша програма на весь екран': 'У когось тут повноекранний антракт.',
+    };
+    const joke = jokes[visibleActivity] ?? 'Урок тримає твоє місце.';
+    return `Бачу, що на вибраному екрані ${visibleActivity.slice(0, 75)}. ${joke} ${course}${topic} чекає.${next}`;
   }
-  if (visibleActivity) {
-    return `Бачу, що відволікся (${visibleActivity.slice(0, 75)}). ${course}${topic} терпляче чекає — через 30 с поставлю паузу, щоб не спалити таймер.`;
-  }
-  return `Трохи загубився по дорозі? ${course}${topic} ще відкритий — через 30 с ставлю паузу, щоб зберегти твій час.`;
+  return `Невеликий піт-стоп? ${course}${topic} чекає, поки ти повернешся.${next}`;
 }
 
 export class StuckDetector {

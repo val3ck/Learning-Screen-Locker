@@ -49,6 +49,7 @@ export class BrowserTutors {
     pauseMinutes:()=>number;duration:(id:BrowserTutorId)=>number;startTime:(id:BrowserTutorId)=>ClockTime|null;
     enabled:(id:BrowserTutorId)=>boolean;isAvailable:()=>boolean;beforeStart:()=>void;update:()=>void;warn:(message:string)=>void;
     assistContext?:(context:ExerciseContext)=>void;assistContextEnabled?:()=>boolean;
+    assistDisplay?:()=>string|undefined;
   }){}
 
   get busy(){return this.launching||!!this.session||!!this.invitation;}
@@ -332,7 +333,7 @@ export class BrowserTutors {
       if(this.session!==run||win.isDestroyed())return;
       if(fullscreen)win.setBounds(screen.getPrimaryDisplay().bounds);
       win.show();
-      if(fullscreen){this.guard.enter(win);layout();this.coverDisplays();}
+      if(fullscreen){this.guard.enter(win,!!this.options.assistDisplay?.());layout();this.coverDisplays();}
       site.webContents.focus();
     }catch(error){if(this.session)this.dispose();throw error;}
     finally{this.launching=false;this.options.update();}
@@ -407,13 +408,14 @@ export class BrowserTutors {
     const run=this.session;
     if(!run?.ready||run.closing||run.window.isDestroyed())return;
     const view=run.timer.view(this.options.pauseMinutes());
-    return {sessionId:run.id,activeMs:view.activeMs,paused:view.pausedUntil!==undefined,timed:view.timed,course:run.tutor.title};
+    return {sessionId:run.id,activeMs:view.activeMs,working:run.window.isFocused()||!!run.terminal?.active||!!run.linuxChat?.window?.isFocused(),paused:view.pausedUntil!==undefined,timed:view.timed,course:run.tutor.title};
   }
   setAssistContextEnabled(enabled:boolean){const site=this.session?.site.webContents;if(site&&!site.isDestroyed())site.send('recall:assist-context-enabled',enabled);}
   assistHighlight(target:AssistTarget){
     const run=this.session;if(!run?.ready||run.closing||run.site.webContents.isDestroyed())return {highlighted:false,needsClarification:true,reason:'Вікно курсу недоступне.'};
     return dispatchAssistHighlight(run.site.webContents,target);
   }
+  assistContents(){const contents=this.session?.site.webContents;return contents&&!contents.isDestroyed()?contents:undefined;}
   assistWindow(){const win=this.session?.window;return win&&!win.isDestroyed()?win:null;}
   assistPause(minutes=5){const run=this.session;if(!run)throw Error('Немає активної вправи.');run.timer.pause(false,minutes);return this.assistStatus();}
   assistResume(){const run=this.session;if(!run)throw Error('Немає активної вправи.');run.timer.pause(true,this.options.pauseMinutes());return this.assistStatus();}
@@ -448,7 +450,8 @@ export class BrowserTutors {
     this.covers=[];
     if(!this.guard.active||this.options.isolated&&!this.options.testGuard)return;
     const primary=screen.getPrimaryDisplay();
-    for(const display of screen.getAllDisplays().filter(d=>d.id!==primary.id)){
+    const externalDisplay=this.options.assistDisplay?.();
+    for(const display of screen.getAllDisplays().filter(d=>d.id!==primary.id&&String(d.id)!==externalDisplay)){
       const cover=new BrowserWindow({...display.bounds,show:false,frame:false,skipTaskbar:true,focusable:false,alwaysOnTop:true,backgroundColor:'#102d29',
         webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false}});
       cover.setAlwaysOnTop(true,'screen-saver');

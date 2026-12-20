@@ -10,7 +10,7 @@ import middleListening from '../../../../integration/english-listening-29-56.jso
 import finalListening from '../../../../integration/english-listening-57-84.json';
 const listeningStories=[...firstListening,...middleListening,...finalListening];
   'use strict';
-  const VERSION = '2.3.0';
+  const VERSION = '2.3.2';
   const readingById=new Map(readingStories.map(story=>[story.lessonId,story]));
   // Wrong choices describe plausible misunderstandings of this particular case.
   // Preserved for legacy choice-validation tests while the UI renders 100% open tasks.
@@ -676,11 +676,27 @@ Circuit breakers|A circuit breaker temporarily stops calls to a failing dependen
     return {title,explanation,scene,problem,action,caveat,vocabulary,contrast:contrast.slice(1),scenarioId:SCENARIOS[title]||null,code:CODE[title]||null};
   }
 
+  const STORY_SPEAKING_GOALS = {
+    'daily-001':'You have a tablet for ten minutes. What would you ask a patient to do, and how would you tell whether the confirmation is clear?',
+    'daily-002':'Rosa can change the wording now. What should Ilya fix and test later on the phone form?',
+    'daily-003':'Which small change would you try next, and what result would make you change your plan?',
+    'daily-004':'You have one tester before the sprint ends. Which reminder would they check and what time should it arrive?',
+    'daily-005':'The template cannot be approved today. What can you verify now, and what should reception approve tomorrow?',
+    'daily-007':'Which shoppers should the new form ask for a phone number? Explain your choice and what the store should check during the trial.',
+    'daily-010':'The form and email show different times. Would you release the form change today? Explain which check affects your decision.',
+    'daily-012':'Would you first simulate a clear failure or a reply that never arrives? Explain what the Retry button should do in that situation.',
+    'daily-014':'Which spreadsheet would you use to check the comma in the export first? Describe what you expect to see in one row.',
+  };
   function applyConnectedStory(lesson,episode,story){
     const {clue,grammar,decision,result,handoff,transfer}=episode;
     const [constraint,assignment]=decision.split(/(?<=\.)\s+(?=(?:Choose|Decide|Explain|Pick|Say)\b)/);
-    const goal=assignment||'Recommend a next step for this situation and explain your choice.';
-    const facts=clue+' '+constraint;
+    const goal=assignment||STORY_SPEAKING_GOALS[lesson.id]||'Recommend a next step for this situation and explain your choice.';
+    const evidence=lesson.id==='daily-003'
+      ?'Desktop users who left the form said an insurance label was confusing.'
+      :lesson.id==='daily-007'
+        ?'For late pickups, staff need a contact number in case the order is delayed. The team does not know why those shoppers stopped.'
+        :'';
+    const facts=[clue,evidence,constraint].filter(Boolean).join(' ');
     const frames=[
       {label:'Recommend an action',phrase:'I’d start by…',uk:'Я б почав із…',example:'I’d start by checking the printed receipt.'},
       {label:'Explain a reason',phrase:'That would help because…',uk:'Це допоможе, бо…',example:'That would help because the visitor could see where to go.'},
@@ -705,7 +721,40 @@ Circuit breakers|A circuit breaker temporarily stops calls to a failing dependen
     for(const exercise of lesson.grammar.exercises){
       exercise.instruction=(exercise.responseKind==='question'?'Write one complete question.':'Write one complete sentence.')+' Use the case above.';
     }
+    if(episode.grammarPrompts){
+      if(episode.grammarPrompts.length!==lesson.grammar.exercises.length)throw Error('Missing grammar prompts for '+lesson.id);
+      lesson.grammar.exercises.forEach((exercise,i)=>{
+        exercise.openPrompt=episode.grammarPrompts[i];
+      });
+    }
     if(isHandover)lesson.grammar.exercises[0].instruction='Write one complete sentence. Make the uncertainty clear.';
+    if(lesson.id==='daily-003'){
+      lesson.grammar.context='The team runs a short test after each small release. It counts finished bookings on phones and computers. Then it uses the results to choose the next change. The test does not ask for real insurance numbers.';
+      const goals=[
+        'What does the team count after each small release?',
+        'Ask a teammate how the test counts a finished booking.',
+        'You are on the team. Use “We” to say what the team does with the test results.',
+        'State which private information the test does not collect.',
+      ];
+      lesson.grammar.exercises=lesson.grammar.exercises.map((exercise,i)=>({...exercise,openPrompt:goals[i],instruction:exercise.instruction.replace('Use the case above.','Use the test described above.')}));
+    }
+    if(lesson.id==='daily-007'){
+      lesson.grammar.exercises=lesson.grammar.exercises.map((exercise,i)=>i===0?{
+        ...exercise,prompt:'The form ___ the phone field for daytime pickups.',
+        openPrompt:'What does the form do when a shopper chooses daytime pickup?',
+        options:['skips','skip','is skip'],correct:0,explanation:'The subject “the form” takes “skips” in the Present Simple.',
+        targetForm:'The form + verb ending in -s',example:'The app sends a receipt after payment.',
+        responseKind:'sentence',instruction:'Write one complete sentence. Use the Present Simple to describe daytime pickup.',
+      }:{
+        ...exercise,
+        targetForm:exercise.responseKind==='question'?'Does + subject + base verb?':i===3?'The form + does not + base verb':'The form + verb ending in -s',
+        example:exercise.responseKind==='question'?'Does the app send a receipt?':i===3?'The app does not send a paper receipt.':'The app sends a receipt.',
+        openPrompt:exercise.responseKind==='question'?'Ask whether the form asks for a phone number for a late pickup.':i===3
+          ?'State which contact detail the daytime form leaves out.'
+          :'Name the contact detail the form collects for a late pickup.',
+        instruction:exercise.responseKind==='question'?'Write one complete question. Use the Present Simple.':'Write one complete sentence. Use the Present Simple.',
+      });
+    }
     const practice=lesson.grammar.exercises[0];
     const transferPrompts=[
       'Describe one thing the new system normally does.',
@@ -786,7 +835,7 @@ Circuit breakers|A circuit breaker temporarily stops calls to a failing dependen
     const readingQuestions=story.map(({question,points},index)=>{
       const answer=points.join(' '),options=card.contrast.filter(text=>text!==answer).slice(index%3,index%3+2);
       return choice(question,answer,options,'Use the visible excerpt.',{
-        id:id+'-reading-question-'+(index+1),openPrompt:'Explain what happens in this excerpt.',
+        id:id+'-reading-question-'+(index+1),openPrompt:'Explain what happens in this excerpt. Focus on this question. '+question,
         instruction:'Write a short explanation in your own words. Use the excerpt as your source.',
       });
     });

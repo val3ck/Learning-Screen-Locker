@@ -10,11 +10,14 @@ const lessons:EnglishLesson[]=Course.lessons;
 
 test('All 84 English lessons give one answer format, a form and a separate example for every grammar card',()=>{
   assert.equal(lessons.length,84);
+  const assignedPrompts=new Set<string>();
   for(const lesson of lessons){
     assert.equal(lesson.grammar.exercises.length,lesson.id==='daily-006'?1:4,lesson.id);
     assert.ok(lesson.grammar.context,lesson.id);
     for(const task of lesson.grammar.exercises){
       assert.ok(task.instruction&&task.openPrompt&&task.targetForm&&task.example,lesson.id);
+      assert.ok(!assignedPrompts.has(task.openPrompt),`${lesson.id} reuses another lesson’s task`);
+      assignedPrompts.add(task.openPrompt);
       assert.match(task.instruction,/^Write one complete (question|sentence)\./,lesson.id);
       assert.equal(task.responseKind,/\bask\b/i.test(task.openPrompt)?'question':'sentence',lesson.id);
       assert.doesNotMatch(task.openPrompt,/Reference pattern|___|Task \d+/);

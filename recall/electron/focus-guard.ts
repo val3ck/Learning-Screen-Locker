@@ -3,13 +3,16 @@ import type {BrowserWindow,Event,Input} from 'electron';
 /** App-local focus boundary. Never hooks system shortcuts or blocks Windows. */
 export class FocusGuard {
   active=false;
-  enter(win:BrowserWindow){
+  allowsOtherApps=false;
+  enter(win:BrowserWindow,allowOtherApps=false){
     this.active=true;
-    win.setMenuBarVisibility(false);win.setClosable(false);win.setMinimizable(false);win.setMaximizable(false);win.setResizable(false);
-    win.setKiosk(true);win.setFullScreen(true);win.setAlwaysOnTop(true,'screen-saver');
+    this.allowsOtherApps=allowOtherApps;
+    win.setMenuBarVisibility(false);win.setClosable(false);win.setMinimizable(allowOtherApps);win.setMaximizable(false);win.setResizable(false);
+    win.setKiosk(!allowOtherApps);win.setFullScreen(!allowOtherApps);win.setAlwaysOnTop(!allowOtherApps,'screen-saver');
   }
   leave(win:BrowserWindow|null){
     this.active=false;
+    this.allowsOtherApps=false;
     if(!win||win.isDestroyed())return;
     win.setKiosk(false);win.setAlwaysOnTop(false);win.setFullScreen(false);
     win.setClosable(true);win.setMinimizable(true);win.setMaximizable(true);win.setResizable(true);

@@ -52,9 +52,10 @@ export interface Bootstrap {settings:Settings;aiSettings?:SharedAISettings;chatM
 export interface DesktopAPI {
   recallCalendar(value:import('./calendar').RecallCalendar):Promise<void>;
   assistTest():Promise<string>;
+  assistCapturePreview():Promise<{name:string;png:string}|null>;
   assistMcp(enabled:boolean):Promise<{url:string;token:string}|null>;
   onAssistCard(callback:(card:{text:string;focus:boolean})=>void):()=>void;
-  assistSettings(value?:import('./study-assist').AssistSettings):Promise<{settings:import('./study-assist').AssistSettings;source:{id:string;name:string}|null;nodeSource:{id:string;name:string}|null}>;
+  assistSettings(value?:import('./study-assist').AssistSettings):Promise<{settings:import('./study-assist').AssistSettings;source:{id:string;name:string}|null;diagnostics?:{draft:string;route:string;task?:{course:string;key:string};lastLocalAt?:number;lastRequestAt?:number;requests:number;successes:number;limit:number};nodeSource:{id:string;name:string}|null}>;
   assistSources():Promise<{id:string;name:string;kind:'window'|'screen'}[]>;
   assistSource(id:string|null):Promise<{id:string;name:string}|null>;
   assistNodeSource(id:string|null):Promise<{id:string;name:string}|null>;

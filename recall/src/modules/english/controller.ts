@@ -5,7 +5,7 @@ import * as EngineModule from './vendor/engine';
 import * as Course from './vendor/course';
 import * as Learning from './vendor/learning';
 import {PRACTICE_VERSION,practiceTask,practiceMessage} from './practice';
-import {canWrapSpeaking,isSpeakingDialogue,speakingBrief,speakingDone,type SpeakingDialogue} from './dialogue';
+import {canWrapSpeaking,isSpeakingDialogue,speakingBrief,speakingQuestion,speakingDone,type SpeakingDialogue} from './dialogue';
 import {kyivDayKey} from '../../core/calendar';
 import {envelopeValid,type LearningAction,type LearningController,type LearningEnvelope,type LearningOutcome,type ActivityState} from '../../core/learning';
 import type {EnglishDocument,EnglishCourseState,EnglishDay,EnglishRunPayload,EnglishView,EnglishAttempt,EnglishPractice,EnglishChoice,EnglishLanguageReport,EnglishLesson} from './types';
@@ -60,11 +60,17 @@ export class EnglishController implements LearningController {
   }
   snapshot(){return this.document.runs.find(r=>r.id===this.document.activeRunId)||null;}
   private current(){return this.engine.current() as EnglishAttempt|null;}
+  changeLesson(fn:(attempt:EnglishAttempt)=>void){
+    const attempt=this.current(),run=this.snapshot();
+    if(!attempt||run?.status!=='active'||run.payload.phase!=='lesson'||run.payload.pauseUntil!==undefined)throw Error('Open the lesson first.');
+    fn(attempt);
+    this.reachBoundary();this.changed();
+  }
   acceptSpeakingDialogue(next:SpeakingDialogue){
     const attempt=this.current(),run=this.snapshot();
     if(!attempt||run?.status!=='active'||run?.payload.phase!=='lesson'||attempt.lesson.blocks[attempt.blockIndex]?.id!=='speaking')throw Error('Open the Speaking block first.');
     if(!isSpeakingDialogue(next)||!!next.pilot!==!!attempt.lesson.connectedPilot||next.turn!==(attempt.liveSpeaking?.turn??0)+1||speakingDone(attempt.liveSpeaking))throw Error('The conversation changed.');
-    const previousQuestion=attempt.liveSpeaking?.messages.at(-1)?.text||speakingBrief(attempt.lesson).opening;
+    const previousQuestion=speakingQuestion(attempt.lesson,attempt.liveSpeaking);
     const checked=next.messages.at(-2),review=checked?.review,grading=review?.grading;
     attempt.liveSpeaking=next;
     if(checked?.role==='user'&&review&&grading?.source==='ai'){

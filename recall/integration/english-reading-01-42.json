@@ -43,7 +43,13 @@
       "result": "Both patients found the time on the revised page, but one still asked where the clinic was.",
       "handoff": "Ask the office manager whether the address should go on the page or in the email.",
       "transfer": "A library lets readers reserve books online, but a reader does not know which library desk to visit.",
-      "grammar": "The draft confirmation now shows the appointment time. A receptionist prepares to tell patients what the confirmation page normally shows and when the clinic sends an email."
+      "grammar": "The draft confirmation now shows the appointment time. A receptionist prepares to tell patients what the confirmation page normally shows and when the clinic sends an email.",
+      "grammarPrompts": [
+        "Say what the confirmation page normally shows.",
+        "Ask how the patient receives the appointment confirmation.",
+        "As the receptionist, say when your clinic sends the confirmation email.",
+        "Give one thing the page does not display if the appointment is still provisional."
+      ]
     }
   },
   {
@@ -90,7 +96,13 @@
       "result": "Mei confirmed that both screens now block yesterday. The phone message still needs more room on a narrow screen.",
       "handoff": "Tell Rosa where the message wraps and ask who should check the change.",
       "transfer": "A cinema form accepts seat reservations on the website and in an app, and one version still lets customers choose yesterday.",
-      "grammar": "Rosa has written the new date message. Before the test, she needs to explain which dates the form allows and how it handles a date from last week."
+      "grammar": "Rosa has written the new date message. Before the test, she needs to explain which dates the form allows and how it handles a date from last week.",
+      "grammarPrompts": [
+        "Name one date the appointment form rejects.",
+        "Ask how the form handles a date from last week.",
+        "As a tester, say how your team checks the new date message.",
+        "Say which past date the form does not allow."
+      ]
     }
   },
   {
@@ -208,7 +220,13 @@
       "result": "QA checked the clock-change weekend and found one reminder arriving an hour late.",
       "handoff": "Write a sprint review update that names the remaining work and the evidence to check after the fix.",
       "transfer": "A team has a two-week sprint to improve parcel notifications. It learns late in the sprint that overnight deliveries need a separate test.",
-      "grammar": "QA adds a Sunday morning appointment to the sprint board. The tester explains what the reminder service normally does and asks how the test clock handles a time change."
+      "grammar": "QA adds a Sunday morning appointment to the sprint board. The tester explains what the reminder service normally does and asks how the test clock handles a time change.",
+      "grammarPrompts": [
+        "Describe what the reminder service regularly sends.",
+        "Ask how the test clock handles a time change.",
+        "As a tester, say how your team checks a Sunday morning appointment.",
+        "Say what the service should avoid doing when the clocks change, using does not."
+      ]
     }
   },
   {
@@ -271,7 +289,13 @@
       "result": "Reception approved the new subject. Two test messages now show both the visit date and the clinic name.",
       "handoff": "Update the ticket with what was verified and ask reception to check the wording in the next language.",
       "transfer": "A developer can finally access a test printer, but the first printed receipt is missing its reference number.",
-      "grammar": "A test message reaches the inbox with the subject “Message”. Reception expects the subject to mention the clinic. A teammate needs to explain which part of the message the clinic controls."
+      "grammar": "A test message reaches the inbox with the subject “Message”. Reception expects the subject to mention the clinic. A teammate needs to explain which part of the message the clinic controls.",
+      "grammarPrompts": [
+        "Say which part of the email the clinic controls.",
+        "Ask how the reminder gets its subject line.",
+        "As a receptionist, say what your team looks for in a test reminder subject.",
+        "Say what the subject “Message” does not tell the recipient."
+      ]
     }
   },
   {
@@ -384,7 +408,7 @@
       "result": "At the pilot store, more shoppers finished and all late pickups had a contact number.",
       "handoff": "Write a note for the next store with the condition that should stay in the form.",
       "transfer": "A delivery form asks for an access code before showing delivery dates, but only apartment buildings need that code.",
-      "grammar": "The store drafts a notice for checkout. It needs to say when the form asks for the shopper’s phone number and what happens during daytime checkout."
+      "grammar": "The store explains the new rule for its order form. If a shopper chooses a late pickup, the form asks for a phone number so staff can call about a delay. If the shopper chooses a daytime pickup, the form skips the phone field."
     }
   },
   {
@@ -443,7 +467,13 @@
       "result": "The loader now handles unlabeled entries and the new test passes. Support is still running the old release.",
       "handoff": "Tell support which test passed and what to verify before they switch back.",
       "transfer": "A report starts crashing after a morning commit. A similar report still works when all records have an owner.",
-      "grammar": "Yesterday the loader failed on an old appointment record with no label. The team added that record to the test folder and left the loader unchanged during the investigation."
+      "grammar": "Yesterday the loader failed on an old appointment record with no label. The team added that record to the test folder and left the loader unchanged during the investigation.",
+      "grammarPrompts": [
+        "Say what the team added after the loader failed yesterday.",
+        "Ask why the loader stopped when it read the older record.",
+        "As a tester, report what you did with the unlabelled record yesterday.",
+        "State what the team did not modify during its investigation."
+      ]
     }
   },
   {
@@ -496,7 +526,13 @@
       "result": "The reminder was sent for the selected result, but the clear-filter button reset the page number unexpectedly.",
       "handoff": "Write a release note with the verified behavior and the separate issue that remains.",
       "transfer": "Two branches add a report filter and fix downloads. Both are merged, and the team needs a single test that exercises them together.",
-      "grammar": "On Tuesday the team merged the calendar filter and the reminder change. It sent a reminder from the full calendar but did not test a filtered result."
+      "grammar": "On Tuesday the team merged the calendar filter and the reminder change. It sent a reminder from the full calendar but did not test a filtered result.",
+      "grammarPrompts": [
+        "Say what the team merged on Tuesday.",
+        "Ask why the test did not cover a reminder from the filtered calendar.",
+        "As a tester, report which calendar you sent a reminder from on Tuesday.",
+        "Name the calendar view the team did not test."
+      ]
     }
   },
   {
@@ -544,7 +580,13 @@
       "result": "The page fix was released first. The email fix passed later with an appointment near midnight.",
       "handoff": "Write the PR update with the two checks and say what to verify for a clinic in a different time zone.",
       "transfer": "A checkout change fixes a tax amount and renames a button. The receipt still shows the old amount.",
-      "grammar": "Yesterday the team checked the corrected appointment time on the form. The test inbox still showed the old time, and nobody changed the email template during the first fix."
+      "grammar": "Yesterday the team checked the corrected appointment time on the form. The test inbox still showed the old time, and nobody changed the email template during the first fix.",
+      "grammarPrompts": [
+        "Say what the team checked on the form yesterday.",
+        "Ask why the email still showed the old time.",
+        "As a tester, report what you read in the test inbox yesterday.",
+        "Name the part of the email the team did not update."
+      ]
     }
   },
   {
@@ -597,7 +639,13 @@
       "result": "The phone now shows confirmation in view. The upcoming list stays empty and staff can still find the history.",
       "handoff": "Write a PR reply with the desktop and phone checks and ask for review of the confirmation wording.",
       "transfer": "A travel app adds a Cancel trip button. It works on desktop, but a phone user never sees the confirmation.",
-      "grammar": "Yesterday QA canceled a test appointment on a phone and took a screenshot. The status changed in the record, but the confirmation stayed out of view. The test did not change anything in the desktop layout."
+      "grammar": "Yesterday QA canceled a test appointment on a phone and took a screenshot. The status changed in the record, but the confirmation stayed out of view. The test did not change anything in the desktop layout.",
+      "grammarPrompts": [
+        "Say what QA did on a phone yesterday.",
+        "Ask why the cancellation confirmation stayed out of view.",
+        "As the tester, report what evidence you captured yesterday.",
+        "Say which layout QA did not change."
+      ]
     }
   },
   {
@@ -650,7 +698,13 @@
       "result": "The retry works after an explicit failure and still sends one reminder. The timeout path needs a separate test.",
       "handoff": "Reply to Alex with the two verified cases and why the timeout remains open.",
       "transfer": "A signup button sends two welcome emails when clicked twice. A genuine first-request failure should still let someone try again.",
-      "grammar": "At yesterday’s test, QA turned off the network just after the first click. The second click sent nothing even after the connection returned. The tester kept the same appointment throughout."
+      "grammar": "At yesterday’s test, QA turned off the network just after the first click. The second click sent nothing even after the connection returned. The tester kept the same appointment throughout.",
+      "grammarPrompts": [
+        "Say when QA disconnected the network during yesterday’s test.",
+        "Ask why the second click did not send the reminder.",
+        "As the tester, report what you kept the same across both clicks yesterday.",
+        "Say what the second click did not do after the connection returned."
+      ]
     }
   },
   {
@@ -697,7 +751,13 @@
       "result": "After a reset, both screens show the full list. The reviewer still wants a check for a search with zero results.",
       "handoff": "Write the review update with the reset behavior and a concrete request for the empty-list check.",
       "transfer": "A partner tool replaces a status field. Its table filters correctly, but opening a saved filter still uses the old name.",
-      "grammar": "Last Monday the team changed the name of a date field. It checked a new search, then found an existing filter still used the old name. The team left the saved filters unchanged."
+      "grammar": "Last Monday the team changed the name of a date field. It checked a new search, then found an existing filter still used the old name. The team left the saved filters unchanged.",
+      "grammarPrompts": [
+        "Say what the team renamed last Monday.",
+        "Ask why a saved filter failed after the field was renamed.",
+        "As a tester, report what you checked after the rename last Monday.",
+        "Say what the team did not update during the rename."
+      ]
     }
   },
   {
@@ -750,7 +810,13 @@
       "result": "Both programs now show the comma inside the correct cell. One of them still displays the date in its own region's format.",
       "handoff": "Write a release note that describes the verified CSV behavior and explains the remaining date display difference.",
       "transfer": "An export adds a column for addresses. A street name with a comma moves the city into the wrong spreadsheet cell.",
-      "grammar": "Yesterday a tester opened the export in the clinic’s spreadsheet program. She noticed the street name occupied two cells. The other columns had stayed in their original positions."
+      "grammar": "Yesterday a tester opened the export in the clinic’s spreadsheet program. She noticed the street name occupied two cells. The other columns had stayed in their original positions.",
+      "grammarPrompts": [
+        "Say what the tester opened yesterday.",
+        "Ask why the street name took up two spreadsheet cells.",
+        "As the tester, report what you noticed about the street field yesterday.",
+        "Say what did not move in the spreadsheet."
+      ]
     }
   },
   {
@@ -797,7 +863,13 @@
       "result": "In the drill, the new hire found rollback and restored the old version in four minutes.",
       "handoff": "Update the release guide with the drill result and say who owns the next rehearsal.",
       "transfer": "Two teams share a checklist for importing reports. A new teammate follows it but cannot find what to do when an import stops.",
-      "grammar": "The team added a rollback link yesterday. A new operator can now find it during a practice release. The lead asks if the operator has tried it yet."
+      "grammar": "The team added a rollback link yesterday. A new operator can now find it during a practice release. The lead asks if the operator has tried it yet.",
+      "grammarPrompts": [
+        "Report what the team added yesterday.",
+        "Tell the operator what the team has added and why it matters now.",
+        "Ask the operator whether they have tried the rollback link yet.",
+        "Report the day on which the new link was added."
+      ]
     }
   },
   {
@@ -856,7 +928,13 @@
       "result": "The booking app built on the updated runner and on a fresh laptop. One older project still needs the earlier runtime.",
       "handoff": "Write a handover explaining which runner the booking project should use and what the older project needs.",
       "transfer": "A data tool locks its Python dependencies, but its shared build runner is still on an older Python version.",
-      "grammar": "On Monday a build finished on the updated runner. The build output now includes the Node version, and one project has already confirmed it can use that runner."
+      "grammar": "On Monday a build finished on the updated runner. The build output now includes the Node version, and one project has already confirmed it can use that runner.",
+      "grammarPrompts": [
+        "Report what finished on the new runner on Monday.",
+        "Tell the team what one project has confirmed about the runner.",
+        "Ask your teammate whether they have checked the Node version in the output yet.",
+        "Say when the first observed build finished on the updated runner."
+      ]
     }
   },
   {
@@ -909,7 +987,13 @@
       "result": "A test change with yesterday's date is now blocked. A documentation-only change merges after its shorter check.",
       "handoff": "Tell the team which jobs are required and who should investigate a failed date test.",
       "transfer": "A team runs unit tests automatically, but a download bug is merged because the test job is still only advisory.",
-      "grammar": "The team enabled the merge requirement yesterday. A test pull request now remains open after a failed date check. A teammate is waiting to find out whether the documentation check has run yet."
+      "grammar": "The team enabled the merge requirement yesterday. A test pull request now remains open after a failed date check. A teammate is waiting to find out whether the documentation check has run yet.",
+      "grammarPrompts": [
+        "Report what requirement the team enabled yesterday.",
+        "Tell your team what has happened to the pull request since the date check failed.",
+        "Ask whether the documentation check has run yet.",
+        "Report when the merge restriction was introduced."
+      ]
     }
   },
   {
@@ -962,7 +1046,13 @@
       "result": "A wrong name is now rejected before deployment. Both clinics sent a test at their expected local time.",
       "handoff": "Close the recovery note with those two results and the check to repeat on the next rollout.",
       "transfer": "A report job stops after a release because its region is missing. Restoring the previous version keeps the job running.",
-      "grammar": "A test restart failed on Friday after loading the time zone. The team has added the active time zone to the startup message. Another station still needs a restart check."
+      "grammar": "A test restart failed on Friday after loading the time zone. The team has added the active time zone to the startup message. Another station still needs a restart check.",
+      "grammarPrompts": [
+        "Report what happened during Friday’s restart.",
+        "Tell the team what it has added to the startup message and why it matters.",
+        "Ask whether your colleague has restarted the other station yet.",
+        "Report when the test restart failed."
+      ]
     }
   },
   {
@@ -1015,7 +1105,13 @@
       "result": "A manual run now appears in the test inbox with the intended sample address in its log. The live count did not change.",
       "handoff": "Record the test evidence and tell operators how to confirm they are using staging.",
       "transfer": "A test system produces invoices for sample orders, but a manual run can send them to a real address.",
-      "grammar": "At noon yesterday, a scheduled staging job used the sample clinic address. The redirect has since been extended to manual jobs, but QA has not repeated the manual send yet."
+      "grammar": "At noon yesterday, a scheduled staging job used the sample clinic address. The redirect has since been extended to manual jobs, but QA has not repeated the manual send yet.",
+      "grammarPrompts": [
+        "Report which address the staging job used at noon yesterday.",
+        "Tell the team what it has changed so manual sends should behave like scheduled sends.",
+        "Ask whether QA has repeated the manual send yet.",
+        "Report when the job sent mail to the sample address."
+      ]
     }
   },
   {
@@ -1074,7 +1170,13 @@
       "result": "Each test email now shows the expected date, and the result includes the originating clinic.",
       "handoff": "Tell the release team which evidence is ready and what to check if a third locale joins.",
       "transfer": "A booking site displays dates correctly in two countries, but a background report formats them using only one locale.",
-      "grammar": "Yesterday the phone displayed the right local date. The team has added email to the same check, and a second tester wants to know whether the shared inbox has received both messages."
+      "grammar": "Yesterday the phone displayed the right local date. The team has added email to the same check, and a second tester wants to know whether the shared inbox has received both messages.",
+      "grammarPrompts": [
+        "Report what the phone displayed yesterday.",
+        "Tell the tester what you have now added to the date check.",
+        "Ask if the shared inbox has received both messages yet.",
+        "Report when the phone test displayed the correct local date."
+      ]
     }
   },
   {
@@ -1121,7 +1223,13 @@
       "result": "The practice job sent the test reminder for the special opening hours and recorded the date it used.",
       "handoff": "Write the staging checklist addition and ask who will update the calendar before the next holiday.",
       "transfer": "A test subscription tool has sample payments but lacks an end-of-month invoice.",
-      "grammar": "On Tuesday QA added a sample account for a holiday booking. The team has asked for a fixed holiday date, and the calendar owner has not replied yet."
+      "grammar": "On Tuesday QA added a sample account for a holiday booking. The team has asked for a fixed holiday date, and the calendar owner has not replied yet.",
+      "grammarPrompts": [
+        "Report what QA added on Tuesday.",
+        "Tell your teammate what the team has requested for the test date.",
+        "Ask whether the calendar owner has replied yet.",
+        "Report when the holiday booking account was added."
+      ]
     }
   },
   {
@@ -1174,7 +1282,13 @@
       "result": "A slow test shows Loading first. A fully booked test then shows the empty-day message and a link to the next date.",
       "handoff": "Write a QA update that names both states and asks for a network-failure test.",
       "transfer": "An events page shows No results while a slow request for tickets is still running.",
-      "grammar": "The API response contains an array of slots that can be empty. A slow test yesterday showed the empty-day label too early. The designer needs to ask when the label should appear."
+      "grammar": "The API response contains an array of slots that can be empty. A slow test yesterday showed the empty-day label too early. The designer needs to ask when the label should appear.",
+      "grammarPrompts": [
+        "Politely ask what the endpoint returns on a day with no available slots.",
+        "Ask directly what the empty-day label means.",
+        "Ask why yesterday’s slow test showed the label early.",
+        "Politely ask for an example of a successful response with zero slots."
+      ]
     }
   },
   {
@@ -1227,7 +1341,13 @@
       "result": "The widget team released its update, and a week of logs found no requests from the old widget version.",
       "handoff": "Write a note for the API owner with the evidence and the rollback condition for removing the field.",
       "transfer": "A partner API adds a new name for the delivery date, but a store's old tracking widget is still in use.",
-      "grammar": "The first response now contains two fields for the same date. An older widget failed when one field was removed. The API developer needs to ask which field the widget reads."
+      "grammar": "The first response now contains two fields for the same date. An older widget failed when one field was removed. The API developer needs to ask which field the widget reads.",
+      "grammarPrompts": [
+        "Politely ask what the contact’s date widget reads from the response.",
+        "Ask directly what one of the two date fields means.",
+        "Ask why the old widget failed when a field was removed.",
+        "Politely ask for an example response containing both fields."
+      ]
     }
   },
   {
@@ -1280,7 +1400,13 @@
       "result": "The next refresh removes the button from reception. A direct attempt to edit as reception is still refused.",
       "handoff": "Write a review note that distinguishes the screen change from the server check.",
       "transfer": "A staff tool hides refund controls from one role, but its app can keep displaying the button after a role changes.",
-      "grammar": "The phone displays an Edit button based on the role it read at sign-in. An edited account failed its first server check. A tester asks which event should refresh the role on the phone."
+      "grammar": "The phone displays an Edit button based on the role it read at sign-in. An edited account failed its first server check. A tester asks which event should refresh the role on the phone.",
+      "grammarPrompts": [
+        "Politely ask what the sign-in response tells the phone about a user’s role.",
+        "Ask directly what the Edit button indicates.",
+        "Ask why the edited account failed the first server check.",
+        "Politely ask to see an example of a role change while the phone is signed in."
+      ]
     }
   },
   {
@@ -1327,7 +1453,13 @@
       "result": "A keyboard-only test reached the date field and kept the filled-in answers. The phone screen reader test remains to be done.",
       "handoff": "Tell QA which path worked and ask for one phone check.",
       "transfer": "A shipping address form gives a useful postcode error, but keyboard users stay at the Submit button after it appears.",
-      "grammar": "The form now sends focus back to a missing postcode. The error message did not play in the first keyboard test. The tester needs to ask what the screen reader should announce."
+      "grammar": "The form now sends focus back to a missing postcode. The error message did not play in the first keyboard test. The tester needs to ask what the screen reader should announce.",
+      "grammarPrompts": [
+        "Politely ask what the screen reader should say when focus returns to the postcode field.",
+        "Ask directly what the postcode message means.",
+        "Ask why the first keyboard test did not announce the error.",
+        "Politely ask for an example of the expected spoken error."
+      ]
     }
   },
   {
@@ -1381,7 +1513,13 @@
       "result": "In a delayed-reply test, the booking stayed saved and the worker recorded only one sent reminder.",
       "handoff": "Update support on how to read Pending and ask QA to test a provider that never accepts the message.",
       "transfer": "An online shop saves an order before sending a receipt. The mail provider accepts the receipt but replies late.",
-      "grammar": "The mail service returns a message reference after accepting a send. In a test, the status request failed while the reference still existed. The support trainee has a question about what Pending means."
+      "grammar": "The mail service returns a message reference after accepting a send. In a test, the status request failed while the reference still existed. The support trainee has a question about what Pending means.",
+      "grammarPrompts": [
+        "Politely ask what the mail service returns after it accepts a send.",
+        "Ask directly what Pending means while a message reference exists.",
+        "Ask why the status request failed even though the reference was still valid.",
+        "Politely ask for an example of a message status response."
+      ]
     }
   },
   {
@@ -1434,7 +1572,13 @@
       "result": "The error shows the local times for both partner samples and still names the end-time field.",
       "handoff": "Write a partner update with the response behavior and one example they can check on their side.",
       "transfer": "A meeting service rejects an end time before the start time. A partner in another time zone receives an unclear time in the error.",
-      "grammar": "The API returns both the order time and an error code. A partner’s first test failed because it showed local times without labels. Ask which value the partner should display to customers."
+      "grammar": "The API returns both the order time and an error code. A partner’s first test failed because it showed local times without labels. Ask which value the partner should display to customers.",
+      "grammarPrompts": [
+        "Politely ask what value the API partner should show as the order time.",
+        "Ask directly what the returned error code means.",
+        "Ask why the partner’s first test failed with unlabelled local times.",
+        "Politely ask for an example of a displayed time that includes its zone."
+      ]
     }
   },
   {
@@ -1487,7 +1631,13 @@
       "result": "The test keeps the doctor and shows the remaining slot. On a full day it asks the patient to choose another date.",
       "handoff": "Write a QA update with both paths and the result you expect before confirmation.",
       "transfer": "An event app returns a conflict for a reserved seat, but refreshing the list clears the user's chosen section.",
-      "grammar": "The refresh endpoint takes the original doctor and date. An earlier test failed after the refresh lost one of those values. A teammate needs to ask for an example conflict response."
+      "grammar": "The refresh endpoint takes the original doctor and date. An earlier test failed after the refresh lost one of those values. A teammate needs to ask for an example conflict response.",
+      "grammarPrompts": [
+        "Politely ask what the endpoint returns if another patient already took the slot.",
+        "Ask directly what one field in a conflict response means.",
+        "Ask why the earlier refresh failed after losing the doctor or date.",
+        "Politely ask for an example conflict response for a booking that was just taken."
+      ]
     }
   },
   {
@@ -1540,7 +1690,13 @@
       "result": "The list now starts with the earliest appointment. The patient list stayed the same in the comparison.",
       "handoff": "Tell the reviewer what was reduced and how to verify the order.",
       "transfer": "A teacher's dashboard loads every student before it filters down to a single class.",
-      "grammar": "A dry run reads 60 appointment rows from the old endpoint and 8 from the new one. The filtered request is faster, but ordering adds work for the database."
+      "grammar": "A dry run reads 60 appointment rows from the old endpoint and 8 from the new one. The filtered request is faster, but ordering adds work for the database.",
+      "grammarPrompts": [
+        "Compare how many rows the old and new endpoints read.",
+        "Compare the time the two requests need in this dry run.",
+        "Say which request is faster than the other.",
+        "Explain how adding an ordering step makes the database work more demanding."
+      ]
     }
   },
   {
@@ -1599,7 +1755,13 @@
       "result": "The exact search stayed fast on a larger copy. Partial search remains slower and gets its own ticket.",
       "handoff": "Write a handover that states where the index helps and what evidence is needed for the other search.",
       "transfer": "An order lookup speeds up when users enter the full number. Searches by a fragment still take longer.",
-      "grammar": "An exact search finishes in 50 milliseconds with the new index. Partial search still reads more rows and uses more CPU. The index also needs extra storage."
+      "grammar": "An exact search finishes in 50 milliseconds with the new index. Partial search still reads more rows and uses more CPU. The index also needs extra storage.",
+      "grammarPrompts": [
+        "Compare how many rows exact and partial searches read.",
+        "Say which search uses less CPU after the index was added.",
+        "Compare the speed of the exact search with the partial search.",
+        "Describe how the index makes storage management more demanding."
+      ]
     }
   },
   {
@@ -1652,7 +1814,13 @@
       "result": "A canceled payment now releases the slot. A delayed confirmation still keeps it reserved until the payment service answers.",
       "handoff": "Write the test result for QA and identify the case that needs a separate timeout rule.",
       "transfer": "Two users try to reserve one rental bike. A failed card payment should eventually free the bike without allowing a double booking.",
-      "grammar": "The new transaction checks a single slot instead of scanning the whole list. It reads fewer rows and is quicker when there is one request, but it may wait longer when a second request holds the lock."
+      "grammar": "The new transaction checks a single slot instead of scanning the whole list. It reads fewer rows and is quicker when there is one request, but it may wait longer when a second request holds the lock.",
+      "grammarPrompts": [
+        "Compare the row count for a single-slot check and a full scan.",
+        "Say which approach takes less time with one request.",
+        "Say which check is faster when there is no other request.",
+        "Explain how a second request holding the lock can make timing more variable."
+      ]
     }
   },
   {
@@ -1705,7 +1873,13 @@
       "result": "The new test keeps all fifty patients. Patients with no appointments get an empty list, and the query count remains two.",
       "handoff": "Tell the reviewer which edge case changed and what was measured on the original page.",
       "transfer": "A list of courses loads teachers in one batch. Courses without a teacher disappear from the new response.",
-      "grammar": "The older dashboard made a request for every patient. The revised dashboard sends one request for a page of patients and appointments. It uses more memory while building the response."
+      "grammar": "The older dashboard made a request for every patient. The revised dashboard sends one request for a page of patients and appointments. It uses more memory while building the response.",
+      "grammarPrompts": [
+        "Compare how many requests the old and new dashboards send.",
+        "Say which dashboard uses less memory while its response is being built.",
+        "Compare how quickly the two versions might load on a slow network, and mark your prediction.",
+        "Say how gathering a page of appointments makes memory use more demanding."
+      ]
     }
   },
   {
@@ -1759,7 +1933,13 @@
       "result": "Reception accepted the live list, and finance asked for a separate export based on fixed data.",
       "handoff": "Write an API note describing the live cursor guarantee and the decision about finance exports.",
       "transfer": "An inventory export reads records page by page. A product changes its sort position during the export.",
-      "grammar": "The live export reads one page at a time. A fixed snapshot starts with extra preparation, but it can finish with fewer duplicate reads when records change."
+      "grammar": "The live export reads one page at a time. A fixed snapshot starts with extra preparation, but it can finish with fewer duplicate reads when records change.",
+      "grammarPrompts": [
+        "Compare how many repeated reads a live export and a fixed snapshot may need.",
+        "Say which export can spend less time rereading changed records.",
+        "Say which export you expect to finish faster when appointments keep changing.",
+        "Describe how taking a snapshot makes startup more involved."
+      ]
     }
   },
   {
@@ -1806,7 +1986,13 @@
       "result": "A corrupted cursor now stops the job with a clear message. A valid final cursor still finishes the export normally.",
       "handoff": "Document how operators can tell the two outcomes apart.",
       "transfer": "A document export resumes from a saved token. An unreadable token currently looks like a successful empty export.",
-      "grammar": "Restarting after an invalid token reads pages the job already collected. Resuming with a valid token reads fewer pages and takes less time, while token validation needs more bookkeeping."
+      "grammar": "Restarting after an invalid token reads pages the job already collected. Resuming with a valid token reads fewer pages and takes less time, while token validation needs more bookkeeping.",
+      "grammarPrompts": [
+        "Compare how many pages the job reads by restarting or resuming.",
+        "Say which route takes less time.",
+        "Say whether resuming is faster than starting over in this case.",
+        "Describe how token validation makes bookkeeping more involved."
+      ]
     }
   },
   {
@@ -1854,7 +2040,13 @@
       "result": "The team moved the import out of opening hours. Searches stayed fast and the nightly batch still finished before morning.",
       "handoff": "Write the recommendation with the two timings the team should keep watching.",
       "transfer": "A store adds an index to speed up order searches. Its nightly order import is now slower.",
-      "grammar": "One test environment has the new index and one does not. Searches read fewer rows with the index, but bulk imports take longer and use more storage."
+      "grammar": "One test environment has the new index and one does not. Searches read fewer rows with the index, but bulk imports take longer and use more storage.",
+      "grammarPrompts": [
+        "Compare how many rows search reads with and without the index.",
+        "Say which environment uses less storage.",
+        "Say where search is faster.",
+        "Say why maintaining the index makes bulk imports more demanding."
+      ]
     }
   },
   {
@@ -1908,7 +2100,13 @@
       "result": "The button stays disabled during loading and works after the patient selects a slot on Wednesday.",
       "handoff": "Send QA the expected sequence of states and one error case to try next.",
       "transfer": "A travel form clears the seat when a traveler changes trains, but the purchase button remains active during loading.",
-      "grammar": "The selection panel is loading a new list right now. It normally enables Confirm after a valid slot is selected. QA is checking what happens on a slow phone."
+      "grammar": "The selection panel is loading a new list right now. It normally enables Confirm after a valid slot is selected. QA is checking what happens on a slow phone.",
+      "grammarPrompts": [
+        "Tell your teammate what the selection panel is loading right now.",
+        "Say when the panel normally enables Confirm.",
+        "As QA, say what you are checking on a slow phone.",
+        "Say what happens after somebody chooses a valid slot."
+      ]
     }
   },
   {
@@ -1961,7 +2159,13 @@
       "result": "Closing the panel now stops its updates. The dashboard still receives its own notification once.",
       "handoff": "Explain the two listener lifetimes in a PR note and state how to test them.",
       "transfer": "A chart page removes its mouse listener on close, but a side panel still updates after it has been dismissed.",
-      "grammar": "A tester is closing the panel while the dashboard is still receiving notifications. The panel normally unsubscribes when it closes. The dashboard uses a separate subscription."
+      "grammar": "A tester is closing the panel while the dashboard is still receiving notifications. The panel normally unsubscribes when it closes. The dashboard uses a separate subscription.",
+      "grammarPrompts": [
+        "Say what the tester is doing while notifications are still arriving.",
+        "Describe what the panel normally does when it closes.",
+        "As the testers, say what you are checking about the two subscriptions.",
+        "Say what happens to the dashboard’s separate subscription when the panel closes."
+      ]
     }
   },
   {
@@ -2014,7 +2218,13 @@
       "result": "Enter now sends the request immediately. In the near-simultaneous test, only one request appeared in the log.",
       "handoff": "Write a release note with what changed for typing, pausing and pressing Enter.",
       "transfer": "A search form waits after typing. A user presses Search and still has to wait for the timer.",
-      "grammar": "The browser is waiting on its search timer. The form normally delays typing requests, but each deliberate submit runs immediately. A tester is counting requests while pressing Enter."
+      "grammar": "The browser is waiting on its search timer. The form normally delays typing requests, but each deliberate submit runs immediately. A tester is counting requests while pressing Enter.",
+      "grammarPrompts": [
+        "Say what the browser is waiting for now.",
+        "Describe how the form usually handles typing before it sends a request.",
+        "As QA, say what you are counting while pressing Enter.",
+        "Say what normally happens when somebody submits the search deliberately."
+      ]
     }
   },
   {
@@ -2061,7 +2271,13 @@
       "result": "The old failure leaves Anna's results visible. A network failure for the latest request still shows the retry message.",
       "handoff": "Write a QA note for both failure paths and their expected screen state.",
       "transfer": "A product search ignores old successful replies, but a late failed request still wipes the current results.",
-      "grammar": "QA is making the server answer two searches in reverse order. The search page normally displays an error only for its active request."
+      "grammar": "QA is making the server answer two searches in reverse order. The search page normally displays an error only for its active request.",
+      "grammarPrompts": [
+        "Say what QA is making the server do right now.",
+        "Say when the page normally displays a search error.",
+        "As QA, say which search response you are comparing with the active request.",
+        "Say what the page normally does when the active search fails."
+      ]
     }
   },
   {
@@ -2120,7 +2336,13 @@
       "result": "Closing during a refresh leaves no retained dashboard in the snapshot. A different widget still needs a memory check.",
       "handoff": "Summarize the confirmed cleanup and give the team a concrete check for that widget.",
       "transfer": "A messaging view removes its listener, but a pending timer still holds the closed screen in memory.",
-      "grammar": "The profiler is recording snapshots as the tester opens and closes the screen. A timer normally starts when the screen opens. Cleanup should cancel it when the screen closes."
+      "grammar": "The profiler is recording snapshots as the tester opens and closes the screen. A timer normally starts when the screen opens. Cleanup should cancel it when the screen closes.",
+      "grammarPrompts": [
+        "Say what the profiler is recording during the test.",
+        "Say when the timer normally starts.",
+        "As the testing team, say what you are investigating while opening and closing the screen.",
+        "Describe what cleanup normally does as the screen closes."
+      ]
     }
   },
   {
@@ -2168,7 +2390,13 @@
       "result": "The last selection now determines the list. A saved department also shows its own specialists after reload.",
       "handoff": "Tell the clinic how to reproduce the previous problem and what now stays consistent.",
       "transfer": "A shop form changes its product list when a user switches category. A late response can still show the previous category.",
-      "grammar": "The tester is changing the selected department twice in one second. The form normally requests a new list after each change."
+      "grammar": "The tester is changing the selected department twice in one second. The form normally requests a new list after each change.",
+      "grammarPrompts": [
+        "Say what the tester is changing twice in one second.",
+        "Say what the form usually requests when the department changes.",
+        "As QA, describe the behaviour you are checking during quick department changes.",
+        "Say what the form normally does after a single department change."
+      ]
     }
   },
   {
@@ -2223,7 +2451,13 @@
       "result": "The results clear immediately and a delayed reply does not bring them back.",
       "handoff": "Write the directory update with expected behavior while typing, waiting and clearing the field.",
       "transfer": "A search box reduces requests as users type. Clearing it displays the last search again when an old request finishes.",
-      "grammar": "The network panel is still showing a request for the old search. The search box normally clears its results when the user erases the last character."
+      "grammar": "The network panel is still showing a request for the old search. The search box normally clears its results when the user erases the last character.",
+      "grammarPrompts": [
+        "Say what the network panel is showing at this moment.",
+        "Say what the search box normally does when all text is erased.",
+        "As QA, say what you are checking about the old request and the cleared field.",
+        "Say what normally happens to the results after the last character is erased."
+      ]
     }
   }
 ]

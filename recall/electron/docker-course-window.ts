@@ -144,7 +144,7 @@ export class DockerCourseWindow {
   assistStatus(){
     const win=this.window,day=this.progress.day;
     if(!win||win.isDestroyed()||!day)return;
-    return {course:'Docker',sessionId:'docker-'+day,active:!this.progress.completed[day],activeMs:0,paused:Date.now()<this.assistPauseUntil,timed:false,day};
+    return {course:'Docker',sessionId:'docker-'+day,working:win.isFocused()||this.terminal.active,active:!this.progress.completed[day],activeMs:0,paused:Date.now()<this.assistPauseUntil,timed:false,day};
   }
   setAssistContextEnabled(enabled:boolean){const win=this.window;if(win&&!win.isDestroyed())win.webContents.send('recall:assist-context-enabled',enabled);}
   assistWindow(){return this.window&&!this.window.isDestroyed()?this.window:null;}

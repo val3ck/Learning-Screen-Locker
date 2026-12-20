@@ -1,5 +1,6 @@
 import type {LearningEnvelope} from '../../core/learning';
 import type {SpeakingDialogue} from './dialogue';
+import type {LessonAdaptation} from './lesson-adaptation';
 export type EnglishSpeechRequest={kind:'word'|'catch-word';index:number}|{kind:'dialogue'|'model'|'luna-reply'};
 export interface EnglishSpeechAudio {base64:string;mime:'audio/wav';voice:string;language:string;provider?:string;fallbackReason?:string}
 export interface EnglishChoice {prompt:string;options:string[];correct:number;explanation:string;id?:string;openPrompt?:string;instruction?:string;targetForm?:string;hint?:string;example?:string;requiredFacts?:string[];evidenceTurn?:number;responseKind?:'question'|'sentence'}
@@ -41,6 +42,9 @@ export interface EnglishReview {id:string;kind:string;prompt:string;answer:strin
 export interface EnglishFeedback {source:'self'|'ai'|'local';summary:string;corrections:{original:string;improved:string;explanation:string}[];rewrite?:string;skills?:Record<string,number|null>|null}
 export interface EnglishAttempt {
   liveSpeaking?:SpeakingDialogue;
+  taskRevisions?:Record<string,string>;
+  lessonAdaptations?:LessonAdaptation[];
+  revisedGrades?:Record<string,{old:number;next:number;revision:string}>;
   readingStepId?:string;
   pilotListening?:{failedDrafts:string[];helpOpen:boolean;helpedDraft?:string};
   id:string;lessonId:string;dayKey:string;startedAt:string;endedAt?:string;status:'active'|'completed';paused:boolean;activeMs:number;blockIndex:number;blockMs:Record<string,number>;lesson:EnglishLesson;reviews:EnglishReview[];answers:Record<string,string>;sources:Record<string,string>;results:Record<string,EnglishResult>;attempts:({key:string;correct:boolean;assisted:boolean;at:string;selfReported?:boolean;technical?:boolean;scope?:string;ungraded?:boolean;answer?:string})[];revealed:Record<string,boolean>;listens:number;transcriptVisible:boolean;listeningUnavailable?:boolean;feedback:Record<string,EnglishFeedback>;support:string;languageChecks?:Record<string,EnglishLanguageReport>;[key:string]:unknown;

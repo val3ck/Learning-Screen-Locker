@@ -21,6 +21,8 @@ export interface SpeakingDialogue {
   pilot?: true;
   turn: number;
   clearReplies: number;
+  answerReplies?: number;
+  currentQuestion?: string;
   status: 'clarify' | 'continue' | 'ready' | 'wrapped';
   messages: SpeakingMessage[];
   feedback: string;
@@ -53,7 +55,9 @@ export function isSpeakingDialogue(value: unknown): value is SpeakingDialogue {
   const d = value as SpeakingDialogue;
   return !!d && Number.isSafeInteger(d.turn) && d.turn > 0 && Number.isSafeInteger(d.clearReplies) &&
     d.clearReplies >= 0 && d.clearReplies <= d.turn && ['clarify', 'continue', 'ready','wrapped'].includes(d.status) &&
-    (d.status !== 'ready' || d.clearReplies >= 2) && (d.pilot===undefined||d.pilot===true&&d.turn<=2)&&
+    (d.status !== 'ready' || d.clearReplies >= 2) && (d.pilot===undefined||d.pilot===true)&&
+    (d.answerReplies===undefined||Number.isSafeInteger(d.answerReplies)&&d.answerReplies>=d.clearReplies&&d.answerReplies<=d.turn)&&
+    (d.currentQuestion===undefined||shortText(d.currentQuestion,440))&&
     (d.status!=='wrapped'||d.turn>=(d.pilot?2:SPEAKING_FINISH_AVAILABLE)) &&
     Array.isArray(d.messages)&&d.messages.length<=SPEAKING_HISTORY_LIMIT&&
     d.messages.every(m=>m&&['user','assistant'].includes(m.role)&&shortText(m.text,m.role==='user'?SPEAKING_INPUT_LIMIT:LUNA_INPUT_LIMIT)&&
@@ -74,7 +78,7 @@ export function canWrapSpeaking(state?:SpeakingDialogue):state is SpeakingDialog
 
 export function dialogueKey(state?: SpeakingDialogue) { return `live-speaking-${state?.turn ?? 0}`; }
 export function speakingQuestion(lesson:EnglishLesson,state?:SpeakingDialogue) {
-  return state?.messages.at(-1)?.text||speakingBrief(lesson).opening;
+  return state?.currentQuestion||state?.messages.at(-1)?.text||speakingBrief(lesson).opening;
 }
 
 export function speakingBrief(lesson: EnglishLesson) {

@@ -3,7 +3,7 @@ import {PracticeTimer} from '../src/core/practice-timer';
 import { applyNodeReviewDecision, applyNodeReviewVote, NodeIdlePause, type NodeHelperSettings } from '../src/core/node-helper';
 import type {LunaModel} from '../../shared/luna-chat';
 import type {StudyAssist} from './study-assist';
-import {idleReminderText,type ExerciseContext} from '../src/core/study-assist';
+import type {ExerciseContext} from '../src/core/study-assist';
 import {applyIndependentReview,isReviewCode,makeCodeReviewPrompt,readCodeAssessment,type CodeAssessment} from '../../shared/node-code-review';
 import {cleanLunaText} from '../../shared/luna-chat';
 import { app, BrowserWindow, ipcMain, screen, shell, type IpcMainInvokeEvent } from 'electron';
@@ -217,6 +217,12 @@ export class NodeNight {
     return value;
   }
 
+  assistReviewedContext() {
+    const context = this.latestAssistContext;
+    const win = this.browser;
+    if (context && win && !win.isDestroyed() && context.lessonId === this.lessonIdFromUrl(win.webContents.getURL())) return context;
+  }
+
   assistStatus() {
     if (!this.running || !this.timer || !this.browser || this.browser.isDestroyed() ||
         (this.phase !== 'learning' && this.phase !== 'editor')) return;
@@ -296,8 +302,7 @@ export class NodeNight {
     }
     if (!this.idlePause.due(now, idle)) return;
     const title = this.course?.candidate?.title;
-    const message = idleReminderText(this.options.assist?.captureModeFor(true) ?? 'recall-window', 'Node.js', title);
-    this.options.assist?.nodeReminder(state.sessionId, this.browser!, message,
+    this.options.assist?.nodeReminder(state.sessionId, this.browser!, title,
       options.autoPause, valid, () => this.idlePause.shown(Date.now(), options.autoPause), action => {
         if (!valid()) return;
         if (action === 'pause') this.assistTimer(false, this.options.pauseMinutes(), state.sessionId);
@@ -643,7 +648,8 @@ export class NodeNight {
     this.removeCovers();
     if (!this.guard.active || !this.options.exerciseGuard && (this.preview || this.options.isolated)) return;
     const primary = screen.getPrimaryDisplay();
-    for (const display of screen.getAllDisplays().filter(d => d.id !== primary.id)) {
+    const externalDisplay = this.options.helper().enabled ? this.options.assist?.desktopDisplay(true) : undefined;
+    for (const display of screen.getAllDisplays().filter(d => d.id !== primary.id && String(d.id) !== externalDisplay)) {
       const cover = new BrowserWindow({
         ...display.bounds, show: false, frame: false, resizable: false, focusable: false,
         skipTaskbar: true, closable: false, minimizable: false, alwaysOnTop: true, backgroundColor: '#102d29',
@@ -668,7 +674,7 @@ export class NodeNight {
     if (this.phase === 'editor') this.phase = 'learning';
     if (this.phase === 'learning' && (this.options.exerciseGuard || !this.preview && !this.options.isolated)) {
       win.setBounds(screen.getPrimaryDisplay().bounds);
-      this.guard.enter(win);
+      this.guard.enter(win,this.options.helper().enabled&&!!this.options.assist?.desktopDisplay(true));
       this.coverDisplays();
     }
     if (win.isMinimized()) win.restore();

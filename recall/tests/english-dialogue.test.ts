@@ -7,7 +7,7 @@ import AI from '../integration/english-ai.cjs';
 import {EnglishController, newEnglishDocument, validateEnglishDocument} from '../src/modules/english/controller';
 import {isSpeakingDialogue, speakingBrief, topicConnection, type SpeakingDialogue} from '../src/modules/english/dialogue';
 import {renderLiveSpeaking} from '../src/modules/english/live-speaking-view';
-import {speakWithLuna} from '../electron/english-dialogue';
+import {asksForSpeakingClarification,speakWithLuna} from '../electron/english-dialogue';
 import * as Course from '../src/modules/english/vendor/course';
 import type {EnglishLesson} from '../src/modules/english/types';
 
@@ -212,4 +212,28 @@ test('An unfinished conversation stops after four replies and an existing loop c
   assert.equal(reopened.view().canAdvance,true);
   reopened.dispatch({type:'advance'});
   assert.equal(reopened.view().lesson.blocks[reopened.view().attempt!.blockIndex].id,'writing');
+});
+
+
+test('Clarifying the checkout phone number twice keeps the question open',async()=>{
+  const module=await import('../src/modules/english/vendor/course');
+  const lesson=module.getLesson('daily-007');
+  const requests:any[]=[];
+  const ai={
+    config:()=>({}),
+    requestConfig:()=>({}),
+    chain:(run:any)=>run('fixture',{models:{fixture:'test'}}),
+    generate:(_provider:string,prompt:any)=>{
+      requests.push(JSON.parse(prompt.user));
+      return {status:'clarify',asksForContext:true,reply:'The store needs a number for late pickups so staff can call if an order is delayed.'};
+    },
+  };
+  assert.ok(asksForSpeakingClarification('Why do we need their phone number?'));
+  let state=await speakWithLuna(ai,lesson,'Why do we need their phone number?');
+  state=await speakWithLuna(ai,lesson,'А чому це важливо?',state);
+  assert.equal(state.answerReplies,0);
+  assert.equal(state.status,'clarify');
+  assert.match(state.messages.at(-1)!.text,/late pickups/);
+  assert.match(requests[1].case.facts,/does not know why/);
+  assert.ok(requests[1].recent.some((turn:any)=>/phone number/.test(turn.text)));
 });

@@ -211,7 +211,65 @@ function learningCards(mode:TrackMode='daily'){
   }).join('');
   return cards?`<section class="track-card-section" aria-labelledby="track-cards-heading"><h2 id="track-cards-heading">${mode==='course'?'Курси у своєму темпі':'Щоденні уроки'}</h2><div class="track-card-grid">${cards}</div></section>`:'';
 }
-function englishPage(){if(!boot.english){shell('<section class="panel"><h1>English is temporarily unavailable</h1><p>Check your saved progress or open settings.</p></section>');return;}shell('<div id="english-workspace" lang="en"></div>');let contextTimer:ReturnType<typeof setTimeout>|undefined;englishScreen=new EnglishScreen($('english-workspace')!,boot.english,value=>{boot.english=value;if(value.run?.status==='active'&&!value.run.endedAt||boot.activeLearningSession?.moduleId==='english')boot.activeLearningSession=value.run;document.body.classList.toggle('focus-session',value.run?.status==='active'&&!value.run.endedAt);if(contextTimer)clearTimeout(contextTimer);contextTimer=setTimeout(()=>{const attempt=value.attempt as any;if(!attempt||!value.run||value.run.status!=='active'||value.run.endedAt)return;const practice=value.run.payload.phase==='reinforcement'?value.run.payload.practice:null;const field=document.querySelector<HTMLInputElement|HTMLTextAreaElement>('#english-workspace [data-en-answer]');const key=practice?'practice':field?.dataset.enAnswer;if(!key)return;const area=practice?'practice':value.lesson.blocks[attempt.blockIndex]?.id||'english';const card=field?.closest<HTMLElement>('.en-exercise,.en-question,.en-answer-container,.en-field')||field?.parentElement;const task=practice?.prompt||card?.querySelector('h2,h3,legend,label,p')?.textContent?.trim()||card?.innerText?.trim()||area;const answer=practice?.value??attempt.answers?.[key]??'';const local=attempt.results?.[key];const ai=(attempt.aiAssessments?.[area]?.answers||[]).find((row:any)=>row.key===key);void window.recall.assistContext({course:'English',lessonId:value.lesson.id,lessonTitle:value.lesson.title,taskId:String(key),scope:`english:${attempt.id}:${key}`,prompt:String(task).slice(0,6000),answer:String(answer).slice(0,12000),previousAttempts:(attempt.attempts||[]).filter((row:any)=>row.key===key).slice(-5).map((row:any)=>({at:String(row.at||''),status:row.correct?'passed':'failed',summary:String(row.message||row.scope||(row.correct?'Checked answer':'Answer checked again')).slice(0,500),problem:row.correct?undefined:row.scope})),...((local||ai)?{checkResult:{passed:local?.correct??ai?.passed===true,summary:String(ai?.summary||local?.message||'English answer checked.'),problem:local?.correct||ai?.passed?'':String(ai?.scores?.task<3?'task-fulfilment':'language')}}:{})}).catch(()=>{});},350);},()=>navigate('home'),boot.chatModels,openSharedAiSettings);const run=boot.activeLearningSession;if(run?.moduleId==='english'&&run.status==='active')void window.recall.sessionReady(run.id).catch(error=>{notice=String(error);});}
+function englishPage(){
+  if(!boot.english){
+    shell('<section class="panel"><h1>English is temporarily unavailable</h1><p>Check your saved progress or open settings.</p></section>');
+    return;
+  }
+  shell('<div id="english-workspace" lang="en"></div>');
+  const workspace=$('english-workspace')!;
+  let contextTimer:ReturnType<typeof setTimeout>|undefined;
+  let lastKey:string|undefined;
+  let lastBlock:number|undefined;
+  const publish=(value:NonNullable<Bootstrap['english']>)=>{
+    if(contextTimer)clearTimeout(contextTimer);
+    contextTimer=setTimeout(()=>{
+      if(!workspace.isConnected)return;
+      const attempt=value.attempt as any;
+      if(!attempt||value.run?.status!=='active'||value.run.endedAt||value.run.payload.pauseUntil!==undefined)return;
+      const practice=value.run.payload.phase==='reinforcement'?value.run.payload.practice:null;
+      const active=document.activeElement;
+      if(lastBlock!==attempt.blockIndex){lastBlock=attempt.blockIndex;lastKey=undefined;}
+      const field=active instanceof HTMLTextAreaElement&&workspace.contains(active)&&active.dataset.enAnswer
+        ? active
+        : lastKey?workspace.querySelector<HTMLTextAreaElement>('textarea[data-en-answer="'+CSS.escape(lastKey)+'"]'):null;
+      const key=practice?'practice':field?.dataset.enAnswer;
+      if(!key)return;
+      if(field)lastKey=key;
+      const area=practice?'practice':value.lesson.blocks[attempt.blockIndex]?.id||'english';
+      const card=field?.closest<HTMLElement>('.en-exercise,.en-question,.en-answer-container,.en-field')||field?.parentElement;
+      const task=practice?.prompt||card?.querySelector('h2,h3,legend,label,p')?.textContent?.trim()||area;
+      const answer=String(practice?.value??attempt.answers?.[key]??'').slice(0,12000);
+      const local=attempt.results?.[key];
+      const ai=(attempt.aiAssessments?.[area]?.answers||[]).find((row:any)=>row.key===key);
+      const previousAttempts=(attempt.attempts||[]).filter((row:any)=>row.key===key).slice(-5).map((row:any)=>({
+        at:String(row.at||''),status:row.correct?'passed':'failed',summary:String(row.message||row.scope||'Checked answer').slice(0,500),
+        problem:row.correct?undefined:row.scope,
+      }));
+      void window.recall.assistContext({course:'English',lessonId:value.lesson.id,lessonTitle:value.lesson.title,taskId:key,
+        scope:'english:'+attempt.id+':'+key,blockIndex:attempt.blockIndex,revision:answer,prompt:String(task).slice(0,6000),
+        answer,previousAttempts,...((local||ai)?{checkResult:{passed:local?.correct??ai?.passed===true,
+        id:ai?.auditId??local?.at,summary:String(ai?.summary||local?.message||'English answer checked.'),
+        problem:local?.correct||ai?.passed?'':String(ai?.scores?.task<3?'task-fulfilment':'language')}}:{})}).catch(()=>{});
+    },350);
+  };
+  workspace.addEventListener('focusin',event=>{
+    const field=event.target;
+    if(field instanceof HTMLTextAreaElement&&field.dataset.enAnswer&&boot.english){
+      lastBlock=boot.english.attempt?.blockIndex;
+      lastKey=field.dataset.enAnswer;
+      publish(boot.english);
+    }
+  });
+  englishScreen=new EnglishScreen(workspace,boot.english,value=>{
+    boot.english=value;
+    if(value.run?.status==='active'&&!value.run.endedAt||boot.activeLearningSession?.moduleId==='english')boot.activeLearningSession=value.run;
+    document.body.classList.toggle('focus-session',value.run?.status==='active'&&!value.run.endedAt);
+    publish(value);
+  },()=>navigate('home'),boot.chatModels,openSharedAiSettings);
+  const run=boot.activeLearningSession;
+  if(run?.moduleId==='english'&&run.status==='active')void window.recall.sessionReady(run.id).catch(error=>{notice=String(error);});
+}
 function renderTables(tables:DataTable[],schema=false):string{
   if(!tables.length)return '<div class="empty-state">Запит виконано. Рядків для показу немає.</div>';
   return tables.map(t=>`<section class="data-table"><div class="table-name">${escape(t.name)} <span>${t.rows.length}${t.rows.length===200?' · до 200':''} рядків</span></div>${schema?`<div class="schema-tags">${t.columns.map(c=>`<span><b>${escape(c.name)}</b> ${escape(c.type)}</span>`).join('')}</div>`:''}<div class="table-scroll"><table><thead><tr>${t.columns.map(c=>`<th>${escape(c.name)}</th>`).join('')}</tr></thead><tbody>${t.rows.slice(0,schema?8:200).map(row=>`<tr>${t.columns.map(c=>`<td>${row[c.name]===null?'<span class="null">NULL</span>':escape(typeof row[c.name]==='object'?JSON.stringify(row[c.name]):row[c.name])}</td>`).join('')}</tr>`).join('')}</tbody></table></div></section>`).join('');
@@ -376,12 +434,18 @@ function settings(){
       <label><input type="checkbox" data-node-helper="paid"> Дозволити платну другу модель</label></div>
       <button type="button" class="button secondary" id="assist-recommended">Відновити рекомендовані</button>
     </details>
-    <p class="muted">За замовчуванням аналізується лише вікно уроку Recall. Вибір усього екрана діє після явного дозволу. Знімки передаються провайдеру лише під час активного уроку та після повторної помилки або довгої бездіяльності. Оцінки й відповіді зберігаються локально.</p>
+    <p class="muted">За замовчуванням AI Helper аналізує вікно уроку. На вибраному моніторі Recall може знайти відому помилку в доступному тексті редактора або термінала й показати вказівник. Контекст нагадувань і кадри монітора обробляються локально. Для аналізу моделлю може надсилатися кадр самого уроку.</p>
     <div class="button-row"><button class="button secondary" id="assist-preview">Прослухати звук</button><button class="button secondary" id="assist-sources">Знайти вікна й екрани</button>
       <label>Інші курси <select id="assist-capture"><option value="">Без знімків</option><option value="lesson">Лише вікно Recall</option></select></label>
       <label>Node.js <select id="node-assist-capture"><option value="">Без знімків</option><option value="lesson">Лише вікно Recall</option></select></label></div>
-    <div class="button-row"><button class="button secondary" id="assist-test">Перевірити OpenRouter</button><button class="button secondary" id="assist-mcp-start">Увімкнути локальний MCP</button><button class="button secondary" id="assist-mcp-stop">Вимкнути MCP</button></div>
-    <input id="assist-mcp-config" aria-label="Конфігурація MCP" readonly hidden><p id="assist-status" role="status"></p></section>
+    <div class="button-row"><button class="button secondary" id="assist-test">Перевірити захоплення й провайдера</button><button class="button secondary" id="assist-mcp-start">Увімкнути локальний MCP</button><button class="button secondary" id="assist-mcp-stop">Вимкнути MCP</button></div>
+    <label><input type="checkbox" id="assist-gemini-free"> Для Helper підтверджую безкоштовний проєкт Gemini</label>
+    <label>Запитів Helper на день <input type="number" id="assist-request-limit" min="1" max="240" value="30"></label>
+    <label><input type="checkbox" id="assist-mcp-auto"> Запускати локальний MCP разом із Recall</label>
+    <p id="assist-diagnostics" class="muted"></p>
+    <button class="button secondary" id="assist-image-preview">Подивитися локальний кадр</button>
+    <figure id="assist-image" hidden><figcaption></figcaption><img alt="Попередній перегляд джерела AI Helper" style="max-width:100%"></figure>
+    <input id="assist-mcp-config"  aria-label="Конфігурація MCP" readonly hidden><p id="assist-status" role="status"></p></section>
     <section class="panel settings-panel"><h2>Історія версій умов і підказок</h2><p>Зміни зберігаються як окремі ревізії. Відкат додає нову версію й не стирає попередні.</p>
       <details class="assist-version-editor"><summary>Зберегти нову версію</summary><form id="assist-version-form">
         <div class="assist-version-fields"><label>Тип<select id="assist-version-kind"><option value="prompt">Промпт ШІ</option><option value="hint">Підказка</option><option value="exercise">Умова вправи</option></select></label>
@@ -605,6 +669,10 @@ function bindAssistSettings(){
   const options=Array.from(document.querySelectorAll<HTMLInputElement|HTMLSelectElement>('[data-node-helper]'));
   const features=Array.from(document.querySelectorAll<HTMLInputElement>('[data-assist-feature]'));
   const versions=$<HTMLInputElement>('assist-versions')!;
+  const geminiFree=$<HTMLInputElement>('assist-gemini-free')!;
+  const requestLimit=$<HTMLInputElement>('assist-request-limit')!;
+  const mcpAuto=$<HTMLInputElement>('assist-mcp-auto')!;
+  const diagnostics=$('assist-diagnostics')!;
   const loadOptions=(settings?:import('./core/study-assist').AssistSettings)=>{
     if(!settings)return;
     const config=settings.node;
@@ -616,15 +684,18 @@ function bindAssistSettings(){
     }
     for(const input of features){input.checked=(settings.features as Record<string,boolean>|undefined)?.[input.dataset.assistFeature||'']!==false;input.disabled=!enabled.checked;}
     versions.value=String(settings.versions??5);versions.disabled=!enabled.checked;
+    geminiFree.checked=settings.geminiFreeConfirmed===true;
+    requestLimit.value=String(settings.dailyRequestLimit??30);
+    mcpAuto.checked=settings.mcpAutoStart===true;
   };
   const set=async(restore=false)=>{
     for(const item of options)if(!item.checkValidity()&&!restore){item.reportValidity();return;}
     const node=Object.fromEntries(options.map(item=>[item.dataset.nodeHelper,item instanceof HTMLInputElement&&item.type==='checkbox'
       ?item.checked:item instanceof HTMLInputElement&&item.type==='number'?item.valueAsNumber:item.value]));
-    const captureMode=source.value==='lesson'?'recall-window':source.value?'selected-screen':'none';
-    const nodeCaptureMode=nodeSource.value==='lesson'?'recall-window':nodeSource.value?'selected-screen':'none';
-    const featureValues=Object.fromEntries(features.map(input=>[input.dataset.assistFeature,input.checked]));
-    const current=await window.recall.assistSettings({enabled:enabled.checked,sound:sound.checked,captureMode,nodeCaptureMode,
+      const featureValues=Object.fromEntries(features.map(input=>[input.dataset.assistFeature,input.checked]));
+    if(!requestLimit.reportValidity())return;
+    const current=await window.recall.assistSettings({enabled:enabled.checked,sound:sound.checked,
+      geminiFreeConfirmed:geminiFree.checked,dailyRequestLimit:requestLimit.valueAsNumber,mcpAutoStart:mcpAuto.checked,
       features:featureValues,versions:versions.valueAsNumber,node:(restore?{}:node) as import('./core/node-helper').NodeHelperSettings});
     boot.settings.studyAssist=current.settings;
     loadOptions(current.settings);
@@ -632,16 +703,30 @@ function bindAssistSettings(){
   const save=()=>void set().catch(()=>{status.textContent='Не вдалося зберегти налаштування.';});
   for(const item of options)item.onchange=save;
   for(const item of features)item.onchange=save;
-  versions.onchange=save;
+  versions.onchange=geminiFree.onchange=requestLimit.onchange=mcpAuto.onchange=save;
   $('assist-recommended')!.onclick=()=>void set(true).catch(()=>{status.textContent='Не вдалося відновити налаштування.';});
   enabled.onchange=sound.onchange=()=>void set().catch(()=>{status.textContent='Не вдалося зберегти налаштування.';});
-  $('assist-test')!.onclick=()=>{status.textContent='Перевіряю OpenRouter Free…';void window.recall.assistTest().then(result=>{status.textContent=result;}).catch(error=>{status.textContent=String(error);});};
+  $('assist-test')!.onclick=()=>{status.textContent='Перевіряю захоплення і провайдера…';void window.recall.assistTest().then(result=>{status.textContent=result;}).catch(error=>{status.textContent=String(error);});};
   const mcp=$<HTMLInputElement>('assist-mcp-config')!;
   for(const [id,enabled] of [['assist-mcp-start',true],['assist-mcp-stop',false]] as const)$(id)!.onclick=()=>void window.recall.assistMcp(enabled).then(info=>{
     mcp.hidden=!info;mcp.value=info?JSON.stringify({url:info.url,headers:{Authorization:'Bearer '+info.token}}):'';if(info)mcp.select();
     status.textContent=info?'Локальний MCP запущено. Скопіюй конфігурацію у свій клієнт.':'Локальний MCP зупинено.';
   }).catch(error=>{status.textContent=String(error);});
   $('assist-preview')!.onclick=()=>void window.recall.assistPreview().catch(()=>{});
+  const preview=$('assist-image')!;
+  const hidePreview=()=>{preview.hidden=true;preview.querySelector('img')!.removeAttribute('src');};
+  const previewButton=$<HTMLButtonElement>('assist-image-preview')!;
+  previewButton.onclick=()=>{void (async()=>{
+    if(!preview.hidden){hidePreview();return;}
+    previewButton.disabled=true;
+    try{
+      const image=await window.recall.assistCapturePreview();
+      if(!image){status.textContent='Кадр недоступний. Звір вибране джерело.';return;}
+      preview.querySelector('figcaption')!.textContent=image.name+' · лише локальний перегляд';
+      preview.querySelector('img')!.src='data:image/png;base64,'+image.png;
+      preview.hidden=false;
+    }catch{status.textContent='Не вдалося отримати кадр.';}finally{previewButton.disabled=false;}
+  })();};
   $('assist-sources')!.onclick=()=>void window.recall.assistSources().then(sources=>{
     const prior=source.value,nodePrior=nodeSource.value;
     const monitors=sources.filter(item=>item.kind==='screen');
@@ -652,12 +737,19 @@ function bindAssistSettings(){
       ...sources.map(item=>new Option((item.kind==='screen'?'Екран · ':'Вікно · ')+item.name,item.id)));
     nodeSource.value=nodePrior==='lesson'||sources.some(item=>item.id===nodePrior)?nodePrior:'';
   }).catch(()=>{status.textContent='Не вдалося отримати список вікон.';});
-  source.onchange=()=>void window.recall.assistSource(source.value||null).then(selection=>{status.textContent=selection?'Джерело для цієї сесії · '+selection.name:'Знімки вимкнено.';}).catch(error=>{status.textContent=String(error);});
-  nodeSource.onchange=()=>void window.recall.assistNodeSource(nodeSource.value||null).then(selection=>{status.textContent=selection?'Node.js · джерело дозволено для поточної сесії · '+selection.name:'Node.js · захоплення вимкнено.';}).catch(error=>{status.textContent=String(error);});
+  source.onchange=()=>{hidePreview();void window.recall.assistSource(source.value||null).then(selection=>{status.textContent=selection?'Джерело · '+selection.name:'Знімки вимкнено.';}).catch(error=>{status.textContent=String(error);});};
+  nodeSource.onchange=()=>void window.recall.assistNodeSource(nodeSource.value||null).then(selection=>{status.textContent=selection?'Node.js · джерело · '+selection.name:'Node.js · захоплення вимкнено.';}).catch(error=>{status.textContent=String(error);});
   void window.recall.assistSettings().then(current=>{
     if(!enabled.isConnected)return;
     enabled.checked=current.settings.enabled;sound.checked=current.settings.sound;
     loadOptions(current.settings);
+    if(!current.source&&current.settings.captureMode==='selected-screen')status.textContent='Вибраний монітор недоступний. Знімки призупинено. Онови список екранів.';
+    if(current.diagnostics){
+      const d=current.diagnostics;
+      const time=(value?:number)=>value?new Date(value).toLocaleTimeString('uk-UA'):'ще не було';
+      diagnostics.textContent=[d.task?[d.task.course,d.task.key].filter(Boolean).join(' · '):'',d.draft,d.route,
+        'Огляд '+time(d.lastLocalAt),'Запит '+time(d.lastRequestAt),d.requests+'/'+d.limit+' запитів, '+d.successes+' успішних'].filter(Boolean).join(' · ');
+    }
     if(current.source?.id==='lesson')source.value='lesson';
     else if(current.source)source.add(new Option(current.source.name,current.source.id,true,true));
     if(current.nodeSource?.id==='lesson')nodeSource.value='lesson';

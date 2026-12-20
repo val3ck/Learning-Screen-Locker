@@ -13,6 +13,7 @@ const api:DesktopAPI={
   checkFolderCourse:input=>ipcRenderer.invoke('recall:folder-course-check',input),
   recallCalendar:value=>ipcRenderer.invoke('recall:calendar',value),
   assistTest:()=>ipcRenderer.invoke('recall:assist-test'),
+  assistCapturePreview:()=>ipcRenderer.invoke('recall:assist-capture-preview'),
   assistMcp:enabled=>ipcRenderer.invoke('recall:assist-mcp',enabled),
   onAssistCard:callback=>{const listener=(_event:unknown,card:Parameters<typeof callback>[0])=>callback(card);ipcRenderer.on('recall:assist-card',listener);return()=>ipcRenderer.removeListener('recall:assist-card',listener);},
   assistSettings:async value=>{const result=await ipcRenderer.invoke('recall:assist-settings',value);assistContextEnabled=result.settings.enabled===true;return result;},assistSources:()=>ipcRenderer.invoke('recall:assist-sources'),

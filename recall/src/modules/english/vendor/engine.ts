@@ -218,9 +218,11 @@ import * as course from './course';
     checkGuided(key){const s=this.current(),task=course.learning.findGuidedTask(s.lesson,key);if(!task)throw Error('Unknown guided task.');const checked=course.learning.evaluateGuided(task,s.answers[key]);const result=this.grade(key,checked.correct,{scope:'guided',message:checked.message,journal:{criterion:'guided-'+task.kind,task:task.prompt,context:task.context||task.explanation,taskId:key,expectedAnswer:task.answer,explanation:checked.message}});result.scope='guided';result.message=checked.message;this.save();return result;}
     acceptAI(a){
       const s=this.current(),bundle=course.learning.assessmentBundle(s,a.area);
+      if(a.taskRevision!==s.taskRevisions?.[a.area]||a.snapshot!==JSON.stringify(bundle.answers.map(row=>[row.key,row.text])))
+        throw Error('The task or the answers changed during assessment.');
       for(const row of a.answers||[]){const item=bundle.answers.find(answer=>answer.key===row.key);if(!item)continue;
         const auditId=typeof row.auditId==='string'&&/^(?:grade-[a-z0-9]+|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/i.test(row.auditId)?row.auditId:undefined;
-        const entry=appendGradeJournal(this.state,{id:auditId,attemptId:s.id,lesson:s.lesson,lessonId:s.lessonId,block:a.area,taskId:row.taskId||item.taskId||row.key,task:item.task,context:item.context||item.reference||'',checkedAnswer:item.text,source:'ai',criterion:'ai-rubric-5x0-4',checkedAt:a.checkedAt,provider:row.provider||a.provider,model:row.model||a.model,systemPrompt:row.systemPrompt||a.systemPrompt,gradingInput:row.gradingInput||a.gradingInput,result:{passed:!!row.passed,correct:!!row.passed,score:row.score,...(row.cached?{cached:true}:{})},rubric:row.scores,explanation:{summary:row.summary||'',...(row.taskFeedback?{taskFeedback:row.taskFeedback}:{}),...(row.nextStep?{nextStep:row.nextStep}:{}),corrections:row.corrections||[]}});
+        const entry=appendGradeJournal(this.state,{id:auditId,attemptId:s.id,lesson:s.lesson,lessonId:s.lessonId,lessonVersion:a.taskRevision?String(s.lesson.version)+':'+a.taskRevision:s.lesson.version,block:a.area,taskId:row.taskId||item.taskId||row.key,task:item.task,context:item.context||item.reference||'',checkedAnswer:item.text,source:'ai',criterion:'ai-rubric-5x0-4',checkedAt:a.checkedAt,provider:row.provider||a.provider,model:row.model||a.model,systemPrompt:row.systemPrompt||a.systemPrompt,gradingInput:row.gradingInput||a.gradingInput,result:{passed:!!row.passed,correct:!!row.passed,score:row.score,...(row.cached?{cached:true}:{})},rubric:row.scores,explanation:{summary:row.summary||'',...(row.taskFeedback?{taskFeedback:row.taskFeedback}:{}),...(row.nextStep?{nextStep:row.nextStep}:{}),corrections:row.corrections||[]}});
         if(!auditId&&entry?.id)row.auditId=entry.id;
       }
       const result=course.learning.acceptAssessment(s,a);
@@ -248,8 +250,8 @@ import * as course from './course';
         case 'review':return s.reviews.every((_,i)=>passed(`review-${i}`))||(s.blockMs.review>=8*60000&&s.reviews.some((_,i)=>passed(`review-${i}`)));
         case 'vocabulary':return l.vocabulary.every((_,i)=>passed(`vocab-${i}`))&&has('vocab-example')&&passed('vocab-example');
          case 'reading':return l.reading.questions.every((_,i)=>passed(`reading-${i}`))&&(l.reading.version===2||has('retell')&&passed('retell'));
-        case 'listening':return (s.listens>=1||s.listeningUnavailable)&&(course.learning.aiPassed(s,'listening')||l.listening.version!==2&&l.listening.questions.every((_,i)=>passed(`listening-${i}`)));
-        case 'grammar':return course.learning.aiPassed(s,'grammar')||l.grammar.exercises.every((_,i)=>passed(`grammar-${i}`));
+        case 'listening':return (s.listens>=1||s.listeningUnavailable)&&(course.learning.aiPassed(s,'listening')||!s.taskRevisions?.listening&&l.listening.version!==2&&l.listening.questions.every((_,i)=>passed(`listening-${i}`)));
+        case 'grammar':return course.learning.aiPassed(s,'grammar')||!s.taskRevisions?.grammar&&l.grammar.exercises.every((_,i)=>passed(`grammar-${i}`));
         case 'speaking':return ['monologue','turn-0','turn-1','turn-2','retry'].every(has)&&!!s.feedback.speaking&&(s.feedback.speaking.source==='local'?['monologue','turn-0','turn-1','turn-2','retry'].every(k=>course.learning.knownReport(s,k)&&passed(k)):passed('speaking-reflection'));
         case 'writing':return has('writing')&&!!s.feedback.writing&&(s.feedback.writing.source==='local'?course.learning.knownReport(s,'writing')&&passed('writing'):l.writing.checklist.every((_,i)=>passed(`writing-check-${i}`)));
         case 'summary':return true;
