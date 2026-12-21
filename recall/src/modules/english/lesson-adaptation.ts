@@ -8,6 +8,16 @@ export interface LessonAdaptation {
   key:string;
   explanation:string;
   previous:SavedParts;
+  priorText?:string;
+  priorGrades?:Record<string,unknown>;
+  priorScores?:Record<string,number>;
+  priorVersions?:Record<string,string>;
+  priorRevised?:EnglishAttempt['revisedGrades'];
+  priorResults?:EnglishAttempt['results'];
+  priorAttempt?:EnglishAttempt['attempts'][number];
+  priorAttemptIndex?:number;
+  priorGist?:unknown;
+  priorSpeech?:string;
   changedAreas:AdaptableArea[];
   sameTask:boolean;
 }
@@ -143,13 +153,26 @@ export function adaptEnglishExercise(attempt:EnglishAttempt,area:AdaptableArea,k
         lesson.listening.dialogue.some(turn=>turn.text.includes(word.quote)));
     }
   }
-  const adaptation:LessonAdaptation={id,area,key,previous,explanation:proposal.clarification,changedAreas,sameTask:proposal.sameTask};
+  const saved = <T>(source:unknown)=>Object.fromEntries(changedAreas.flatMap(block=>{
+    const value=(source as Record<string,T>|undefined)?.[block];
+    return value===undefined?[]:[[block,structuredClone(value)]];
+  })) as Record<string,T>;
+  const priorAttemptIndex=(attempt.attempts??[]).reduce((n,t,i)=>t.key===key&&t.scope==='ai'&&t.answer===attempt.answers[key]?i:n,-1);
+  const adaptation:LessonAdaptation={id,area,key,previous,explanation:proposal.clarification,changedAreas,sameTask:proposal.sameTask,
+    priorText:attempt.answers[key],priorGrades:saved(attempt.aiAssessments),priorScores:saved<number>(attempt.aiLastScores),
+    priorVersions:saved<string>(attempt.taskRevisions),priorRevised:structuredClone(attempt.revisedGrades??{}),
+    priorResults:structuredClone(attempt.results??{}),priorAttemptIndex,
+    priorAttempt:structuredClone(attempt.attempts?.[priorAttemptIndex]),
+    priorGist:structuredClone(attempt.listeningGist),priorSpeech:attempt.liveSpeaking?.currentQuestion};
   attempt.lesson=lesson;
   const state=attempt.lessonAdaptations??=[];
   state.push(adaptation);
   if(state.length>retention)state.splice(0,state.length-retention);
   const versions=attempt.taskRevisions??={};
   for(const key of changedAreas)versions[key]=id;
+  if(area==='listening'&&key!=='listening-0'&&attempt.listeningGist){
+    attempt.listeningGist={...attempt.listeningGist,taskRevision:id};
+  }
   if(area==='speaking'&&attempt.liveSpeaking){
     const speech=attempt.liveSpeaking;
     speech.currentQuestion=proposal.question.slice(0,440);
@@ -166,8 +189,33 @@ export function rollbackEnglishExercise(attempt:EnglishAttempt,revisionId:string
   attempt.lesson={...attempt.lesson,...change.previous};
   attempt.lessonAdaptations!.pop();
   const versions=attempt.taskRevisions??={};
-  for(const area of change.changedAreas)versions[area]=revisionId;
+  for(const area of change.changedAreas){
+    versions[area]=revisionId;
+    if(!change.priorGrades)continue;
+    const grades=(attempt.aiAssessments??={}) as Record<string,any>;
+    const scores=(attempt.aiLastScores??={}) as Record<string,number>;
+    const prior=change.priorGrades[area];
+    if(prior&&typeof prior==='object')grades[area]={...prior,taskRevision:revisionId};
+    else delete grades[area];
+    if(change.priorScores?.[area]!==undefined)scores[area]=change.priorScores[area];
+    else delete scores[area];
+    if(area==='listening')attempt.listeningGist=change.priorGist?{...change.priorGist,taskRevision:revisionId}:undefined;
+    const prev=attempt.lessonAdaptations?.slice().reverse().find(v=>v.id===change.priorVersions?.[area]);
+    if(prev)prev.id=revisionId;
+  }
+  const same=attempt.answers[change.key]===change.priorText;
+  if(change.priorRevised){
+    const prior=change.priorRevised[change.key];
+    if(same&&prior)(attempt.revisedGrades??={})[change.key]={...prior,revision:revisionId};
+    else if(attempt.revisedGrades)delete attempt.revisedGrades[change.key];
+  }
+  if(change.priorResults){
+    if(same&&change.priorResults[change.key])attempt.results[change.key]=change.priorResults[change.key];
+    else delete attempt.results[change.key];
+    const i=change.priorAttemptIndex??-1;
+    if(change.priorAttempt&&attempt.attempts[i]?.key===change.key)attempt.attempts[i]=change.priorAttempt;
+  }
   if(change.changedAreas.includes('speaking')&&attempt.liveSpeaking){
-    attempt.liveSpeaking.currentQuestion=(attempt.lesson.connectedPilot?.opening||attempt.lesson.speaking.prompt).slice(0,440);
+    attempt.liveSpeaking.currentQuestion=change.priorSpeech??(attempt.lesson.connectedPilot?.opening||attempt.lesson.speaking.prompt).slice(0,440);
   }
 }

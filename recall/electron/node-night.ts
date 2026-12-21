@@ -71,6 +71,7 @@ export class NodeNight {
   private latestAssistContext?:ExerciseContext;
 
   constructor(private options: {
+    permitLiveMic?:(contents:Electron.WebContents)=>boolean;
     store: Store; studyTime:StudyTimeLog; coursePath: string; preloadRoot: string; englishAI: any;
     isolated: boolean; isAvailable: () => boolean; onStatus: () => void; report: (message: string) => void;
     beforeOffer: () => void; assist?:StudyAssist;
@@ -471,7 +472,7 @@ export class NodeNight {
     this.phase = 'loading';
     this.ai.newSession();
     win.setMenu(null);
-    win.webContents.session.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
+    win.webContents.session.setPermissionRequestHandler((contents, permission, callback, details) => callback(permission==='media'&&(details as any).mediaTypes?.join(',')==='audio'&&!!this.options.permitLiveMic?.(contents)));
     win.webContents.setWindowOpenHandler(() => ({action:'deny'}));
     win.webContents.on('will-navigate', (event, url) => { if (!allowedPage(url, this.origin)) event.preventDefault(); });
     win.webContents.on('before-input-event', (event, input) => this.guard.preventExitKey(event, input));

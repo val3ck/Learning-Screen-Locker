@@ -1,3 +1,4 @@
+import './live-panel';
 import {contextBridge,ipcRenderer} from 'electron';
 import type {DesktopAPI} from '../src/core/contracts';
 let assistContextEnabled=false;

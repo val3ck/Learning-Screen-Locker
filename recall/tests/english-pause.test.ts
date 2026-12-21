@@ -30,6 +30,8 @@ test('An in-place break keeps the same open session, saves its work and freezes 
   host.tick(5000,true);
   assert.equal(host.controller.snapshot()?.payload.pauseUntil,undefined);
   assert.equal(host.controller.snapshot()?.id,run.id);
+  assert.equal(host.controller.snapshot()?.payload.manualBreaks,2);
+  assert.throws(()=>host.setInPlaceBreak(until+minuteMs),/both breaks/);
   assert.equal(host.controller.snapshot()?.activeMs,2500);
   host.tick(1000,true);
   assert.equal(host.controller.snapshot()?.activeMs,3500);
@@ -81,4 +83,28 @@ test('English does not auto-resume yesterday’s pause into a new learning day',
   assert.equal(englishPauseMinutes(undefined),10);
   assert.equal(englishPauseMinutes(25),25);
   for(const value of [0,61,2.5,'10',null])assert.equal(validEnglishPauseMinutes(value),false);
+});
+
+test('Manual break recovery preserves the deadline, draft and first of two breaks',async t=>{
+  const home=await mkdtemp(path.join(os.tmpdir(),'recall-manual-recover-'));
+  t.after(()=>rm(home,{recursive:true,force:true}));
+  let now=new Date('2026-11-23T18:00:00Z');
+  let host=new EnglishHost(home,()=>now);
+  host.start();
+  const id=host.controller.snapshot()!.id;
+  host.action({type:'answer',key:'vocab-0',value:'My draft.'});
+  host.tick(1200,true);
+  const until=now.getTime()+minuteMs;
+  host.setInPlaceBreak(until);
+  host.release();
+  now=new Date(until-3500);
+  host=new EnglishHost(home,()=>now);
+  host.recover();
+  assert.deepEqual(host.controller.timedPause(),{runId:id,until});
+  now=new Date(until+1000);
+  host.start('practice',false,undefined,id);
+  assert.equal(host.controller.snapshot()?.activeMs,1200);
+  assert.equal(host.view().attempt?.answers['vocab-0'],'My draft.');
+  assert.equal(host.controller.snapshot()?.payload.manualBreaks,1);
+  host.release();
 });

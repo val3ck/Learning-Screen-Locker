@@ -1,3 +1,4 @@
+import './live-panel';
 import {ipcRenderer} from 'electron';
 import {assistLineRange,assistTargetSelector,type AssistTarget} from '../src/core/study-assist';
 

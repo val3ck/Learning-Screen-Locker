@@ -230,6 +230,7 @@ export class DesktopStudyAssist {
   constructor(private readonly timing = { scan: 90_000, confirm: 30_000, track: 700 }) {}
 
   reset() {
+    this.clearLive();
     this.watch = undefined;
     this.found = undefined;
     this.next = 0;
@@ -239,6 +240,31 @@ export class DesktopStudyAssist {
     this.foreground.stop();
   }
 
+  private liveTimer?:ReturnType<typeof setTimeout>;
+  private liveId=0;
+  clearLive(){
+    this.liveId++;clearTimeout(this.liveTimer);this.closePointer();
+  }
+  async trackLive(source:string,quote:string,hint:string,current:()=>boolean,unclear:()=>void){
+    this.clearLive();
+    const id=this.liveId,until=Date.now()+15000;
+    const valid=()=>this.liveId===id&&current()&&Date.now()<until;
+    const handle=source.split(':')[1];
+    const scan=async()=>{
+      if(!valid()){if(id===this.liveId)this.clearLive();return}
+      const obs=await this.foreground.read(handle,[quote]);
+      if(!valid())return;
+      if(obs?.window!==handle||!obs.target||!obs.quote){
+        this.clearLive();unclear();return;
+      }
+      const anchor=screen.screenToDipRect(null,obs.target);
+      const display=screen.getDisplayMatching(anchor);
+      if(!this.pointer)this.openPointer(display,anchor,hint.slice(0,150),valid);
+      else this.positionPointer(display,anchor);
+      this.liveTimer=setTimeout(()=>void scan(),450);
+    };
+    await scan();
+  }
   async activity(displayId: string, current: () => boolean): Promise<string | undefined> {
     if (!current()) return;
     const display = screen.getAllDisplays().find(item => String(item.id) === displayId);
@@ -368,7 +394,7 @@ export class DesktopStudyAssist {
       .below .pointer{transform:none}.hint{background:#f7fcf5;border:1px solid #59946b;border-radius:8px;padding:7px 10px}
       strong{display:block;margin-bottom:2px}.pointer,.hint{animation:appear .18s ease-out}@keyframes appear{from{opacity:0}}
       @media(prefers-reduced-motion:reduce){.pointer,.hint{animation:none}}
-      </style><div class="pointer"></div><div class="hint"><strong>Recall · AI Helper</strong>${hint}</div></html>`;
+      </style><div class="pointer"></div><div class="hint"><strong>Recall · AI Helper</strong>${hint.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')}</div></html>`;
     void win.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html)).catch(() => {
       if (this.pointer === win) this.closePointer();
     });

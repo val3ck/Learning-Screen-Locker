@@ -60,3 +60,24 @@ test('All 84 connected lessons have a case-specific Speaking goal',()=>{
   assert.match(getLesson('daily-003').connectedPilot.goal,/change.*result.*plan/i);
   assert.match(getLesson('daily-007').connectedPilot.facts,/For late pickups, staff need a contact number/);
 });
+
+test('Rollback restores the checked draft grade without deleting a later edit',()=>{
+  const c=new EnglishController();
+  c.start('demo');
+  const a=c.document.course.activeSession!;
+  a.blockIndex=4;
+  a.answers['grammar-0']='Original';
+  a.aiAssessments={grammar:{score:64,snapshot:'[["grammar-0","Original"]]'}};
+  a.aiLastScores={grammar:64};
+  c.changeLesson(s=>adaptEnglishExercise(s,'grammar','grammar-0','rev-1',{
+    question:'What happens first?',instruction:'Write a short sentence.',clarification:'Explain the sequence.',sameTask:true,future:[]
+  }));
+  a.aiAssessments={grammar:{score:88}};
+  a.aiLastScores={grammar:88};
+  a.answers['grammar-0']='New text';
+  c.changeLesson(s=>rollbackEnglishExercise(s,'rev-2'));
+  assert.equal(a.answers['grammar-0'],'New text');
+  assert.equal((a.aiAssessments as any).grammar.score,64);
+  assert.equal((a.aiAssessments as any).grammar.taskRevision,'rev-2');
+  assert.equal((a.aiLastScores as any).grammar,64);
+});

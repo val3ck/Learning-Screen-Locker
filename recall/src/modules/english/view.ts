@@ -43,7 +43,7 @@ export class EnglishScreen {
       const card=document.createElement('aside');card.className='en-notice';
       const note=document.createElement('p');note.textContent=this.state.attempt.lessonAdaptations.at(-1)?.explanation??'';
       card.append(note);
-      card.insertAdjacentHTML('beforeend',btn('rollback-task','Restore previous task'));
+      card.insertAdjacentHTML('beforeend',btn('rollback-task','Скасувати зміни · Restore previous task'));
       this.root.querySelector('.en-route')?.after(card);
     }
     this.bind();this.updateGradeButtons();enhanceEnglishAnswers(this.root);installContextTranslator(this.root,request=>window.recall.englishTranslate(request));this.luna.sync(this.state);const log=this.root.querySelector('.en-dialogue-log');if(log)log.scrollTop=log.scrollHeight;void this.restoreAudio();}

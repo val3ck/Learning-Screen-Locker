@@ -29,7 +29,7 @@ export function validateEnglishDocument(value:unknown):EnglishDocument {
   }
   for(const [day,item] of Object.entries(d.days))if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!item||!Number.isFinite(item.activeMs)||item.activeMs<0||item.activeMs>120*minuteMs||item.targetMinutes!==undefined&&!validDuration('english',item.targetMinutes)||['dismissed','fulfilled','learningComplete'].some(k=>typeof item[k as keyof EnglishDay]!=='boolean'))throw new Error('Invalid daily English progress.');
   for(const run of d.runs)if(!envelopeValid(run)||run.moduleId!=='english'||!run.payload||!['lesson','break','reinforcement'].includes(run.payload.phase)||!Number.isFinite(run.payload.breakRemainingMs)||run.payload.breakRemainingMs<0||run.payload.breakRemainingMs>300000||!Number.isInteger(run.payload.practiceIndex)||run.payload.practiceIndex<0)throw new Error('Invalid English session.');
-  for(const {payload:p}of d.runs){if(typeof p.lessonId!=='string'||!Course.getLesson(p.lessonId)||typeof p.breakUsed!=='boolean')throw new Error('Invalid lesson state.');if(p.practice){const r=p.practice;if(!['word','choice','production','sentence'].includes(r.kind)||!['id','prompt','answer','explanation','value'].every(k=>typeof r[k as keyof typeof r]==='string'&&(r[k as keyof typeof r] as string).length<=20000)||typeof r.revealed!=='boolean'||!Number.isInteger(r.attempts)||r.attempts<0||r.options!==undefined&&(!Array.isArray(r.options)||r.options.length>10||!r.options.every(o=>typeof o==='string')))throw new Error('Invalid practice exercise.');}if(p.practiceHistory!==undefined&&(!Array.isArray(p.practiceHistory)||p.practiceHistory.length>100))throw new Error('Invalid practice history.');}
+  for(const {payload:p}of d.runs){if(typeof p.lessonId!=='string'||!Course.getLesson(p.lessonId)||(p.manualBreaks!==undefined&&(!Number.isInteger(p.manualBreaks)||p.manualBreaks<0||p.manualBreaks>2))||typeof p.breakUsed!=='boolean')throw new Error('Invalid lesson state.');if(p.practice){const r=p.practice;if(!['word','choice','production','sentence'].includes(r.kind)||!['id','prompt','answer','explanation','value'].every(k=>typeof r[k as keyof typeof r]==='string'&&(r[k as keyof typeof r] as string).length<=20000)||typeof r.revealed!=='boolean'||!Number.isInteger(r.attempts)||r.attempts<0||r.options!==undefined&&(!Array.isArray(r.options)||r.options.length>10||!r.options.every(o=>typeof o==='string')))throw new Error('Invalid practice exercise.');}if(p.practiceHistory!==undefined&&(!Array.isArray(p.practiceHistory)||p.practiceHistory.length>100))throw new Error('Invalid practice history.');}
   for(const {payload:p} of d.runs){
     if(p.overtimeBlock!==undefined&&(!Number.isInteger(p.overtimeBlock)||p.overtimeBlock<0||p.overtimeBlock>7||p.phase!=='lesson'))throw Error('Invalid final English block.');
     if(p.revisit!==undefined&&p.revisit!==true)throw Error('Invalid English review state.');
@@ -132,7 +132,10 @@ export class EnglishController implements LearningController {
     if(existing&&old?.dayKey!==key)attempt.blockIndex=this.firstUnfinished();
     day.targetMinutes=this.configuredMinutes();
     const run=this.createRun(mode,attempt.lessonId,'lesson');
-    if(old&&old.payload.lessonId===attempt.lessonId)run.payload.breakUsed=old.payload.breakUsed;
+    if(old&&old.payload.lessonId===attempt.lessonId){
+      run.payload.breakUsed=old.payload.breakUsed;
+      if(old.dayKey===key)run.payload.manualBreaks=old.payload.manualBreaks;
+    }
     this.engine.pause(false);this.reachBoundary();this.changed();
   }
   startSavedLesson(lessonId:string,mode:'practice'|'demo'){
@@ -205,7 +208,13 @@ export class EnglishController implements LearningController {
     const run=this.snapshot();
     if(!run||run.endedAt||run.status!=='active')throw Error('English is not active.');
     if(until===undefined)delete run.payload.pauseUntil;
-    else if(run.payload.pauseUntil===undefined)run.payload.pauseUntil=until;
+    else if(run.payload.pauseUntil===undefined){
+      const used=run.payload.manualBreaks??0;
+      if(used>=2)throw Error('You have used both breaks for this session.');
+      if(!Number.isSafeInteger(until)||until<=this.now().getTime())throw Error('Invalid break deadline.');
+      run.payload.manualBreaks=used+1;
+      run.payload.pauseUntil=until;
+    }
     else return;
     this.changed();
   }
@@ -315,7 +324,7 @@ export class EnglishController implements LearningController {
       case 'transcript':s.transcriptVisible=true;this.engine.save();break;
       case 'audio-unavailable':s.listeningUnavailable=true;s.transcriptVisible=true;this.engine.save();break;
       case 'previous':this.engine.previous();break;
-      case 'advance':{const before=s.blockIndex;this.engine.advance();if(before===3&&!run.payload.breakUsed){run.payload.breakUsed=true;run.payload.breakRemainingMs=5*60000;run.payload.phase='break';this.engine.pause(true);}break;}
+      case 'advance':this.engine.advance();break;
       case 'complete-lesson':{
         if(!this.lessonReady())throw new Error('Finish the sections and the final check.');
         this.completeLesson(run);
