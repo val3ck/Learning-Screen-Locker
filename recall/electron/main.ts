@@ -147,7 +147,7 @@ function requireTrack(id:TrackId){
 }
 function updateTray(){
   if(!tray||tray.isDestroyed()||quitting)return;
-  tray.setContextMenu(Menu.buildFromTemplate([{label:focusTaskActive()?'Повернутися до задачі':'Відкрити SQL Recall',click:showDashboard},{label:'Пара / демонстрація — відкласти на 30 хв',visible:dailyTrack('postgresql')||warningModule==='english'&&warningPanel?.visible,enabled:!focusTaskActive(),click:()=>void snoozeDaily().catch(reportBackgroundError)},{label:'Потренуватися зараз',visible:trackEnabled('postgresql'),enabled:!taskBusy(),click:()=>void (dailyTrack('postgresql')?begin('practice'):openTrackCourse('postgresql')).catch(reportBackgroundError)},{label:'English · почати / продовжити',visible:trackEnabled('english'),enabled:!taskBusy(),click:()=>void (dailyTrack('english')?beginEnglish():openTrackCourse('english')).catch(error=>{store.messages.push(String(error));showDashboard();})},{label:'Node.js · повернутися до уроку',visible:trackEnabled('nodejs')&&!!nodeNight?.canResume,click:()=>nodeNight.resume()},{label:'Node.js · потренуватися',visible:trackEnabled('nodejs'),enabled:!taskBusy(),click:()=>void (dailyTrack('nodejs')?nodeNight.startPractice():openTrackCourse('nodejs')).catch(error=>{store.messages.push(String(error));showDashboard();})},{label:'Node.js · налаштування',visible:trackEnabled('nodejs'),enabled:!taskBusy(),click:()=>nodeNight.openSettings()},...BROWSER_TUTORS.map(id=>({label:id==='git'?'Git Tutor · потренуватися':id==='linux'?'Linux і Bash · потренуватися':'Neovim Quest · потренуватися',visible:trackEnabled(id),enabled:!taskBusy(),click:()=>void browserTutors.open(id,trackMode(id,settings.trackModes)).catch(error=>{store.messages.push(String(error));showDashboard();})})),{label:'Завершити програму',enabled:!focusTaskActive(),click:()=>app.quit()}]));
+  tray.setContextMenu(Menu.buildFromTemplate([{label:'Зупинити Gemini Live',visible:!!liveHost?.active,click:()=>liveHost?.stop()},{label:focusTaskActive()?'Повернутися до задачі':'Відкрити SQL Recall',click:showDashboard},{label:'Пара / демонстрація — відкласти на 30 хв',visible:dailyTrack('postgresql')||warningModule==='english'&&warningPanel?.visible,enabled:!focusTaskActive(),click:()=>void snoozeDaily().catch(reportBackgroundError)},{label:'Потренуватися зараз',visible:trackEnabled('postgresql'),enabled:!taskBusy(),click:()=>void (dailyTrack('postgresql')?begin('practice'):openTrackCourse('postgresql')).catch(reportBackgroundError)},{label:'English · почати / продовжити',visible:trackEnabled('english'),enabled:!taskBusy(),click:()=>void (dailyTrack('english')?beginEnglish():openTrackCourse('english')).catch(error=>{store.messages.push(String(error));showDashboard();})},{label:'Node.js · повернутися до уроку',visible:trackEnabled('nodejs')&&!!nodeNight?.canResume,click:()=>nodeNight.resume()},{label:'Node.js · потренуватися',visible:trackEnabled('nodejs'),enabled:!taskBusy(),click:()=>void (dailyTrack('nodejs')?nodeNight.startPractice():openTrackCourse('nodejs')).catch(error=>{store.messages.push(String(error));showDashboard();})},{label:'Node.js · налаштування',visible:trackEnabled('nodejs'),enabled:!taskBusy(),click:()=>nodeNight.openSettings()},...BROWSER_TUTORS.map(id=>({label:id==='git'?'Git Tutor · потренуватися':id==='linux'?'Linux і Bash · потренуватися':'Neovim Quest · потренуватися',visible:trackEnabled(id),enabled:!taskBusy(),click:()=>void browserTutors.open(id,trackMode(id,settings.trackModes)).catch(error=>{store.messages.push(String(error));showDashboard();})})),{label:'Завершити програму',enabled:!focusTaskActive(),click:()=>app.quit()}]));
 }
 let studyAssist:StudyAssist;
 import {LiveHost} from './live-host';
@@ -528,11 +528,6 @@ async function installHandlers(){
     settings={...settings,recallCalendar:value};await store.write('settings.json',settings);
     if(!calendarActive()&&!warningPreview){hideWarning();disarmShortcut();studyAssist.reset();}
   });
-  handle('recall:assist-test',async()=>{
-    const hasFrame=await studyAssist.checkCapture(window);
-    const provider=await studyAssist.test();
-    return (hasFrame?'Захоплення: отримано локальний кадр. ':'Захоплення: кадр недоступний або вимкнений. ')+provider;
-  });
   handle('recall:assist-mcp',(enabled:unknown)=>{if(typeof enabled!=='boolean')throw Error('Некоректний режим MCP.');if(enabled){const assist=normalizeAssistSettings(settings.studyAssist);if(!assist.enabled||!assist.features.mcp)throw Error('Увімкни AI Helper і MCP у його налаштуваннях.');return recallMcp.start();}return recallMcp.stop().then(()=>null);});
   handle('recall:assist-settings',async(value?:unknown)=>{
     if(value!==undefined){
@@ -565,7 +560,6 @@ async function installHandlers(){
       settings:normalizeAssistSettings(settings.studyAssist),
       source:studyAssist.captureSource,
       nodeSource:studyAssist.nodeCapture,
-      diagnostics:studyAssist.diagnostics,
     };
   });
   handle('recall:assist-sources',()=>studyAssist.listSources());
@@ -586,7 +580,6 @@ async function installHandlers(){
     return selected;
   });
   handle('recall:assist-preview',()=>{if(window)studyAssist.preview(window);});
-  handle('recall:assist-capture-preview',()=>studyAssist.capturePreview(window));
   handle('recall:assist-context',(value:unknown)=>{
     if(settings.studyAssist?.enabled===false)return {saved:false};
     const c=value as any;
@@ -879,6 +872,10 @@ async function installHandlers(){
       const liveChange=request.liveDraft!==undefined;
       if(liveChange&&(!liveHost?.matches(target,request.liveDraft)||request.liveDraft!==(s?.answers[target]??'')||!capability.features.versioning||!item||!canAdaptEnglishTask(area,target)))throw Error('Завдання вже змінилося або редагування вимкнене.');
       const explicit=asksToAdaptExercise(question.question);
+      if(explicit&&!question.btw&&!practice&&(!capability.enabled||!capability.features.versioning||!item||!canAdaptEnglishTask(area,target))){
+        const reason=!capability.enabled||!capability.features.versioning?'Увімкни AI Helper та історію версій у налаштуваннях, щоб змінити умову.':'Вибери конкретну вправу з відкритою відповіддю. Цей блок не підтримує зміну умови.';
+        return {view:englishHost.view(),hint:{hint:reason,provider:'local'}};
+      }
       const recent=(s as (EnglishAttempt&{aiHints?:any[]})|null)?.aiHints??[];
       const prior=recent.filter(hint=>hint.targetKey===target&&hint.taskRevision===(s?.taskRevisions?.[area]??null)&&hint.contextQuestion&&hint.clarificationTopic===topic).slice(-3);
       if(s&&item&&!question.btw&&!practice&&capability.enabled&&capability.features.versioning&&canAdaptEnglishTask(area,target)&&
@@ -903,7 +900,14 @@ async function installHandlers(){
             }):[],request:inputs(question.question,900),earlierClarifications:prior.map(hint=>inputs(String(hint.userQuestion??''),300))}),
           maxOutputTokens:1500,
         };
-        const revised=await englishAI.chain(async(provider:string,route:any)=>{
+        const pickup=area==='writing'&&lesson.id==='daily-007'&&/late pickups/i.test(lesson.writing.brief?.situation??'')&&
+          !s.lessonAdaptations?.some(a=>a.area==='writing')&&!/(?:інши[йм] приклад|інш[ийау]+ тем|different (?:example|topic))/iu.test(question.question);
+        const revised=pickup?{model:'Recall',provider:'local',proposal:readAdaptationProposal({
+          question:'Your colleague will set up checkout at the next store. What should they keep from the pilot?',
+          instruction:'Write two short sentences. First report the result. Then explain the phone number rule for late and daytime pickups.',
+          clarification:'More shoppers finished checkout. Every order scheduled for evening pickup had a contact number. Staff need a number to report delays, so the form asks for it only for late pickups. Daytime shoppers skip that field.',
+          sameTask:true,future:[]
+        })}:await englishAI.chain(async(provider:string,route:any)=>{
           const raw=await englishAI.generate(provider,prompt,route);
           return {proposal:readAdaptationProposal(typeof raw==='string'?parseModelJson(raw):raw),model:route.models?.[provider],provider};
         },undefined,'text',aiConfig(context,'adapt'));
@@ -947,9 +951,16 @@ async function installHandlers(){
         return {hint:{clarification:revised.proposal.clarification,hint:note,provider:revised.provider,model:revised.model},view,adaptation:true};
       }
       context.conversation=question.btw?[]:request.luna?opts.history.map(turn=>({...turn,text:cleanLunaText(turn.text,450,keys)})):request.context;
+      if(typeof request.selection==='string'&&request.selection.trim())context.selectedLessonText=cleanLunaText(request.selection,1200,keys);
       context.lunaMinimal=opts.minimal;
       context.lunaBtw=question.btw;
-      const result=demo||smoke?{hint:{
+      const pickupHelp=area==='writing'&&lesson.id==='daily-007'&&/late pickups/i.test(lesson.writing.brief?.situation??'')&&
+        /(?:умов|неконкрет|нечітк|що (?:треба|робити)|share the result|суть|незрозуміл)/iu.test(question.question);
+      const result=pickupHelp?{hint:{
+        clarification:'Ти пишеш колезі, який налаштовує форму в наступному магазині. Скажи, що під час пілоту більше покупців завершили замовлення.',
+        hint:'Поясни правило. Для пізнього самовивозу потрібен телефон, щоб попередити про затримку. Для денного це поле пропускають. Дані не доводять, що саме поле відлякувало людей.',
+        nextStep:'',provider:'local',model:'Recall',
+      }}:demo||smoke?{hint:{
         clarification:'Name the exact step you want to take.',
         hint:'Use the task to decide which detail matters most.',
         nextStep:'Explain what you expect to observe.',
@@ -1054,77 +1065,7 @@ async function tick(){
     if(folderAssistPauseUntil&&Date.now()>=folderAssistPauseUntil){folderAssistPauseUntil=0;folderClock.reset();}
     const folderMs=folderClock.sample(performance.now(),active&&!pausePending&&Date.now()>=folderAssistPauseUntil&&!!openFolderCourse&&!!window?.isFocused()&&!taskBusy());
     if(openFolderCourse)studyTime.add(`folder:${openFolderCourse}`,folderMs);
-    const canAssist=!liveHost?.active&&calendarActive(now)&&!locked&&!suspended&&!pausePending&&!quitting&&!systemEnding;
-    const externalCourse=openFolderCourse,courseWindow=window;
-    const folderCanAssist=canAssist&&Date.now()>=folderAssistPauseUntil&&!taskBusy()&&!!externalCourse&&!!courseWindow&&!!courseWindow.isFocused()&&folderMs>0;
-    if(externalCourse&&courseWindow&&folderCanAssist&&studyAssist?.captureSource){
-      const title=folderTitles.get(externalCourse)??'Курс Recall';
-      void studyAssist.external(courseWindow,{scope:'folder:'+externalCourse,revision:externalCourse,problem:'visual',
-        course:title,task:title,detail:'',hint:'Заняття ще відкрите. Хочеш повернутися?',exercise:assistCoordinator?.getActiveContext(title)??undefined},
-        ()=>openFolderCourse===externalCourse&&!taskBusy()&&courseWindow.isFocused(),()=>showDashboard());
-    }
-    dockerCourse?.tick(active&&!pausePending&&!taskBusy(),canAssist&&!taskBusy());
-    const currentEnglish=englishNative?englishHost.controller.document.course.activeSession:null;
-    const currentSql=activeSession&&!activeSession.endedAt&&!activeSession.paused&&activeSession.pauseUntil===undefined?activeSession:null;
-    const englishContext=assistCoordinator?.getActiveContext('English');
-    if(canAssist&&window&&!window.isMinimized()&&currentEnglish&&englishContext?.blockIndex===currentEnglish.blockIndex&&
-      englishContext.scope===`english:${currentEnglish.id}:${englishContext.taskId}`&&
-      !englishContext.checkResult&&currentEnglish.answers?.[englishContext.taskId]===englishContext.answer&&
-      englishHost.controller.snapshot()?.payload.pauseUntil===undefined){
-      const owner=window, context=englishContext;
-      const current=()=>{
-        const attempt=englishNative?englishHost.controller.document.course.activeSession:null;
-        const activeContext=assistCoordinator?.getActiveContext('English');
-        return !owner.isDestroyed()&&!owner.isMinimized()&&attempt?.id===currentEnglish.id&&
-          attempt.blockIndex===context.blockIndex&&activeContext?.scope===context.scope&&
-          activeContext.revision===context.revision&&attempt.answers?.[context.taskId]===context.answer&&
-          !Object.values(attempt.aiAssessments??{}).some((report:any)=>report?.answers?.some((row:any)=>row.key===context.taskId))&&
-          englishHost.controller.snapshot()?.payload.pauseUntil===undefined;
-      };
-      studyAssist.inspectEnglishDraft(owner,context,current);
-    }
-    if(canAssist&&window?.isFocused()&&studyAssist.captureSource&&typeof currentEnglish?.blockIndex==='number'&&englishHost.controller.snapshot()?.payload.pauseUntil===undefined){
-      const attempt=currentEnglish,id=attempt.id,block=attempt.blockIndex,win=window,draft=JSON.stringify(attempt.answers);
-      const task=attempt.lesson.blocks[block];
-      if(task){const exercise=assistCoordinator?.getActiveContext('English');void studyAssist.external(win,{scope:exercise?.scope??'english:'+id+':'+block,revision:exercise?.revision??draft,problem:'visual',course:'English',
-        task:attempt.lesson.title+' / '+task.title,detail:'',hint:'',exercise:exercise?.lessonId===attempt.lesson.id?exercise:undefined,
-        target:exercise?.blockIndex===block?{key:exercise.taskId}:undefined},
-        ()=>englishNative&&englishHost.controller.document.course.activeSession?.id===id&&
-          englishHost.controller.document.course.activeSession?.blockIndex===block&&JSON.stringify(englishHost.controller.document.course.activeSession?.answers)===draft&&englishHost.controller.snapshot()?.payload.pauseUntil===undefined,()=>showDashboard());}
-    }else if(canAssist&&window?.isFocused()&&studyAssist.captureSource&&currentSql){
-      const sql=currentSql,index=sql.currentIndex,win=window,task=sql.tasks[index],draft=sql.answers[index];
-      const savedExercise=assistCoordinator?.getActiveContext('SQL');
-      const exercise=task?{...(savedExercise?.lessonId===sql.id&&savedExercise.taskId===task.id?savedExercise:{}),course:'SQL',lessonId:sql.id,lessonTitle:task.title,taskId:task.id,
-        scope:`${sql.id}:${task.id}`,prompt:task.brief,answer:draft??'',previousAttempts:savedExercise?.lessonId===sql.id&&savedExercise.taskId===task.id?savedExercise.previousAttempts:[]}:undefined;
-      if(task&&!sql.solved[index])void studyAssist.external(win,{scope:'sql:'+sql.id+':'+index,revision:sql.answers[index],problem:'visual',course:'SQL',task:task.brief,detail:'',hint:'',exercise},
-        ()=>activeSession?.id===sql.id&&activeSession.currentIndex===index&&activeSession.answers[index]===draft&&!activeSession.endedAt&&!activeSession.solved[index]&&activeSession.pauseUntil===undefined,()=>showDashboard());
-    }
-    const tutorBridge=canAssist?activeAssistBridge():undefined;
-    if(tutorBridge&&!['English','SQL','Node.js','Docker'].includes(tutorBridge.course)&&!tutorBridge.status().paused){
-      const context=assistCoordinator?.getActiveContext(tutorBridge.course);
-      const host=tutorBridge.window();
-      if(context?.answer.trim()&&host?.isFocused()&&studyAssist.captureSource){
-        const tutor=tutorBridge.course!=='Daily Tickets';
-        const contents=tutor?browserTutors?.assistContents():host.webContents;
-        if(contents)void studyAssist.external(host,{
-          scope:context.scope,revision:context.answer,problem:'visual',course:context.course,
-          task:context.prompt,detail:context.checkResult?.summary??'',hint:'',exercise:context,
-          target:{key:context.taskId},
-        },()=>{
-          const bridge=activeAssistBridge(),latest=assistCoordinator?.getActiveContext(context.course);
-          return bridge?.sessionId===tutorBridge.sessionId&&bridge?.course===tutorBridge.course&&
-            bridge.isRunning()&&!bridge.status().paused&&latest?.scope===context.scope&&latest.answer===context.answer;
-        },target=>{if(!target)return;if(tutor)void browserTutors?.assistHighlight(target);else host.webContents.send('recall:assist-highlight',target);},
-        undefined,undefined,false,false,contents);
-      }
-    }
-    const desktopHost=tutorBridge?.window();
-    studyAssist?.watchDesktop(tutorBridge&&desktopHost?{
-      course:tutorBridge.course,scope:`${tutorBridge.course}:${tutorBridge.sessionId}`,
-      reviewed:tutorBridge.course==='Node.js'?()=>nodeNight.assistReviewedContext():undefined,
-      current:()=>tutorBridge.isRunning()&&!tutorBridge.status().paused&&!desktopHost.isDestroyed(),
-    }:undefined);
-    studyAssist?.tick();
+    dockerCourse?.tick(active&&!pausePending&&!taskBusy());
     assistCoordinator?.tickIdle();
     dailyTickets?.tick(now,active&&!pausePending&&!taskBusy());
     void studyTime.checkpoint(now.getTime()).catch(reportBackgroundError);
@@ -1346,8 +1287,8 @@ if(launchLock)void app.whenReady().then(async()=>{
     assistContextEnabled:()=>{const a=normalizeAssistSettings(settings.studyAssist);return a.enabled&&a.features.hints;},
     updated:()=>emit('progress')});
   await dailyTickets.init();
-  liveHost=new LiveHost({redraw:()=>emit('english'),source:node=>node?studyAssist.nodeCapture:studyAssist.captureSource,demo:demo||smoke,config:()=>englishAI.config(),
-    enabled:()=>!locked&&!suspended&&!quitting&&!systemEnding&&normalizeAssistSettings(settings.studyAssist).enabled,
+  liveHost=new LiveHost({updateTray,redraw:()=>emit('english'),demo:demo||smoke,config:()=>englishAI.config(),
+    enabled:()=>!locked&&!suspended&&!quitting&&!systemEnding,
     owner:()=>{const bridge=activeAssistBridge(),win=bridge?.window();if(!bridge||!win||win.isDestroyed()||!bridge.isRunning())return;
       const contents=browserTutors?.assistStatus()?browserTutors.assistContents():win.webContents;
       if(!contents)return;

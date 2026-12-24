@@ -1,3 +1,4 @@
+import {editRequested} from '../../core/live-help';
 import type {EnglishAttempt,EnglishLesson} from './types';
 
 type AdaptableArea='vocabulary'|'reading'|'listening'|'grammar'|'speaking'|'writing';
@@ -55,7 +56,7 @@ export function canAdaptEnglishTask(area:string,key:string):area is AdaptableAre
 }
 
 export function asksToAdaptExercise(question:string) {
-  return /(?:перепиши|переформулюй|зміни|спрости|rewrite|rephrase|simplify).{0,48}(?:умов|завдан|урок|приклад|вправ|case|task|exercise|question|example|lesson)/iu.test(question);
+  return editRequested(question);
 }
 
 export function asksAboutExercise(question:string) {
@@ -101,7 +102,7 @@ export function adaptEnglishExercise(attempt:EnglishAttempt,area:AdaptableArea,k
       if(lesson.speaking.scenario)lesson.speaking.scenario={...lesson.speaking.scenario,context,task:question,pointsToCover:[question]};
     }else{
       lesson.writing.prompt=question;
-      if(lesson.writing.brief)lesson.writing.brief={...lesson.writing.brief,situation:context,requirements:[]};
+      if(lesson.writing.brief)lesson.writing.brief={...lesson.writing.brief,situation:context,requirements:[question]};
     }
   };
   if(area==='speaking'||area==='writing'){

@@ -23,7 +23,7 @@ export class EnglishScreen {
   private nativeSpeechAudio:HTMLAudioElement|null=null;private nativeSpeechUrl:string|null=null;
   private luna:EnglishLunaChat;
   constructor(private root:HTMLElement,public state:EnglishView,private onUpdate:(state:EnglishView)=>void,private onHome:()=>void,private chatModels:NonNullable<Bootstrap['chatModels']>={},private onAiSettings:()=>void=()=>{}){
-    this.luna=new EnglishLunaChat(root,(area,key,question,context)=>this.askLuna(area,key,question,context),area=>
+    this.luna=new EnglishLunaChat(root,(area,key,question,context,selection)=>this.askLuna(area,key,question,context,selection),area=>
       ['speaking','writing','practice'].includes(area)||['simulation','checkpoint'].includes(this.state.lesson.type)
         ? this.chatModels.englishComplex : this.chatModels.english);
     this.render();
@@ -99,14 +99,14 @@ export class EnglishScreen {
     });
     return this.queue;
   }
-  private askLuna(area:string,key:string,question:string,luna:LunaOptions){
+  private askLuna(area:string,key:string,question:string,luna:LunaOptions,selection?:string){
     const work=this.queue.then(async()=>{
       await this.flush();
       const activeArea=this.state.run?.payload.phase==='reinforcement'?'practice':this.state.lesson.blocks[this.state.attempt?.blockIndex??-1]?.id;
       if(area!==activeArea||this.state.run?.status!=='active')throw Error('Open that task again to use the chat.');
       await this.stopRecording();this.stopSpeech();this.heartbeat('waiting');
       try{
-        const result=await window.recall.englishAI({action:'hint',area,targetKey:key,question,luna});
+        const result=await window.recall.englishAI({action:'hint',area,targetKey:key,question,luna,selection});
         this.state=result.view;this.onUpdate(this.state);await this.flush();
         if(result.adaptation)this.render();
         return {text:[result.hint.clarification,result.hint.hint,result.hint.nextStep].filter(Boolean).join('\n\n'),

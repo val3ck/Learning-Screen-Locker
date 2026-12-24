@@ -47,6 +47,14 @@ try{
  await live.locator('form input').waitFor({timeout:24000});
  await page.mouse.move(p.x,p.y);const started=Date.now();
  if(env.RECALL_LIVE_WAV){
+  await app.evaluate(()=>{
+    const send=WebSocket.prototype.send;
+    WebSocket.prototype.send=function(data){
+      const text=JSON.parse(data).realtimeInput?.text;
+      if(text)globalThis.hasVoiceFocus=text.includes('and ⟦getting⟧')&&text.includes('pointedIssue');
+      return send.call(this,data);
+    };
+  });
   await live.getByText('Мікрофон вимк.').click();
  }else{
   await live.locator('form input').fill('Why is the second "getting" after "may work longer and" incorrect? Explain in Ukrainian.');
@@ -54,6 +62,7 @@ try{
  }
  await page.locator('.en-luna-widget .sql-chat-close').click();
  if(env.RECALL_LIVE_WAV)await page.waitForTimeout(6000);console.log('mid',await status.textContent());
+ if(env.RECALL_LIVE_WAV)assert.equal(await app.evaluate(()=>globalThis.hasVoiceFocus),true,'The voice question should target the second getting');
  try{await page.locator('[data-assist-marker]').waitFor({timeout:35000})}
  finally{console.log('reply',await status.textContent())}
  const marker=page.locator('[data-assist-marker]');
@@ -64,10 +73,10 @@ try{
  assert.match(await status.textContent(),/may|модальн|паралельн|базов|початков|інфінітив/i);
  await page.mouse.wheel(0,68);await page.waitForTimeout(200);
  if(env.RECALL_LIVE_WAV){
+  await page.locator('.en-luna-widget .sql-chat-launcher').click();
   await live.getByText('Звук вимк.').click();
   assert.equal(await live.getByText('Звук ✓').getAttribute('aria-pressed'),'true');
   await live.getByText('Мікрофон ✓').click();
-  await page.locator('.en-luna-widget .sql-chat-launcher').click();
   const followup=live.locator('form input');
   await followup.fill('Чому після work longer and не підходить друге getting?');
   const before=Date.now();
@@ -92,7 +101,7 @@ try{
  await page.waitForFunction(()=>document.querySelector('#recall-live')?.shadowRoot.querySelector('p').textContent==='Готовий до запитання',undefined,{timeout:24000});
  assert.equal(await el.inputValue(),value.replace('and getting','and get'));
  console.log('pause + resume OK');
- await live.getByText('Зупинити').click();
+ await live.getByRole('button',{name:'Зупинити'}).click();
  console.log('Live pilot OK',await app.evaluate(({app})=>app.getVersion()));
 }finally{
  await app.evaluate(({BrowserWindow})=>{for(const win of BrowserWindow.getAllWindows())if(win.webContents.getURL().includes('/index.html'))win.emit('query-session-end',{})}).catch(()=>{});

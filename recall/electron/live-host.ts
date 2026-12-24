@@ -1,12 +1,13 @@
 import {DesktopStudyAssist} from './desktop-study-assist';
 import {desktopCapturer,nativeImage,ipcMain, type WebContents, type NativeImage} from 'electron';
 import {GeminiConnection} from './gemini-connection';
-import {liveReserve,tutorRules,type VisionRoute,FrameClock,livePrompt,sameDraft,type LiveContext,type LiveEvent} from '../src/core/live-help';
+import {visualHint,metrics} from '../src/core/live-coach';
+import {translationTarget,FrameClock,livePrompt,sameDraft,type LiveContext,type LiveEvent} from '../src/core/live-help';
 import {createHash} from 'node:crypto';
 
 export type LiveOwner={contents:WebContents;session:string;paused:boolean;course:string};
-type Access={redraw:()=>void;source:(node:boolean)=>{id:string;name:string}|null;owner:()=>LiveOwner|undefined;config:()=>any;enabled:()=>boolean;demo:boolean};
-type Run={retryAsk?:boolean;grant?:number;voicing?:boolean;skipped?:number;bytes?:number;switches?:number;source:string;routes:VisionRoute[];reserve?:boolean;abort?:AbortController;owner:LiveOwner;conn?:GeminiConnection;ready:boolean;mic:boolean;sound:boolean;clock:FrameClock;
+type Access={redraw:()=>void;updateTray:()=>void;owner:()=>LiveOwner|undefined;config:()=>any;enabled:()=>boolean;demo:boolean};
+type Run={retriedEmpty?:boolean;retryAsk?:boolean;grant?:number;voicing?:boolean;skipped?:number;bytes?:number;switches?:number;source:string;watch:boolean;compat?:boolean;candidate?:ReturnType<typeof setTimeout>;started?:number;latencies:number[];videoBytes:number;sample?:LiveContext;abort?:AbortController;owner:LiveOwner;conn?:GeminiConnection;ready:boolean;mic:boolean;sound:boolean;clock:FrameClock;
   frame?:Promise<void>;hash?:string;pending?:LiveContext;ctx?:LiveContext;question?:string;
   expire?:ReturnType<typeof setTimeout>;frames:number;tokens:number;paused:boolean;retry:number;generation:number};
 export class LiveHost{
@@ -31,33 +32,50 @@ export class LiveHost{
       if(!owner||owner.contents!==e.sender||owner.paused||!access.enabled())return false;
       if(op==='refreshEnglish'&&run&&owner.course==='English'){access.redraw();return true}
       if(op==='available')return true;
-      if(op==='sources')return {course:owner.course,current:access.source(owner.course==='Node.js')?.id,
+      if(op==='sources')return {course:owner.course,current:'lesson',
         windows:await this.windows()};
       if(op==='start'){
         const source=String(input?.source??'');
-        if(source!=='lesson'&&(!source.startsWith('window:')||!(await this.windows()).some(w=>w.id===source)))return false;
-        if(access.owner()?.contents!==e.sender)return false;
-        if(run)this.stop();
-        const s:Run={source,routes:access.demo?[]:liveReserve(access.config(),Array.isArray(input?.allowed)?input.allowed:[]),owner,ready:false,mic:false,sound:false,clock:new FrameClock(),frames:0,tokens:0,paused:false,retry:0,generation:0};
-        this.run=s;
+        if(!translationTarget(source)&&source!=='lesson'&&(!source.startsWith('window:')||!(await this.windows()).some(w=>w.id===source)))return false;
+        const current=access.owner();if(current?.contents!==e.sender||current.session!==owner.session||current.paused||!access.enabled())return false;
+        if(this.run||run)return false;
+        const s:Run={source,watch:!translationTarget(source),latencies:[],videoBytes:0,owner,ready:false,mic:false,sound:false,clock:new FrameClock(),frames:0,tokens:0,paused:false,retry:0,generation:0};
+        this.run=s;access.updateTray();
         this.connect(s);
         return true;
       }
       if(!run||!this.valid(run))return false;
-      if(run.reserve&&['sound','mic','audio','speak','frame','speechFrame'].includes(op))return false;
+      if(op==='watch'||op==='clear'){
+        if(op==='watch')run.watch=input===true&&!translationTarget(run.source);
+        this.pointer.clearLive();clearTimeout(run.candidate);run.candidate=undefined;run.sample=undefined;return true;
+      }
       if(op==='sound'){run.sound=input===true;return true}
-      if(op==='grant'){if(!run.ready||run.reserve)return false;run.grant=Date.now()+8000;return true}
+      if(op==='grant'){if(!run.ready)return false;run.grant=Date.now()+8000;return true}
       if(op==='mic'){
+        if(run.mic&&input===false&&translationTarget(run.source))run.conn?.endAudio();
         run.mic=input===true;run.grant=undefined;
         if(!run.mic&&run.voicing){run.conn?.activity(false);run.voicing=false}
         return true
       }
       if(op==='context'&&this.context(input)){
-        if(run.ctx&&run.ctx.scope!==input.scope){this.stop('Вправа змінилася. Увімкни Live для нової вправи.');return false}
-        if(run.source==='lesson'&&run.pending&&!sameDraft(run.pending,input)){this.cancel(run);run.conn?.close();run.ready=false;if(!run.reserve)this.connect(run);else run.ready=true}
+        const prev=run.ctx;
+        if(prev&&!sameDraft(prev,input)){
+          clearTimeout(run.candidate);run.candidate=undefined;run.sample=undefined;
+          if(prev.scope!==input.scope||prev.key!==input.key){
+            this.pointer.clearLive();run.hash=undefined;
+            if(run.pending){
+              this.cancel(run);run.ready=false;run.conn?.close();this.connect(run);
+            }
+          }
+        }
         run.ctx=input;return true;
       }
       if(!run.ready)return false;
+      if(translationTarget(run.source)){
+        if(op!=='audio'||!run.mic||!(input instanceof Uint8Array)||input.length>32768)return false;
+        run.bytes=(run.bytes??0)+input.length;
+        return run.conn?.audio(input)??false;
+      }
       if(op==='frame'){await this.frame(run,false);return true}
       if(op==='end'&&run.pending&&run.voicing){run.voicing=false;run.conn?.activity(false);return true}
       if(op==='audio'&&run.mic&&input instanceof Uint8Array&&input.length<=32768&&run.pending){
@@ -65,18 +83,32 @@ export class LiveHost{
         run.bytes=(run.bytes??0)+input.length;return run.conn?.audio(input)??false;
       }
       if((op==='ask'||op==='speak')&&this.context(input?.context)){
-        if(run.pending||op==='speak'&&!run.mic)return false;
+        if(op==='speak'&&!run.mic)return false;
+        if(run.pending){
+          if(op!=='speak')return false;
+          // A new transport generation makes late packets from the interrupted turn harmless.
+          this.cancel(run);run.ready=false;run.conn?.close();this.connect(run);
+          const gen=run.generation;
+          for(let i=0;i<160&&!run.ready&&gen===run.generation&&this.valid(run)&&run.mic;i++)await new Promise(r=>setTimeout(r,50));
+          if(gen!==run.generation||!this.valid(run)||!run.mic||!run.ready||run.pending)return false;
+        }
         const question=typeof input.text==='string'?input.text.trim().slice(0,1600):'';
         if(op==='ask'&&!question)return false;
         const ctx:LiveContext=run.source==='lesson'?input.context:{key:'',task:'External application',scope:input.context.scope,answer:''};
         this.pointer.clearLive();
-        run.ctx=input.context;run.pending=ctx;run.question=question;
+        clearTimeout(run.candidate);run.candidate=undefined;run.sample=undefined;run.started=Date.now();run.ctx=input.context;run.pending=ctx;run.question=question;run.retriedEmpty=false;
         this.notify(run,{type:'busy',text:'Аналізую запитання…'});
         run.expire=setTimeout(()=>{if(this.run===run&&run.pending===ctx)this.stop('Час очікування вичерпано. Запусти Live ще раз.')},65000);
-        if(run.reserve){void this.askReserve(run,ctx,question);return true}
+
         await this.frame(run,true);
         if(!this.valid(run)||run.pending!==ctx)return false;
-        if(op==='ask')run.conn?.text(livePrompt(ctx,question));else if(run.mic)run.voicing=run.conn?.activity(true);else{this.cancel(run);this.notify(run,{type:'ready',text:'Мікрофон вимкнено',provider:'Gemini Live'});return false}
+        if(op==='ask')run.conn?.text(livePrompt(ctx,question));else if(run.mic){
+          run.voicing=run.conn?.activity(true);
+          // The screen alone may show several cards. Bind speech to the same draft, pointer
+          // and lesson memory as typed questions, even when no text is selected.
+          if(run.source==='lesson'&&run.voicing)run.conn?.text(livePrompt(ctx,
+            'Context for the upcoming spoken question only. Wait for my voice. Focus on selectedLessonText, otherwise on the marked word in the draft. Ignore unrelated examples in the image.'));
+        }else{this.cancel(run);this.notify(run,{type:'ready',text:'Мікрофон вимкнено',provider:'Gemini Live'});return false}
         return true;
       }
       if(op==='speechFrame'&&run.mic&&run.pending){if(run.source==='lesson'&&this.context(input)&&sameDraft(run.pending,input)){run.pending.xy=input.xy;run.pending.point=input.point??run.pending.point}await this.frame(run,true);return true}
@@ -86,6 +118,11 @@ export class LiveHost{
   }
   private context(c:any):c is LiveContext{
     return c&&['key','scope','answer','task'].every(k=>typeof c[k]==='string'&&c[k].length<=20000)
+      &&(!c.lesson||typeof c.lesson==='string'&&c.lesson.length<=1300)
+      &&(!c.profile||typeof c.profile==='string'&&c.profile.length<=420)
+      &&(!c.selection||typeof c.selection==='string'&&c.selection.length<=1400)
+      &&(!c.nearby||typeof c.nearby==='string'&&c.nearby.length<=1100)
+      &&(!c.history||Array.isArray(c.history)&&c.history.length<=6&&c.history.every((h:unknown)=>typeof h==='string'&&h.length<=500))
       &&(!c.point||typeof c.point.word==='string'&&Number.isSafeInteger(c.point.offset));
   }
   matches(key:string,answer:string){const s=this.run;return !!s&&this.valid(s)&&s.source==='lesson'&&s.ctx?.key===key&&s.ctx.answer===answer}
@@ -103,12 +140,12 @@ export class LiveHost{
   private notify(s:Run,msg:LiveEvent){
     if(this.run===s&&!s.owner.contents.isDestroyed())s.owner.contents.send('recall:live-event',msg);
   }
-  private cancel(s:Run){s.retryAsk=false;s.voicing=false;s.abort?.abort();clearTimeout(s.expire);s.pending=undefined;s.question=''}
+  private cancel(s:Run){clearTimeout(s.candidate);s.candidate=undefined;s.sample=undefined;s.retryAsk=false;s.voicing=false;s.abort?.abort();clearTimeout(s.expire);s.pending=undefined;s.question=''}
   stop(text='Live вимкнено'){
     const s=this.run;if(!s)return;
     this.notify(s,{type:'stop',text});
-    this.pointer.reset();this.run=undefined;this.cancel(s);s.conn?.close();
-    console.info('[Live]',s.owner.course,'frames',s.frames,'duplicates',s.skipped??0,'audio seconds',(s.bytes??0)/32000,'switches',s.switches??0,'reported tokens',s.tokens);
+    this.pointer.reset();this.run=undefined;this.access.updateTray();this.cancel(s);s.conn?.close();
+    console.info('[Live]',s.owner.course,'frames',s.frames,'duplicates',s.skipped??0,'audio seconds',(s.bytes??0)/32000,'switches',s.switches??0,'reported tokens',s.tokens||'unknown','image bytes',s.videoBytes,'first text ms',metrics(s.latencies));
   }
   pauseNow(){this.tick()}
   private tick(){
@@ -119,14 +156,14 @@ export class LiveHost{
       this.pointer.reset();s.mic=false;s.grant=undefined;s.paused=true;s.ready=false;s.conn?.close();this.cancel(s);this.notify(s,{type:'pause',text:'Перерва'});return
     }
     if(!owner.paused&&s.paused&&owner.contents.isFocused()){
-      if(s.reserve){s.paused=false;this.fallback(s);return}
+
       s.paused=false;s.hash=undefined;s.clock=new FrameClock();this.connect(s);
     }
   }
   private connect(s:Run,resume?:string){
     const key=this.access.demo?(process.env.RECALL_LIVE_TEST==='1'?process.env.GEMINI_API_KEY:''):this.access.config().keys?.gemini;
     if(!key){this.stop('Додай ключ Gemini в налаштуваннях ШІ.');return}
-    const generation=++s.generation;
+    const generation=++s.generation,language=translationTarget(s.source);
     s.conn=new GeminiConnection(key,(type,value)=>{
       if(!this.valid(s)||generation!==s.generation)return;
       switch(type){
@@ -138,13 +175,18 @@ export class LiveHost{
             void this.frame(s,true).then(()=>{
               if(this.valid(s)&&s.generation===generation&&s.pending===pending&&s.question)s.conn?.text(livePrompt(pending,s.question));
             });
-          }else this.notify(s,{type:'ready',provider:'Gemini Live',text:'Готовий до запитання'});
+          }else this.notify(s,language?{type:'ready',provider:'Переклад · '+language.toUpperCase(),text:'Увімкни мікрофон для перекладу.'}:{type:'ready',provider:'Gemini Live',text:s.compat?'Доступні запитання й локальні підказки. Автоматичне відео недоступне.':'Готовий до запитання'});
           break;
         }
         case 'usage':s.tokens+=Number(value.totalTokenCount)||0;break;
         case 'failed':{
           s.ready=false;
-          if(value.reason==='quota'){this.fallback(s);return}
+          if(value.reason==='quota'){this.stop('Квота вичерпана. Запитай текстом у Luna. Кадри й звук зупинено.');return}
+          if(value.reason==='format'&&!s.compat&&!language){
+            s.compat=true;s.retryAsk=!!(s.pending&&s.question&&!s.voicing);
+            if(!s.retryAsk)this.cancel(s);
+            this.connect(s);return;
+          }
           if(value.reason==='network'&&s.retry++<1){
             s.retryAsk=!!(s.pending&&s.question&&!s.voicing);
             if(!s.retryAsk)this.cancel(s);
@@ -154,57 +196,42 @@ export class LiveHost{
           }
           this.stop(value.reason==='quota'?'Квота Live вичерпана':value.reason==='key'?'Перевір ключ Gemini':value.reason==='format'?'Gemini відхилив формат Live':'З’єднання Live перервано');break;
         }
-        case 'audio':if(s.sound&&s.pending)this.notify(s,{type:'audio',audio:value});break;
+        case 'caption':if(language&&typeof value==='string')this.notify(s,{type:'caption',text:value.slice(0,3200)});break;
+        case 'partial':
+          if(s.pending&&s.started&&value){s.latencies.push(Date.now()-s.started);s.started=undefined}
+          if(s.pending&&typeof value==='string'&&value&&!/^\s*(?:HINT\s*\||SILENT\b)/i.test(value))this.notify(s,{type:'partial',text:value.slice(0,3200),context:s.pending});break;
+        case 'audio':if(s.sound&&(language||s.pending&&(!s.ctx||s.source!=='lesson'||sameDraft(s.ctx,s.pending))))this.notify(s,{type:'audio',audio:value});break;
         case 'question':if(s.pending){s.question=value;this.notify(s,{type:'question',text:value})}break;
         case 'answer':{
           const context=s.pending,question=s.question;
-          if(!context)return;
+          if(!context){
+            const hint=visualHint(String(value)),sample=s.sample,hash=s.hash;
+            if(!hint||!hint.quote||!sample||!s.watch||s.compat||s.candidate||sample.selection)return;
+            if(s.source==='lesson'&&(!sample.answer.includes(hint.quote)||sample.answer.split(hint.quote).length!==2))return;
+            s.candidate=setTimeout(()=>{
+              s.candidate=undefined;
+              if(!this.valid(s)||!s.watch||generation!==s.generation||s.pending||!s.ctx||!sameDraft(s.ctx,sample)||s.hash!==hash||!s.ready)return;
+              if(s.source==='lesson')this.notify(s,{type:'hint',context:sample,...hint});
+              else this.point(s,hint.quote,hint.text);
+            },17000);
+            return;
+          }
+          if(/^\s*(?:HINT\s*\||SILENT\b)/i.test(String(value)))value='';
+          if(!value&&question&&!s.retriedEmpty&&s.conn){
+            s.retriedEmpty=true;
+            if(s.conn.text(livePrompt(context,question)))return;
+          }
           this.cancel(s);
-          const text=String(value||'Не вдалося прочитати відповідь. Уточни місце.').slice(0,1000);
+          const text=String(value||'Не почув запитання. Спробуй ще раз або напиши його.').slice(0,3200);
           const quote=text.match(/["“«「](.{1,90}?)["”»」]/u)?.[1];
           this.point(s,quote,text);this.notify(s,{type:'answer',context,text,quote,question});
           break;
         }
       }
-    },resume);
-  }
-  private fallback(s:Run){
-    const route=s.routes[0];
-    if(!route){this.stop('Квота вичерпана. Доступного резерву немає. Чат Luna залишається доступним.');return}
-    s.switches=(s.switches??0)+1;s.conn?.close();s.conn=undefined;s.reserve=true;s.ready=true;s.mic=s.sound=false;
-    this.notify(s,{type:'micOff',provider:route.id,text:'Кадри та текст · '+route.id});
-    const ctx=s.pending;
-    if(ctx&&s.question)void this.askReserve(s,ctx,s.question);
-    else{this.cancel(s);this.notify(s,{type:'status',text:'Продовжуй текстом · '+route.id})}
-  }
-  private async askReserve(s:Run,ctx:LiveContext,text:string){
-    const route=s.routes[0];if(!route)return;
-    const valid=()=>this.valid(s)&&s.pending===ctx&&s.routes[0]===route;
-    const image=await this.capture(s).catch(()=>undefined);
-    if(!valid())return;
-    if(!image||image.isEmpty()){this.stop('Вікно недоступне.');return}
-    const data=(image.getSize().width>1280?image.resize({width:1280}):image).toJPEG(78);
-    s.abort=new AbortController();
-    try{
-      const config=this.access.config();
-      if(!liveReserve(config,[route.id]).some(r=>r.model===route.model))throw Error();
-      const r=await fetch(route.url,{method:'POST',redirect:'error',signal:AbortSignal.any([s.abort.signal,AbortSignal.timeout(22000)]),
-        headers:{Authorization:'Bearer '+config.keys[route.id],'Content-Type':'application/json'},
-        body:JSON.stringify({model:route.model,...(route.id==='openrouter'?{provider:{max_price:{prompt:0,completion:0,image:0,request:0}}}:{}),
-          messages:[{role:'system',content:tutorRules},{role:'user',content:[{type:'text',text:livePrompt(ctx,text)},
-            {type:'image_url',image_url:{url:'data:image/jpeg;base64,'+data.toString('base64')}}]}]})});
-      if(!r.ok)throw Error();
-      const body=await r.json() as any;
-      const answer=body.choices?.[0]?.message?.content;
-      if(typeof answer!=='string'||!answer.trim())throw Error();
-      if(valid()){
-        s.frames++;s.tokens+=Number(body.usage?.total_tokens)||0;
-        this.cancel(s);this.point(s,answer.match(/[“«\x22](.{1,90}?)[”»\x22]/u)?.[1],answer);
-        this.notify(s,{type:'answer',question:text,text:answer.slice(0,900),context:ctx,quote:answer.match(/["“«](.{1,90}?)["”»]/u)?.[1]});
-      }
-    }catch{if(valid()){s.routes.shift();this.fallback(s)}}
+    },resume,language,!language&&!s.compat);
   }
   private async capture(s:Run):Promise<NativeImage|undefined>{
+    if(translationTarget(s.source))return;
     if(s.source==='lesson'){
       const hidden=await s.owner.contents.executeJavaScript("Array.from(document.querySelectorAll('input[type=password]')).some(el=>el.getClientRects().length)");
       if(hidden||!this.valid(s))return;
@@ -216,15 +243,16 @@ export class LiveHost{
     return win.thumbnail;
   }
   private async frame(s:Run,active:boolean){
+    if(!active&&(!s.watch||s.pending||s.compat))return;
     if(s.frame){await s.frame;if(!active)return}
-    if(!this.valid(s)||!s.ready||s.frame)return;
+    if(!this.valid(s)||!s.ready||s.frame||!active&&s.source==='lesson'&&!s.owner.contents.isFocused())return;
     const gen=s.generation;
     s.frame=(async()=>{
       const wait=1000-(Date.now()-s.clock.sent);
       if(active&&wait>0)await new Promise(r=>setTimeout(r,wait));
       if(!this.valid(s)||gen!==s.generation||!s.clock.due(Date.now(),active))return;
       const image=await this.capture(s);
-      if(!this.valid(s)||gen!==s.generation||!image||image.isEmpty())return;
+      if(!this.valid(s)||gen!==s.generation||!image||image.isEmpty()||!active&&s.source==='lesson'&&!s.owner.contents.isFocused())return;
       const resized=image.getSize().width>1280?image.resize({width:1280}):image;
       const pos=active&&s.source==='lesson'?s.pending?.xy:undefined;
       let frame=resized;
@@ -243,7 +271,11 @@ export class LiveHost{
       const data=frame.toJPEG(78);
       const hash=createHash('sha256').update(data).digest('hex');
       if(!s.clock.accept(Date.now(),active,s.hash!==hash)){s.skipped=(s.skipped??0)+1;return}
-      if(s.conn?.image(data)){s.hash=hash;s.frames++}
+      if(!active&&(!s.watch||s.pending||s.compat))return;
+      if(s.conn?.image(data)){
+        if(hash!==s.hash){clearTimeout(s.candidate);s.candidate=undefined}
+        s.sample=active?undefined:s.ctx;s.hash=hash;s.frames++;s.videoBytes+=data.length;
+      }
     })().catch(()=>{if(this.valid(s))this.stop('Вікно недоступне. Вибери його ще раз.')}).finally(()=>{s.frame=undefined});
     await s.frame;
   }

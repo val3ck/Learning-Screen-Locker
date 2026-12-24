@@ -179,63 +179,14 @@ class ForegroundWindow {
   }
 }
 
-const hints: Record<string, string> = {
-  'may work longer and getting': 'Після may тримай work і get в однаковій формі. Перевір друге дієслово.',
-  'does not manages': 'Після does not потрібне дієслово в базовій формі.',
-  'could to check': 'Після could став дієслово в базовій формі без to.',
-  'should checks': 'Після should потрібне дієслово в базовій формі.',
-  'command not found': 'Звір назву команди й перевір, чи вона доступна в цій оболонці.',
-  'No such file or directory': 'Перевір поточну папку та точне ім’я файлу або каталогу.',
-  'Cannot find module': 'Звір шлях імпорту з розташуванням і назвою файлу.',
-  'fatal: not a git repository': 'Перевір, чи твій термінал відкритий усередині потрібного Git-репозиторію.',
-  'syntax error at or near': 'Переглянь конструкцію безпосередньо перед місцем, на яке вказав PostgreSQL.',
-};
-const englishQuotes = ['may work longer and getting', 'does not manages', 'could to check', 'should checks'];
-const diagnosticQuotes = Object.keys(hints).filter(quote => !englishQuotes.includes(quote));
-const quotesFor = (course: string) => course === 'English' ? englishQuotes : diagnosticQuotes;
-
-type Watched = { scope: string; course: string; displayId: string; current: () => boolean; checkedSnippet: () => string | undefined };
-const contains = (outer: Rectangle, inner: Rectangle) => inner.width > 0 && inner.height > 0 &&
-  inner.x >= outer.x && inner.y >= outer.y &&
-  inner.x + inner.width <= outer.x + outer.width && inner.y + inner.height <= outer.y + outer.height;
-
-function allowedWindow(display: Electron.Display, observation?: Observation) {
-  if (!observation) return false;
-  const bounds = screen.screenToDipRect(null, observation.bounds);
-  return screen.getDisplayMatching(bounds).id === display.id;
-}
-
-function classify(observation: Observation): string | undefined {
-  const app = observation.process;
-  if (/^(chrome|msedge|firefox|brave|vivaldi|opera|zen|arc)$/.test(app)) return 'відкрита вкладка браузера';
-  if (/^(discord|telegram|slack|teams|ms-teams)$/.test(app)) return 'відкритий месенджер';
-  if (/^(code|code-insiders|codium|notepad|notepad\+\+)$/.test(app)) return 'відкритий редактор';
-  if (/^(windowsterminal|openconsole|conhost|powershell|pwsh|wezterm-gui|alacritty|kitty|wsl)$/.test(app)) return 'відкритий термінал';
-  if (observation.fullScreen) return 'інша програма на весь екран';
-}
-
 export class DesktopStudyAssist {
   private readonly foreground = new ForegroundWindow();
-  private next = 0;
-  private busy = false;
-  private watch?: Watched;
-  private found?: { window: string; quote: string };
-  private shown = new Set<string>();
-  private sessionScope?: string;
   private pointer?: BrowserWindow;
   private pointerExpiry = 0;
   private pointerAnchor?: Rectangle;
-  status = 'Очікує на активний урок і вибраний монітор.';
-
-  constructor(private readonly timing = { scan: 90_000, confirm: 30_000, track: 700 }) {}
 
   reset() {
     this.clearLive();
-    this.watch = undefined;
-    this.found = undefined;
-    this.next = 0;
-    this.shown.clear();
-    this.sessionScope = undefined;
     this.closePointer();
     this.foreground.stop();
   }
@@ -243,7 +194,7 @@ export class DesktopStudyAssist {
   private liveTimer?:ReturnType<typeof setTimeout>;
   private liveId=0;
   clearLive(){
-    this.liveId++;clearTimeout(this.liveTimer);this.closePointer();
+    this.liveId++;clearTimeout(this.liveTimer);this.closePointer();this.foreground.stop();
   }
   async trackLive(source:string,quote:string,hint:string,current:()=>boolean,unclear:()=>void){
     this.clearLive();
@@ -253,115 +204,26 @@ export class DesktopStudyAssist {
     const scan=async()=>{
       if(!valid()){if(id===this.liveId)this.clearLive();return}
       const obs=await this.foreground.read(handle,[quote]);
-      if(!valid())return;
+      if(!valid()){if(id===this.liveId)this.clearLive();return}
       if(obs?.window!==handle||!obs.target||!obs.quote){
         this.clearLive();unclear();return;
       }
       const anchor=screen.screenToDipRect(null,obs.target);
       const display=screen.getDisplayMatching(anchor);
+      if(anchor.width<1||anchor.height<1||anchor.x<display.bounds.x||anchor.y<display.bounds.y){this.clearLive();return}
       if(!this.pointer)this.openPointer(display,anchor,hint.slice(0,150),valid);
       else this.positionPointer(display,anchor);
       this.liveTimer=setTimeout(()=>void scan(),450);
     };
     await scan();
   }
-  async activity(displayId: string, current: () => boolean): Promise<string | undefined> {
-    if (!current()) return;
-    const display = screen.getAllDisplays().find(item => String(item.id) === displayId);
-    if (!display || process.platform !== 'win32') return;
-    const foreground = await this.foreground.read();
-    if (!current()) return;
-    if (foreground && allowedWindow(display, foreground)) {
-      const activity = classify(foreground);
-      if (activity) return activity;
-    }
-    const visible = await this.foreground.read(undefined, undefined, screen.dipToScreenRect(null, display.bounds));
-    if (current() && visible && allowedWindow(display, visible)) return classify(visible);
-  }
-
-  tick(next?: Watched) {
-    if (!next || !next.current()) {
-      this.watch = undefined;
-      this.found = undefined;
-      this.next = 0;
-      this.closePointer();
-      return;
-    }
-    if (this.watch?.scope !== next.scope || this.watch.displayId !== next.displayId) {
-      this.found = undefined;
-      if (this.sessionScope !== next.scope) {
-        this.shown.clear();
-        this.sessionScope = next.scope;
-      }
-      this.closePointer();
-      this.next = Date.now() + this.timing.scan;
-    }
-    this.watch = next;
-    if (this.pointer && Date.now() >= this.pointerExpiry) this.closePointer();
-    if (!this.busy && Date.now() >= this.next) {
-      this.busy = true;
-      void this.scan(next).catch(() => this.closePointer()).finally(() => { this.busy = false; });
-    }
-  }
-
-  private async scan(watch: Watched) {
-    this.next = Date.now() + this.timing.scan;
-    const valid = () => this.watch?.scope === watch.scope && this.watch.displayId === watch.displayId && watch.current();
-    const display = screen.getAllDisplays().find(item => String(item.id) === watch.displayId);
-    const foreground = await this.foreground.read();
-    if (!valid()) return;
-    this.status = foreground ? 'Активне вікно знайдено: '+(classify(foreground)??'інша програма') : 'Windows не повернув активного вікна.';
-    const previous = this.found;
-    if (!display || !foreground || !allowedWindow(display, foreground) ||
-        (this.pointer && previous?.window !== foreground.window)) {
-      this.found = undefined;
-      this.closePointer();
-      return;
-    }
-    this.status = 'Перевіряє доступний текст на вибраному моніторі.';
-    const snippet = watch.checkedSnippet();
-    const quotes = quotesFor(watch.course);
-    const observation = await this.foreground.read(foreground.window, snippet ? [snippet, ...quotes] : quotes);
-    if (!valid()) return;
-    if (!observation?.quote || !observation.target || (observation.quote === snippet && watch.checkedSnippet() !== snippet)) {
-      this.status = 'У доступному тексті немає однозначного збігу.';
-      this.found = undefined;
-      this.closePointer();
-      return;
-    }
-    this.status = 'Знайдено точний фрагмент у сторонньому вікні.';
-    const anchor = screen.screenToDipRect(null, observation.target);
-    if (!contains(display.bounds, anchor)) {
-      this.found = undefined;
-      this.closePointer();
-      return;
-    }
-    const seen = previous?.window === observation.window && previous.quote === observation.quote;
-    this.found = { window: observation.window, quote: observation.quote };
-    const key = observation.quote;
-    if (!seen) {
-      this.closePointer();
-      this.next = Date.now() + this.timing.confirm;
-      return;
-    }
-    if (this.pointer) {
-      this.positionPointer(display, anchor);
-      this.next = Date.now() + this.timing.track;
-    } else if (!this.shown.has(key)) {
-      this.shown.add(key);
-      const hint = key === snippet ? 'Рев’ю позначило цей рядок. Перевір, які значення сюди потрапляють у проблемному випадку.' : hints[key];
-      this.openPointer(display, anchor, hint, valid);
-      this.next = Date.now() + this.timing.track;
-    }
-  }
-
   private positionPointer(display: Electron.Display, anchor: Rectangle) {
     if (this.pointerAnchor && JSON.stringify(this.pointerAnchor) === JSON.stringify(anchor)) return;
     this.pointerAnchor = anchor;
     const panelWidth = Math.min(360, display.bounds.width);
     const panelHeight = 90;
     const area = display.bounds;
-    const x = Math.min(anchor.x, area.x + area.width - panelWidth);
+    const x = Math.max(area.x,Math.min(anchor.x, area.x + area.width - panelWidth));
     const below = anchor.y + anchor.height + panelHeight <= area.y + area.height;
     const y = below ? anchor.y + anchor.height : Math.max(area.y, anchor.y - panelHeight);
     const targetX = Math.min(panelWidth - 20, Math.max(10, anchor.x - x + 10));
@@ -394,7 +256,7 @@ export class DesktopStudyAssist {
       .below .pointer{transform:none}.hint{background:#f7fcf5;border:1px solid #59946b;border-radius:8px;padding:7px 10px}
       strong{display:block;margin-bottom:2px}.pointer,.hint{animation:appear .18s ease-out}@keyframes appear{from{opacity:0}}
       @media(prefers-reduced-motion:reduce){.pointer,.hint{animation:none}}
-      </style><div class="pointer"></div><div class="hint"><strong>Recall · AI Helper</strong>${hint.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')}</div></html>`;
+      </style><div class="pointer"></div><div class="hint"><strong>Recall · Live</strong>${hint.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')}</div></html>`;
     void win.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html)).catch(() => {
       if (this.pointer === win) this.closePointer();
     });

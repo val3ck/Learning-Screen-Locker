@@ -259,7 +259,7 @@ export class NodeNight {
   invalidateAssist() {
     this.assistRevision++;
     this.idlePause.cancel();
-    this.options.assist?.cancelNodeVisual();
+
     this.options.assist?.clear('node');
     if (this.running) this.options.assist?.dismissNodeReminder(this.running.id);
   }
@@ -315,14 +315,6 @@ export class NodeNight {
       const ms=this.timer.tick(now.getTime(),active&&this.phase!=='finished'&&(this.phase==='editor'||!!this.browser?.isFocused()));
       if(!this.preview)this.options.studyTime.add('nodejs',ms);
       this.checkIdle(now.getTime(), idle, available);
-      const win=this.browser,run=this.running,section=this.phase,revision=this.assistRevision;
-      const helper=this.options.helper();
-      if(active&&available&&helper.enabled&&helper.hints&&!this.assistStatus()?.paused&&win&&!win.isDestroyed()&&(section==='learning'||section==='editor')&&this.options.assist?.nodeCapture){
-        const url=win.webContents.getURL(),id=this.lessonIdFromUrl(url),lesson=id&&lessonById.get(id);
-        if(lesson)void this.options.assist.inspectNode(win,run.id+':'+id,lesson.task,helper,
-          ()=>this.browser===win&&this.running===run&&this.phase===section&&this.assistRevision===revision&&!this.assistStatus()?.paused&&!win.isDestroyed()&&win.webContents.getURL()===url,
-          target=>{win.show();win.focus();if(target?.line!==undefined)this.focusEditorLine(target.line);},this.latestAssistContext?.lessonId===id?this.latestAssistContext:undefined);
-      }
       this.applyDeadline();
       this.publish();
     }

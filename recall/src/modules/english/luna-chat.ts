@@ -17,13 +17,14 @@ export class EnglishLunaChat {
   private area = '';
   private autoKey = '';
   private pending = false;
+  private selection='';
   private prefs=localLunaPreferences('english');
   private side=new Map<string,{question:string;answer:string;model?:string;name?:string}>();
   private models=new Map<string,string>();
   private disposed = false;
   private conversations = new Map<string, ShownMessage[]>();
 
-  constructor(private root:HTMLElement, private ask:(area:string,key:string,question:string,options:LunaOptions)=>Promise<TutorReply>,private modelForArea:(area:string)=>string|undefined) {
+  constructor(private root:HTMLElement, private ask:(area:string,key:string,question:string,options:LunaOptions,selection?:string)=>Promise<TutorReply>,private modelForArea:(area:string)=>string|undefined) {
     this.widget=document.createElement('div');
     this.widget.className='sql-chat-widget en-luna-widget chat-themed';
     this.widget.hidden=true;
@@ -66,9 +67,17 @@ export class EnglishLunaChat {
       this.input.value='/btw '+this.input.value.replace(/^\/(?:btw|бтв)\s*/iu,'');this.input.focus();
     },true));
     form.addEventListener('submit',event=>{event.preventDefault();void this.send();});
+    this.root.addEventListener('pointerup',this.trackSelection);
     this.root.addEventListener('focusin',this.trackFocus);
     document.body.append(this.widget);
   }
+
+  private trackSelection=()=>{
+    const sel=window.getSelection();
+    this.selection=sel?.rangeCount&&!sel.isCollapsed&&this.root.contains(sel.anchorNode)&&this.root.contains(sel.focusNode)&&
+      (sel.anchorNode?.parentElement?.closest('.en-screen')&&sel.focusNode?.parentElement?.closest('.en-screen'))
+      ?sel.toString().trim().slice(0,1200):'';
+  };
 
   private trackFocus=(event:FocusEvent)=>{
     const field=event.target as HTMLElement|null;
@@ -87,7 +96,7 @@ export class EnglishLunaChat {
     if(this.widget.hidden)return;
     const scope=(attempt?.id||run!.id)+':'+area+(area==='practice'?':'+run!.payload.practice?.id:'');
     const manual=scope===this.scope?this.select.value:'auto';
-    if(scope!==this.scope){this.scope=scope;this.autoKey='';this.input.value='';this.status('');}
+    if(scope!==this.scope){this.selection='';this.scope=scope;this.autoKey='';this.input.value='';this.status('');}
     this.area=area;
     const options=new Map<string,string>();
     for(const field of this.root.querySelectorAll<HTMLElement>('[data-en-answer]')){
@@ -148,7 +157,7 @@ export class EnglishLunaChat {
     this.status('Waiting for a reply…');
     this.update();
     try {
-      const response=await this.ask(this.area,key,text,{...this.prefs,history:parsed.btw||this.area==='speaking'?[]:history.slice(1-this.prefs.limit).map(({role,text})=>({role,text}))});
+      const response=await this.ask(this.area,key,text,{...this.prefs,history:parsed.btw||this.area==='speaking'?[]:history.slice(1-this.prefs.limit).map(({role,text})=>({role,text}))},this.selection);
       if(this.disposed)return;
       if(response.model&&!response.local){
         this.models.set(thread,response.model);
@@ -167,5 +176,5 @@ export class EnglishLunaChat {
     finally{this.pending=false;if(!this.disposed)this.update();}
   }
 
-  dispose(){this.disposed=true;this.root.removeEventListener('focusin',this.trackFocus);this.widget.remove();}
+  dispose(){this.disposed=true;this.root.removeEventListener('pointerup',this.trackSelection);this.root.removeEventListener('focusin',this.trackFocus);this.widget.remove();}
 }

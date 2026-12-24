@@ -83,10 +83,85 @@ test('Live handles partial transcripts, ignores late events, classifies quota an
     assert.deepEqual(events.filter(e=>e.type==='answer').map(e=>e.value),['Після may']);
     c.close();
     input({serverContent:{turnComplete:true}});
-    assert.equal(events.length,3);
+    assert.deepEqual(events.filter(e=>e.type==='partial').map(e=>e.value),['Після','Після may']);
+    assert.equal(events.filter(e=>e.type==='answer').length,1);
     const next=new GeminiConnection('dummy',emit);
     input({error:{code:429}});
     assert.equal(events.at(-1).value.reason,'quota');
     assert.equal(next.text('late'),false);
+    const translator=new GeminiConnection('dummy',emit,undefined,'uk');
+    ws.onopen();
+    const setup=packets.at(-1).setup;
+    assert.equal(setup.model,'models/gemini-4-live-translate');
+    assert.equal(setup.generationConfig.translationConfig.targetLanguageCode,'uk');
+    assert.equal(setup.systemInstruction,undefined);
+    assert.equal(translator.text('no lessons'),false);
+    assert.equal(translator.image(Buffer.from('no frames')),false);
+    assert.equal(translator.activity(true),false);
+    input({serverContent:{outputTranscription:{text:'Переклад.'}}});
+    assert.deepEqual(events.at(-1),{type:'caption',value:'Переклад.'});
+    assert.equal(translator.endAudio(),true);
+    translator.close();
   }finally{globalThis.WebSocket=old}
+});
+
+import {editRequested,quickCheck,watchRequest,livePrompt} from '../src/core/live-help';
+test('Live respects selection and opt-in requests without mixing in a draft',()=>{
+  const payload=livePrompt({...ctx,selection:'Share the result',answer:'solutions was'},'Поясни');
+  assert.match(payload,/Share the result/);assert.doesNotMatch(payload,/solutions was/);
+  assert.ok(editRequested('Назви може умову відредагуй типу'));
+  assert.ok(editRequested('Поміняй це завдання'));
+  assert.ok(!editRequested('Не змінюй умову'));
+  assert.ok(!editRequested('Поясни умову'));
+  assert.equal(watchRequest('Можеш прослідкувати за мною?'),'on');
+  assert.equal(watchRequest('Не стеж за мною'),'off');
+  assert.equal(quickCheck('relevant solutions was',false)?.word,'was');
+  assert.equal(quickCheck('relevant solutions were',false),undefined);
+  assert.equal(quickCheck('SELECT * FROM orders WHERE amount = NULL',true)?.word,'= NULL');
+});
+
+test('Pointer context follows the exact occurrence and yields to selected lesson text',()=>{
+  const point=wordNear(answer,answer.lastIndexOf('getting'));
+  assert.match(livePrompt({...ctx,point},'Why?'),/модального дієслова/);
+  assert.doesNotMatch(livePrompt({...ctx,point:wordNear(answer,answer.indexOf('getting'))},'Why?'),/pointedIssue/);
+  assert.doesNotMatch(livePrompt({...ctx,point,selection:'the source'},'Why?'),/pointedIssue|getting/);
+});
+
+import {LessonMemory,HintProgress,SpeechGate,metrics,visualHint,annotation,safeProfile} from '../src/core/live-coach';
+test('Live separates exercises and forgets the lesson on reset',()=>{
+  const m=new LessonMemory();
+  const b={...ctx,key:'writing'};
+  m.record(ctx,'question','answer');
+  assert.deepEqual(m.turns(b),[]);
+  assert.match(m.recall(b),/answer/);
+  assert.deepEqual(m.turns({...ctx,answer:'x'}),['question','answer']);
+  for(let i=0;i<10;i++)m.record(ctx,String(i),'a');
+  assert.equal(m.turns(ctx).length,6);
+  m.clear();
+  assert.equal(m.recall(b),'');
+  assert.equal(m.turns(ctx).length,0);
+  assert.equal(safeProfile('x'.repeat(999)).length,420);
+});
+test('Live limits hints to two stages per actual problem',()=>{
+  const h=new HintProgress();
+  assert.equal(h.level('price','= NULL'),1);
+  assert.equal(h.level('price','= NULL'),0);
+  assert.equal(h.level('price','== NULL'),2);
+  assert.equal(h.level('price','= NULL'),0);
+  assert.equal(h.level('another','= NULL'),1);
+  assert.equal(h.level('another','= NULL',true),2);
+  assert.equal(quickCheck('SELECT * FROM t WHERE price == NULL',true)?.word,'== NULL');
+  assert.equal(quickCheck('SELECT * FROM t WHERE price IS NULL',true),undefined);
+});
+test('Live ignores unsolicited chatter and rejects untrusted drawing instructions',()=>{
+  assert.equal(visualHint('SILENT'),undefined);
+  assert.equal(visualHint('Maybe you should edit that.'),undefined);
+  assert.equal(visualHint('HINT|click|price|Send the form'),undefined);
+  assert.equal(visualHint('HINT|box|price|<script>'),undefined);
+  assert.equal(visualHint('HINT|arrow|price|What type is this?')?.quote,'price');
+  assert.equal(annotation('[diagram] first → second').shape,'diagram');
+  assert.deepEqual(metrics([]),{samples:0,p50:null,p95:null});
+  assert.deepEqual(metrics([4,1,3]),{samples:3,p50:3,p95:4});
+  const vad=new SpeechGate();
+  assert.deepEqual([.08,0,.04,.06].map(v=>vad.check(v)),[false,false,false,true]);
 });

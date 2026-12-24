@@ -173,10 +173,12 @@ test('Node line targets select the requested line and capture modes do not leak 
   const preload=readFileSync(new URL('../electron/node-night-preload.ts',import.meta.url),'utf8');
   const bridge=readFileSync(new URL('../electron/assist-preload-bridge.ts',import.meta.url),'utf8');
   assert.match(nodeNight,/assist\?\.nodeReminder\(state\.sessionId, this\.browser!, title,/);
-  assert.match(nodeNight,/target=>\{win\.show\(\);win\.focus\(\);if\(target\?\.line!==undefined\)this\.focusEditorLine\(target\.line\);\}/);
+  assert.doesNotMatch(nodeNight,/\.inspectNode\(/);
+  assert.match(nodeNight,/webContents\.send\('recall:node-assist-target',\{line\}\)/);
   assert.match(coordinator,/\.courseReminder\(/);
   const assist=readFileSync(new URL('../electron/study-assist.ts',import.meta.url),'utf8');
   assert.match(assist,/this\.courseReminder\(scope, 'Node\.js'/);
+  assert.doesNotMatch(assist,/capturePage\(|watchDesktop\(|inspectEnglishDraft\(|fetch\(/);
   assert.match(assist,/this\.desktopDisplay\(node\)/);
   assert.match(assist,/const node = course === 'Node\.js'/);
   assert.match(preload,/setSelectionRange\(range\.start,range\.end\)/);

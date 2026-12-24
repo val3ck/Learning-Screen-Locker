@@ -418,33 +418,26 @@ function openSharedAiSettings(){
 
 function settings(){
   shell(`<section class="compact-heading"><div class="eyebrow">ТВІЙ ТЕМП І ТВІЙ ПРОСТІР</div><h1>Налаштування.</h1><a class="button secondary" href="#ai-settings">Ключі, моделі й пріоритети ↓</a></section>${lunaSettings(boot)}<section class="panel settings-panel"><h2>AI Helper</h2>
-    <label class="setting-row"><span>Автоматичні підказки й нагадування</span><input id="assist-enabled" type="checkbox"></label>
+    <label class="setting-row"><span>Інструменти уроку й нагадування</span><input id="assist-enabled" type="checkbox"></label>
     <label class="setting-row"><span>Звук нотифікацій</span><input id="assist-sound" type="checkbox"></label>
     <details><summary>Можливості AI Helper</summary>
-      ${Object.entries({hints:'Підказки, коли повторюється одна помилка',reminders:'Ненав’язливі нагадування',autoPause:'Автоматично ставити таймер на паузу після нагадування',highlights:'Показувати місце помилки на екрані',mcp:'Дозволити локальному MCP керувати Recall',fairnessAudit:'Журнал оцінок і повторна перевірка English',versioning:'Зберігати версії умов і підказок'}).map(([key,label])=>`<label class="setting-row"><span>${label}</span><input type="checkbox" data-assist-feature="${key}"></label>`).join('')}
+      ${Object.entries({hints:'Враховувати повторні помилки у вправі',reminders:'Ненав’язливі нагадування',autoPause:'Автоматично ставити таймер на паузу після нагадування',highlights:'Показувати місце помилки на екрані',mcp:'Дозволити локальному MCP керувати Recall',fairnessAudit:'Журнал оцінок і повторна перевірка English',versioning:'Зберігати версії умов і підказок'}).map(([key,label])=>`<label class="setting-row"><span>${label}</span><input type="checkbox" data-assist-feature="${key}"></label>`).join('')}
       <label class="setting-row"><span>Зберігати останні версії умови / підказки</span><input id="assist-versions" type="number" min="1" max="20" value="5"></label>
     </details>
     <details><summary>Додаткові дозволи · Node.js</summary>
       ${Object.entries({hints:'Підказки й позначки',reminders:'Нагадування',autoPause:'Автопауза після нагадування',secondReview:'Повторно перевіряти оцінку',applyReview:'Оновлювати бал після рев’ю',adaptive:'Адаптувати пояснення',instructions:'Уточнювати інструкцію рев’юеру'}).map(([name,label])=>`<label class="setting-row"><span>${label}</span><input type="checkbox" data-node-helper="${name}"></label>`).join('')}
-      <div class="button-row"><label>Інтервал (сек) <input type="number" min="20" max="300" data-node-helper="interval"></label>
-      <label>Запитів на день <input type="number" min="1" max="120" data-node-helper="limit"></label>
-      <label>Версій пояснення <input type="number" min="1" max="20" data-node-helper="versions"></label></div>
+      <div class="button-row"><label>Версій пояснення <input type="number" min="1" max="20" data-node-helper="versions"></label></div>
       <div class="button-row"><label>Друга модель OpenRouter <input maxlength="140" data-node-helper="senior"></label>
       <label>Effort <select data-node-helper="effort"><option value="auto">Авто</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
       <label><input type="checkbox" data-node-helper="paid"> Дозволити платну другу модель</label></div>
       <button type="button" class="button secondary" id="assist-recommended">Відновити рекомендовані</button>
     </details>
-    <p class="muted">За замовчуванням AI Helper аналізує вікно уроку. На вибраному моніторі Recall може знайти відому помилку в доступному тексті редактора або термінала й показати вказівник. Контекст нагадувань і кадри монітора обробляються локально. Для аналізу моделлю може надсилатися кадр самого уроку.</p>
-    <div class="button-row"><button class="button secondary" id="assist-preview">Прослухати звук</button><button class="button secondary" id="assist-sources">Знайти вікна й екрани</button>
-      <label>Інші курси <select id="assist-capture"><option value="">Без знімків</option><option value="lesson">Лише вікно Recall</option></select></label>
-      <label>Node.js <select id="node-assist-capture"><option value="">Без знімків</option><option value="lesson">Лише вікно Recall</option></select></label></div>
-    <div class="button-row"><button class="button secondary" id="assist-test">Перевірити захоплення й провайдера</button><button class="button secondary" id="assist-mcp-start">Увімкнути локальний MCP</button><button class="button secondary" id="assist-mcp-stop">Вимкнути MCP</button></div>
-    <label><input type="checkbox" id="assist-gemini-free"> Для Helper підтверджую безкоштовний проєкт Gemini</label>
-    <label>Запитів Helper на день <input type="number" id="assist-request-limit" min="1" max="240" value="30"></label>
+    <p class="muted">Робочий монітор доступний під час заняття. Цей вибір не передає зображення. Для допомоги відкрий Luna → Gemini Live, вибери вікно й натисни «Увімкнути».</p>
+    <div class="button-row"><button class="button secondary" id="assist-preview">Прослухати звук</button><button class="button secondary" id="assist-sources">Знайти монітори</button>
+      <label>Інші курси <select id="assist-capture"><option value="">Без додаткового монітора</option></select></label>
+      <label>Node.js <select id="node-assist-capture"><option value="">Без додаткового монітора</option></select></label></div>
+    <div class="button-row"><button class="button secondary" id="assist-mcp-start">Увімкнути локальний MCP</button><button class="button secondary" id="assist-mcp-stop">Вимкнути MCP</button></div>
     <label><input type="checkbox" id="assist-mcp-auto"> Запускати локальний MCP разом із Recall</label>
-    <p id="assist-diagnostics" class="muted"></p>
-    <button class="button secondary" id="assist-image-preview">Подивитися локальний кадр</button>
-    <figure id="assist-image" hidden><figcaption></figcaption><img alt="Попередній перегляд джерела AI Helper" style="max-width:100%"></figure>
     <input id="assist-mcp-config"  aria-label="Конфігурація MCP" readonly hidden><p id="assist-status" role="status"></p></section>
     <section class="panel settings-panel"><h2>Історія версій умов і підказок</h2><p>Зміни зберігаються як окремі ревізії. Відкат додає нову версію й не стирає попередні.</p>
       <details class="assist-version-editor"><summary>Зберегти нову версію</summary><form id="assist-version-form">
@@ -669,10 +662,7 @@ function bindAssistSettings(){
   const options=Array.from(document.querySelectorAll<HTMLInputElement|HTMLSelectElement>('[data-node-helper]'));
   const features=Array.from(document.querySelectorAll<HTMLInputElement>('[data-assist-feature]'));
   const versions=$<HTMLInputElement>('assist-versions')!;
-  const geminiFree=$<HTMLInputElement>('assist-gemini-free')!;
-  const requestLimit=$<HTMLInputElement>('assist-request-limit')!;
   const mcpAuto=$<HTMLInputElement>('assist-mcp-auto')!;
-  const diagnostics=$('assist-diagnostics')!;
   const loadOptions=(settings?:import('./core/study-assist').AssistSettings)=>{
     if(!settings)return;
     const config=settings.node;
@@ -684,8 +674,6 @@ function bindAssistSettings(){
     }
     for(const input of features){input.checked=(settings.features as Record<string,boolean>|undefined)?.[input.dataset.assistFeature||'']!==false;input.disabled=!enabled.checked;}
     versions.value=String(settings.versions??5);versions.disabled=!enabled.checked;
-    geminiFree.checked=settings.geminiFreeConfirmed===true;
-    requestLimit.value=String(settings.dailyRequestLimit??30);
     mcpAuto.checked=settings.mcpAutoStart===true;
   };
   const set=async(restore=false)=>{
@@ -693,9 +681,8 @@ function bindAssistSettings(){
     const node=Object.fromEntries(options.map(item=>[item.dataset.nodeHelper,item instanceof HTMLInputElement&&item.type==='checkbox'
       ?item.checked:item instanceof HTMLInputElement&&item.type==='number'?item.valueAsNumber:item.value]));
       const featureValues=Object.fromEntries(features.map(input=>[input.dataset.assistFeature,input.checked]));
-    if(!requestLimit.reportValidity())return;
     const current=await window.recall.assistSettings({enabled:enabled.checked,sound:sound.checked,
-      geminiFreeConfirmed:geminiFree.checked,dailyRequestLimit:requestLimit.valueAsNumber,mcpAutoStart:mcpAuto.checked,
+      mcpAutoStart:mcpAuto.checked,
       features:featureValues,versions:versions.valueAsNumber,node:(restore?{}:node) as import('./core/node-helper').NodeHelperSettings});
     boot.settings.studyAssist=current.settings;
     loadOptions(current.settings);
@@ -703,57 +690,34 @@ function bindAssistSettings(){
   const save=()=>void set().catch(()=>{status.textContent='Не вдалося зберегти налаштування.';});
   for(const item of options)item.onchange=save;
   for(const item of features)item.onchange=save;
-  versions.onchange=geminiFree.onchange=requestLimit.onchange=mcpAuto.onchange=save;
+  versions.onchange=mcpAuto.onchange=save;
   $('assist-recommended')!.onclick=()=>void set(true).catch(()=>{status.textContent='Не вдалося відновити налаштування.';});
   enabled.onchange=sound.onchange=()=>void set().catch(()=>{status.textContent='Не вдалося зберегти налаштування.';});
-  $('assist-test')!.onclick=()=>{status.textContent='Перевіряю захоплення і провайдера…';void window.recall.assistTest().then(result=>{status.textContent=result;}).catch(error=>{status.textContent=String(error);});};
   const mcp=$<HTMLInputElement>('assist-mcp-config')!;
   for(const [id,enabled] of [['assist-mcp-start',true],['assist-mcp-stop',false]] as const)$(id)!.onclick=()=>void window.recall.assistMcp(enabled).then(info=>{
     mcp.hidden=!info;mcp.value=info?JSON.stringify({url:info.url,headers:{Authorization:'Bearer '+info.token}}):'';if(info)mcp.select();
     status.textContent=info?'Локальний MCP запущено. Скопіюй конфігурацію у свій клієнт.':'Локальний MCP зупинено.';
   }).catch(error=>{status.textContent=String(error);});
   $('assist-preview')!.onclick=()=>void window.recall.assistPreview().catch(()=>{});
-  const preview=$('assist-image')!;
-  const hidePreview=()=>{preview.hidden=true;preview.querySelector('img')!.removeAttribute('src');};
-  const previewButton=$<HTMLButtonElement>('assist-image-preview')!;
-  previewButton.onclick=()=>{void (async()=>{
-    if(!preview.hidden){hidePreview();return;}
-    previewButton.disabled=true;
-    try{
-      const image=await window.recall.assistCapturePreview();
-      if(!image){status.textContent='Кадр недоступний. Звір вибране джерело.';return;}
-      preview.querySelector('figcaption')!.textContent=image.name+' · лише локальний перегляд';
-      preview.querySelector('img')!.src='data:image/png;base64,'+image.png;
-      preview.hidden=false;
-    }catch{status.textContent='Не вдалося отримати кадр.';}finally{previewButton.disabled=false;}
-  })();};
   $('assist-sources')!.onclick=()=>void window.recall.assistSources().then(sources=>{
     const prior=source.value,nodePrior=nodeSource.value;
     const monitors=sources.filter(item=>item.kind==='screen');
-    source.replaceChildren(new Option('Без знімків',''),new Option('Лише вікно Recall','lesson'),
-      ...monitors.map(item=>new Option('Весь екран · '+item.name,item.id)));
+    source.replaceChildren(new Option('Без додаткового монітора',''),
+      ...monitors.map(item=>new Option('Монітор · '+item.name,item.id)));
     source.value=prior==='lesson'||monitors.some(item=>item.id===prior)?prior:'';
-    nodeSource.replaceChildren(new Option('Без знімків',''),new Option('Лише вікно Recall','lesson'),
+    nodeSource.replaceChildren(new Option('Без додаткового монітора',''),
       ...sources.map(item=>new Option((item.kind==='screen'?'Екран · ':'Вікно · ')+item.name,item.id)));
     nodeSource.value=nodePrior==='lesson'||sources.some(item=>item.id===nodePrior)?nodePrior:'';
   }).catch(()=>{status.textContent='Не вдалося отримати список вікон.';});
-  source.onchange=()=>{hidePreview();void window.recall.assistSource(source.value||null).then(selection=>{status.textContent=selection?'Джерело · '+selection.name:'Знімки вимкнено.';}).catch(error=>{status.textContent=String(error);});};
-  nodeSource.onchange=()=>void window.recall.assistNodeSource(nodeSource.value||null).then(selection=>{status.textContent=selection?'Node.js · джерело · '+selection.name:'Node.js · захоплення вимкнено.';}).catch(error=>{status.textContent=String(error);});
+  source.onchange=()=>{void window.recall.assistSource(source.value||null).then(selection=>{status.textContent=selection?'Джерело · '+selection.name:'Монітор відключено.';}).catch(error=>{status.textContent=String(error);});};
+  nodeSource.onchange=()=>void window.recall.assistNodeSource(nodeSource.value||null).then(selection=>{status.textContent=selection?'Node.js · джерело · '+selection.name:'Node.js · монітор відключено.';}).catch(error=>{status.textContent=String(error);});
   void window.recall.assistSettings().then(current=>{
     if(!enabled.isConnected)return;
     enabled.checked=current.settings.enabled;sound.checked=current.settings.sound;
     loadOptions(current.settings);
-    if(!current.source&&current.settings.captureMode==='selected-screen')status.textContent='Вибраний монітор недоступний. Знімки призупинено. Онови список екранів.';
-    if(current.diagnostics){
-      const d=current.diagnostics;
-      const time=(value?:number)=>value?new Date(value).toLocaleTimeString('uk-UA'):'ще не було';
-      diagnostics.textContent=[d.task?[d.task.course,d.task.key].filter(Boolean).join(' · '):'',d.draft,d.route,
-        'Огляд '+time(d.lastLocalAt),'Запит '+time(d.lastRequestAt),d.requests+'/'+d.limit+' запитів, '+d.successes+' успішних'].filter(Boolean).join(' · ');
-    }
-    if(current.source?.id==='lesson')source.value='lesson';
-    else if(current.source)source.add(new Option(current.source.name,current.source.id,true,true));
-    if(current.nodeSource?.id==='lesson')nodeSource.value='lesson';
-    else if(current.nodeSource)nodeSource.add(new Option(current.nodeSource.name,current.nodeSource.id,true,true));
+    if(!current.source&&current.settings.captureMode==='selected-screen')status.textContent='Вибраний монітор недоступний. Онови список екранів.';
+    if(current.source&&current.source.id!=='lesson')source.add(new Option(current.source.name,current.source.id,true,true));
+    if(current.nodeSource&&current.nodeSource.id!=='lesson')nodeSource.add(new Option(current.nodeSource.name,current.nodeSource.id,true,true));
   }).catch(()=>{});
 }
 async function initialize(){

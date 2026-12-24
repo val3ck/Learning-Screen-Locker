@@ -38,7 +38,7 @@ export function measureQuote(editor:HTMLTextAreaElement,offset:number,quote:stri
   }};
 }
 
-export function showAssistHighlight(target:AssistTarget,duration=6500):HighlightResult{
+export function showAssistHighlight(target:AssistTarget & {shape?:import('./core/live-coach').Shape},duration=6500):HighlightResult{
   disposeHighlight?.();
   if(typeof target.confidence==='number'&&(!Number.isFinite(target.confidence)||target.confidence<.6))
     return {highlighted:false,needsClarification:true,reason:'Потрібно уточнити місце підказки.'};
@@ -89,6 +89,15 @@ export function showAssistHighlight(target:AssistTarget,duration=6500):Highlight
     box.style.height=Math.max(6,rect.height+4)+'px';
     tag.style.left=Math.max(8,Math.min(innerWidth-tag.offsetWidth-8,rect.left))+'px';
     const above=rect.top-tag.offsetHeight-8;tag.style.top=(above>=8?above:Math.min(innerHeight-tag.offsetHeight-8,rect.bottom+8))+'px';
+    if(target.passive&&quote&&!target.hint){tag.hidden=true;
+      box.style.borderColor='#137454';box.style.boxShadow='none';
+      if(target.shape==='box'){box.style.borderWidth='2px';box.style.borderRadius='5px'}
+      else{box.style.borderWidth='0 0 3px';box.style.borderRadius='2px'}
+      if(target.shape==='arrow'||target.shape==='pointer'){
+        box.textContent=target.shape==='arrow'?'↗':'➤';
+        box.style.color='#137454';box.style.textIndent='-18px';box.style.font='bold 17px system-ui';
+      }
+      return}
     if(target.passive&&quote){
       const w=tag.offsetWidth,h=tag.offsetHeight;
       const left=Math.min(Math.max(8,rect.left),innerWidth-w-8);

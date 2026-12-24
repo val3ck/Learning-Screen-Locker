@@ -51,11 +51,9 @@ export interface SharedAISettings {
 export interface Bootstrap {settings:Settings;aiSettings?:SharedAISettings;chatModels?:{postgresql?:string;english?:string;englishComplex?:string;speaking?:string}; tracks:TrackProgress; startTimes:Record<TrackId,TrackStart>; module:ModuleState; sessions:SessionRecord[]; schedule:ScheduleState; demo:boolean; recoveryMessages:string[]; activeSession:SessionRecord|null; shortcutAvailable:boolean;english?:import('../modules/english/types').EnglishView;activeLearningSession?:import('./learning').LearningEnvelope|null;sqlAI?:SQLAIStatus}
 export interface DesktopAPI {
   recallCalendar(value:import('./calendar').RecallCalendar):Promise<void>;
-  assistTest():Promise<string>;
-  assistCapturePreview():Promise<{name:string;png:string}|null>;
   assistMcp(enabled:boolean):Promise<{url:string;token:string}|null>;
   onAssistCard(callback:(card:{text:string;focus:boolean})=>void):()=>void;
-  assistSettings(value?:import('./study-assist').AssistSettings):Promise<{settings:import('./study-assist').AssistSettings;source:{id:string;name:string}|null;diagnostics?:{draft:string;route:string;task?:{course:string;key:string};lastLocalAt?:number;lastRequestAt?:number;requests:number;successes:number;limit:number};nodeSource:{id:string;name:string}|null}>;
+  assistSettings(value?:import('./study-assist').AssistSettings):Promise<{settings:import('./study-assist').AssistSettings;source:{id:string;name:string}|null;nodeSource:{id:string;name:string}|null}>;
   assistSources():Promise<{id:string;name:string;kind:'window'|'screen'}[]>;
   assistSource(id:string|null):Promise<{id:string;name:string}|null>;
   assistNodeSource(id:string|null):Promise<{id:string;name:string}|null>;
@@ -113,7 +111,7 @@ export interface DesktopAPI {
   englishLoadAudio(key:string):Promise<{bytes:number[];mime:string}|null>;
   englishSpeech(request:import('../modules/english/types').EnglishSpeechRequest):Promise<import('../modules/english/types').EnglishSpeechAudio>;
   englishTranslate(request:import('../modules/english/translator-view').EnglishTextRequest):Promise<any>;
-  englishAI(request:{action:string;area?:string;targetKey?:string;question?:string;luna?:LunaOptions;provider?:string;options?:Record<string,unknown>;context?:import('../modules/english/dialogue').LunaMessage[]}):Promise<any>;
+  englishAI(request:{action:string;selection?:string;area?:string;targetKey?:string;question?:string;luna?:LunaOptions;provider?:string;options?:Record<string,unknown>;context?:import('../modules/english/dialogue').LunaMessage[]}):Promise<any>;
   sqlAI(request:{action:'settings'|'prepare'|'test';options?:{key?:string;remove?:boolean;enabled?:boolean;fallbackEnabled?:boolean;learningBonus?:boolean}}):Promise<SQLAIStatus>;
   sqlChat(request:SQLChatRequest):Promise<SQLChatReply>;
   englishCheckLanguage(request:{key:string;attemptId?:string}):Promise<{view:import('../modules/english/types').EnglishView;report:import('../modules/english/types').EnglishLanguageReport}>;

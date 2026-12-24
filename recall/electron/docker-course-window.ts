@@ -152,21 +152,11 @@ export class DockerCourseWindow {
   assistResume(){if(!this.assistStatus())throw Error('Немає активної вправи Docker.');this.assistPauseUntil=0;this.clock.reset();return this.assistStatus();}
   assistFocus(){const win=this.assistWindow();if(!win)throw Error('Вікно вправи недоступне.');if(win.isMinimized())win.restore();win.show();win.focus();}
 
-  tick(active: boolean,available=active) {
+  tick(active: boolean) {
     if(this.assistPauseUntil&&Date.now()>=this.assistPauseUntil){this.assistPauseUntil=0;this.clock.reset();}
     const focused = !!this.window && !this.window.isMinimized() && (this.window.isFocused() || this.terminal.active);
     const elapsed = this.clock.sample(performance.now(),active && focused && !!this.progress.day&&Date.now()>=this.assistPauseUntil);
     this.options.studyTime.add('folder:docker-compose',elapsed);
-    const win=this.window,day=this.progress.day,revision=this.revision;
-    const eligible=!!win&&!!day&&available&&!this.changing&&!this.progress.completed[day];
-    if(!win||!day||!eligible||!active||!focused)return;
-    const failed=this.seenCheck?this.progress.reports[day]?.checks.find(check=>!check.passed):undefined;
-    void this.options.assist?.external(win,{scope:'docker-'+day,revision:String(revision),problem:failed?.label??'active',course:'Docker',
-      task:dockerDays[day-1].outcome,detail:failed?failed.label+': '+failed.detail:'',
-      exercise:this.exerciseContext,target:failed?{key:'feedback',confidence:0.95,label:'Результат перевірки'}:undefined,
-      hint:'Docker ще відкритий. Хочеш повернутися до вправи?'},
-      ()=>this.window===win&&this.progress.day===day&&this.revision===revision&&!this.changing,
-      target=>this.focusReport(target));
   }
 
   close() { this.window?.destroy(); }

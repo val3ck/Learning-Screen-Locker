@@ -11,8 +11,8 @@ if (process.platform !== 'win32') throw Error('This test needs the Windows inter
 const dataDir = await mkdtemp(path.join(tmpdir(), 'recall-external-assist-'));
 const env = { ...process.env, RECALL_DEMO_DATA_DIR: dataDir, RECALL_TEST_DESKTOP_ASSIST: '1' };
 delete env.ELECTRON_RUN_AS_NODE;
-const executablePath = createRequire(import.meta.url)('electron');
-const launch = () => electron.launch({ executablePath, args: ['.', '--demo'], env, timeout: 60_000 });
+const executablePath = env.RECALL_TEST_EXE || createRequire(import.meta.url)('electron');
+const launch = () => electron.launch({ executablePath, args: [...(env.RECALL_TEST_EXE ? [] : ['.']), '--demo'], env, timeout: 60_000 });
 
 let app, fixture;
 try {
@@ -109,27 +109,14 @@ public class TestForeground {
   fixture.stdout.on('data', data => { fixtureOutput += data.toString(); });
   let fixtureErrors = '';
   fixture.stderr.on('data', data => { fixtureErrors += data.toString(); });
-  const pointer = await app.waitForEvent('window', {
-    predicate: win => win.url().startsWith('data:text/html') || win !== page && !win.url(),
-    timeout: 24_000,
-  }).catch(async error => {
-    const windows=await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().map(win=>({title:win.getTitle(),focused:win.isFocused(),bounds:win.getBounds()})));
-    const diagnostics = await page.evaluate(async () => (await window.recall.assistSettings()).diagnostics);
-    throw Error(error.message + '\n' + fixtureErrors + '\n' + fixtureOutput + '\n' + JSON.stringify({selected,displays,primary,windows,diagnostics}));
-  });
-  await pointer.getByText('Після may', { exact:false }).waitFor({timeout:7_000});
-  const actual = await app.evaluate(({ BrowserWindow, screen }) => {
-    const pointer = BrowserWindow.getAllWindows().find(win => win.getTitle() === 'Recall AI Helper pointer');
-    return { display: String(screen.getDisplayMatching(pointer.getBounds()).id), focused: pointer.isFocused(),
-      focusable: pointer.isFocusable(), visible: pointer.isVisible() };
-  });
-  assert.deepEqual(actual, {display:selected.display,focused:false,focusable:false,visible:true});
-  console.log('PASS Windows accessibility found the actual external English phrase. Recall displayed a non-focusable pointer on the restored display.');
+  const pointerVisible=()=>app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().some(win=>win.getTitle()==='Recall AI Helper pointer'));
 
   const toast = app.windows().find(win=>win.url().includes('/study-assist.html')) ??
-    await app.waitForEvent('window', { predicate: win => win !== page && win !== pointer, timeout:25_000 });
+    await app.waitForEvent('window', { predicate: win => win !== page, timeout:25_000 }).catch(error=>{
+      throw Error(error.message + '\n' + fixtureErrors + '\n' + fixtureOutput);
+    });
   const message = toast.locator('#message');
-  await message.filter({hasText:'відкритий термінал'}).waitFor({timeout:10_000}).catch(async error=>{
+  await message.filter({hasText:'Невеликий піт-стоп?'}).waitFor({timeout:10_000}).catch(async error=>{
     throw Error(error.message+' Actual reminder: '+(await message.textContent({timeout:1_000}).catch(()=>'')));
   });
   const toastDisplay = await app.evaluate(({BrowserWindow,screen}) => {
@@ -138,16 +125,14 @@ public class TestForeground {
   });
   assert.equal(toastDisplay, selected.display);
   await toast.locator('#close').click();
-  console.log('PASS contextual reminder classified the actual selected display and appeared on it.');
+  assert.equal(await pointerVisible(),false);
+  console.log('PASS neutral local reminder appeared on the restored display without activating a pointer.');
 
   const fixtureClosed=once(fixture,'exit');
   fixture.kill();
   await fixtureClosed;
   fixture = undefined;
-  const pointerVisible=()=>app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().some(win=>win.getTitle()==='Recall AI Helper pointer'));
-  for(let retry=0;retry<40&&await pointerVisible();retry++)await new Promise(resolve=>setTimeout(resolve,100));
-  assert.equal(await pointerVisible(),false,'The next Windows observation must dismiss the stale pointer.');
-  console.log('PASS external pointer leaves the desktop when it is no longer relevant.');
+  assert.equal(await pointerVisible(),false,'No desktop pointer when Live is off.');
 } finally {
   fixture?.kill();
   if (app) {
