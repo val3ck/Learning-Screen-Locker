@@ -1,58 +1,59 @@
-## Паролі (`argon2`), Access JWT і Refresh у `HttpOnly` Cookie
+## Як сервер упізнає користувача в наступному запиті
 
-Сучасна схема автентифікації для Node.js API виглядає так:
-1. **Паролі ніколи не хешують через `SHA-256` чи самописні обгортки** — використовують **`argon2`** (`argon2id`) або `bcrypt`, де сіль генерується автоматично на кожного користувача.
-2. **Access Token (JWT через `jose`, TTL 5–15 хв)** — короткоживучий токен у заголовку `Authorization: Bearer ...` або `HttpOnly` cookie.
-3. **Refresh Token (випадковий рядок, TTL 7–30 днів)** — хеш зберігається в БД/Redis, а сам токен їде в **`HttpOnly; Secure; SameSite=Lax` cookie**. При оновленні (`POST /auth/refresh`) старий refresh видаляється і видається новий (**rotation**): якщо вкрадений refresh використали вдруге, сервер це бачить і блокує сесію.
+Після входу Оля отримала токен доступу на одну хвилину. Коли вона відкриє список бронювань, сервер отримає цей токен у заголовку `Authorization: Bearer …`. Пароль повторно не потрібен. Сервер має встановити, хто видав токен, кому, чи не минув строк дії та чи діє токен після виходу.
+
+У цій вправі JWT містить набір полів, які називають `claims`. Підпис дозволяє перевірити їхню цілісність. Вміст такого токена можна прочитати, тому пароль та інші секрети туди не клади.
+
+- `sub` вказує ідентифікатор користувача, `iss` називає сервіс, що видав токен.
+- `jti` ідентифікує одну видачу. Два входи тієї самої людини мають різні `jti`.
+- `iat` і `exp` задають час видачі та закінчення дії. `roles` зберігає ролі для подальшої перевірки прав.
+
+## Скільки триває одна хвилина в тесті
 
 ```ts
-import argon2 from 'argon2';
-import helmet from 'helmet';
-
-// 1. Безпечні HTTP-заголовки та CORS (ніколи '*' разом із credentials: true!)
-app.use(helmet());
-app.enableCors({
-  origin: ['https://app.example.com', 'http://localhost:5173'],
-  credentials: true,
-});
-
-// 2. Паролі в реальному проєкті
-const passwordHash = await argon2.hash(rawPassword, { type: argon2.argon2id });
-const isMatch = await argon2.verify(passwordHash, candidatePassword);
-
-// 3. Безпечна cookie для refresh / session ID
-response.cookie('rt', refreshToken, {
-  httpOnly: true,   // JS у браузері не прочитає (захист від викрадення при XSS)
-  secure: true,     // лише HTTPS у production
-  sameSite: 'lax',  // базовий захист від CSRF для сторонніх POST-форм
-  path: '/auth/refresh',
-  maxAge: 7 * 24 * 60 * 60 * 1000,
-});
+let clock = 1_700_000_000_000
+const issuedAt = Math.floor(clock / 1000)
+const expiresAt = issuedAt + 60
+clock += 60_000
+console.log(Math.floor(clock / 1000) < expiresAt) // false
 ```
 
-## Чому `jose` і чим небезпечний самоперевірений JWT
+`Date.now()` повертає мілісекунди. Поля часу в [JWT](https://www.rfc-editor.org/rfc/rfc7519.html#section-4.1.4) використовують секунди. Переданий у сервіс `now` дозволяє пересунути годинник у тесті. Якщо під час видачі використати тестовий час, а під час перевірки системний, новий токен може відразу виявитися простроченим.
 
-Base64-декодування payload (`JSON.parse(atob(token.split('.')[1]))`) **нічого не доводить**. На співбесідах часто питають класичні атаки на JWT:
-- **`alg: none` або підміна `RS256` → `HS256`:** завжди жорстко передавай `algorithms: ['HS256']` (або `['EdDSA']`) у `jwtVerify`, а не бери алгоритм із заголовка самого токена.
-- **Відкликання (`jti` revocation):** JWT є stateless, тому після `logout` чи блокування акаунта старий access-токен доживе до `exp`, якщо не перевіряти його `jti` (JWT ID) у короткому списку відкликаних ключів у **Redis** (із TTL рівним залишку `exp`).
+## Що перевіряє бібліотека, а що перевіряє сервіс
+
+Для видачі використай `SignJWT` із [jose](https://github.com/panva/jose). Призначай унікальний `jti` через `randomUUID()`. Ключ для підписування й перевірки готують з одного секрету. Для лабораторної секрет має містити щонайменше 32 символи. Для робочого сервісу потрібен випадковий ключ достатньої довжини зі сховища секретів.
 
 ```ts
-import { SignJWT, jwtVerify } from 'jose';
+const key = new TextEncoder().encode(secret)
+const draft = new SignJWT({ roles: ["user"] })
+  .setProtectedHeader({ alg: "HS256" })
+  .setSubject("u1")
+  .setIssuer(issuer)
+```
 
-const key = new TextEncoder().encode(process.env.JWT_SECRET);
-const token = await new SignJWT({ roles: ['user'] })
-  .setProtectedHeader({ alg: 'HS256' })
-  .setSubject(user.id)
-  .setIssuer('booking-api')
-  .setJti(crypto.randomUUID())
-  .setIssuedAt()
-  .setExpirationTime('15m')
-  .sign(key);
+`draft` — заготовка. Для цієї вправи доповни її ідентифікатором видачі через `setJti` і часом через `setIssuedAt` та `setExpirationTime`. До останнього передай суму часу видачі та тривалості в секундах. Потім `await draft.sign(key)` поверне рядок токена. [Документація SignJWT](https://github.com/panva/jose/blob/main/docs/jwt/sign/classes/SignJWT.md) показує аргументи методів.
 
+Для перевірки передай бібліотеці власні очікування.
+
+```ts
 const { payload } = await jwtVerify(token, key, {
-  issuer: 'booking-api',
   algorithms: ['HS256'],
-});
+  issuer,
+  requiredClaims: ['sub', 'jti', 'exp'],
+  currentDate: new Date(now())
+})
 ```
 
-У лабораторній ти напишеш реальний `createTokenService` на пакеті `jose`, перевіриш підпис, час життя `exp`, відсікання підроблених `alg: none` токенів і миттєве відкликання через `jti`.
+Після перевірки звір типи полів і перевір, чи немає `jti` у списку відкликаних. Для одного екземпляра у вправі вистачить `Set`. Після перезапуску він спорожніє. Для сервісу з кількома процесами знадобиться узгоджене сховище відкликань.
+
+## Де тут cookie
+
+У вправі токен передає сам клієнт. Інший варіант для браузера полягає у зберіганні токена в cookie з атрибутом [HttpOnly](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie#httponly). Скрипти сторінки не можуть читати таку cookie через `document.cookie`. Браузер все одно може додавати її до запитів, тож окремо продумай захист від небажаних запитів з інших сайтів. Відкликання токена залишається серверною перевіркою.
+
+<details>
+<summary>Оля вийшла з браузера. Чи повинен перестати працювати токен на телефоні?</summary>
+
+Якщо відкликано тільки `jti` браузера, телефон має інший ідентифікатор і може залишатися в системі. Вихід з усіх пристроїв потребує окремого правила.
+
+</details>

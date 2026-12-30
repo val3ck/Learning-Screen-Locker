@@ -91,12 +91,13 @@ function reportMarkup(){
 }
 function setupMarkup(){
   return `<section class="setup-screen" aria-labelledby="screen-title">
-    <div class="terminal-mark recall-course-icon" aria-hidden="true">${recallIcon('terminal')}</div>
-    <h1 id="screen-title">${changingDistro?'Налаштування WSL':'Підключення WSL'}</h1>
+    <header class="setup-head">
+    <h1 id="screen-title"><span class="terminal-mark recall-course-icon" aria-hidden="true">${recallIcon('terminal')}</span>${changingDistro?'Налаштування WSL':'Підключення WSL'}</h1>
     <p class="intro">Вибери Linux, у якому будеш практикуватися. Recall підготує окрему папку для кожної вправи.</p>
+    </header>
     <ol class="setup-steps">
       <li><strong>Знайди дистрибутив</strong><div class="actions">
-        <button type="button" id="find-distros">Знайти WSL</button>
+        <button type="button" id="find-distros" class="${distroChoices.length?'':'primary'}">Знайти WSL</button>
         <label ${distroChoices.length?'':'hidden'}>Дистрибутив
           <select id="distros">${distroChoices.map(name=>`<option ${name===view.distro?'selected':''}>${escape(name)}</option>`).join('')}</select>
         </label>
@@ -155,7 +156,7 @@ function lessonMarkup(lesson){
         ${index+1}. ${escape(row.title)}${row.passed?' ✓':''}</option>`).join('')}</select>
     </label>
     <div class="progress"><progress value="${done}" max="${view.lessons.length}" aria-label="Прогрес курсу"></progress>
-    <span>${recallIcon('progress')} ${done} із ${view.lessons.length} завершено</span></div>
+    <span>${done} із ${view.lessons.length} завершено</span></div>
   </header>
   <div class="workspace-bar">
     <span class="connected"><span aria-hidden="true"></span>WSL · ${escape(view.distro)}</span>

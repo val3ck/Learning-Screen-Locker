@@ -124,7 +124,7 @@ export class BrowserTutors {
     });
     ipcMain.handle('recall:tutor-state',event=>{
       if(event.sender===this.session?.window.webContents)return {
-        mode:'session',title:this.session.tutor.title,light:this.session.tutor.id==='linux',...this.session.timer.view(this.options.pauseMinutes()),showBar:this.session.tutor.id!=='vim',
+        mode:'session',courseId:this.session.tutor.id,title:this.session.tutor.title,light:this.session.tutor.id==='linux',...this.session.timer.view(this.options.pauseMinutes()),showBar:this.session.tutor.id!=='vim',
       };
       if(event.sender===this.invitation?.window.webContents)return {mode:'invite',title:this.invitation.tutor.title,light:this.invitation.tutor.id==='linux'};
       throw Error('Невідоме вікно тренажера.');
@@ -242,7 +242,7 @@ export class BrowserTutors {
   }
 
   private trusted(options:Electron.BrowserWindowConstructorOptions){
-    const win=new BrowserWindow({show:false,backgroundColor:'#202b25',autoHideMenuBar:true,...options,
+    const win=new BrowserWindow({show:false,backgroundColor:'#f7f8f3',autoHideMenuBar:true,...options,
       webPreferences:{preload:path.join(this.options.preloadRoot,'browser-tutor-preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false}});
     win.setMenu(null);
     win.webContents.setWindowOpenHandler(()=>({action:'deny'}));
@@ -286,7 +286,7 @@ export class BrowserTutors {
       const geometry=fullscreen?screen.getPrimaryDisplay().bounds:id==='linux'
         ?{width:Math.max(560,Math.min(880,Math.floor(area.width*.55))),height:Math.min(850,area.height)}
         :{width:1280,height:850};
-      const win=this.trusted({...geometry,frame:false,minWidth:560,minHeight:480,title:tutor.title,...(id==='linux'?{backgroundColor:'#f4f8f4'}:{})});
+      const win=this.trusted({...geometry,frame:false,minWidth:560,minHeight:480,title:tutor.title});
       const site=new WebContentsView({webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false,
         preload:path.join(this.options.preloadRoot,'browser-tutor-site-preload.cjs'),partition:this.options.isolated?'tutor-test-'+id:'persist:recall-tutor-'+id}});
       const run:Session={id:randomUUID(),tutor,window:win,site,timer:new PracticeTimer(mode==='daily'?this.options.duration(id):null),closing:false,ready:false,...(id==='linux'?{terminal:new LinuxTerminalFocus(),linuxChat:{origin:endpoint.origin}}:{})};

@@ -62,15 +62,20 @@ function persist() {
 }
 
 $('#app').innerHTML = `
-  <main class="console silent" aria-label="">
+  <main class="console silent" data-recall-course="vim" aria-label="">
+    <header class="quest-header">
+      <div class="quest-brand"><span class="recall-course-icon" aria-hidden="true">${recallIcon('vim')}</span>Neovim Quest</div>
+      <div class="quest-lesson" id="quest-lesson"></div>
+      <button id="checklist-toggle" class="checklist-toggle" aria-controls="practice-panel" hidden></button>
+      <div data-recall-live-dock></div>
+      <button class="burger" id="menu-toggle" aria-label="" aria-expanded="false" aria-controls="drawer">${recallIcon('courses')}<span></span><kbd>F2</kbd></button>
+    </header>
     <div class="editor" id="editor" tabindex="0" role="textbox" aria-label="" aria-multiline="true" spellcheck="false"><div class="buffer" id="buffer"></div></div>
     <div id="file-tabs" class="file-tabs" hidden></div>
-    <button id="checklist-toggle" class="checklist-toggle" hidden></button>
     <aside id="practice-panel" class="practice-panel recall-block recall-enter" aria-label="Practice checklist" hidden></aside>
     <div class="terminal-footer"><div class="terminal-status"><span id="mode"></span><span id="pending"></span><span id="position"></span></div><div id="command-line" class="command-line" aria-live="polite"></div></div>
     <svg class="coordinate-pointer" id="coordinate-pointer" aria-hidden="true"><path id="pointer-path" pathLength="1"/><circle id="pointer-ring" r="15"/><circle id="pointer-dot" r="2"/></svg>
     <section class="dialogue" id="dialogue" aria-label="" aria-live="polite" aria-atomic="true"><p id="dialogue-text"><span class="text-reserve" aria-hidden="true"></span><span class="text-visual" aria-hidden="true"></span></p></section>
-    <button class="burger" id="menu-toggle" aria-label="" aria-expanded="false" aria-controls="drawer"><span></span><span></span><span></span></button>
   </main>
   <div class="menu-shade" id="menu-shade" hidden></div>
   <aside class="drawer" id="drawer" role="dialog" aria-label="Menu" aria-modal="true" hidden>
@@ -112,7 +117,17 @@ const luna=tutorChat(()=>({
 }),(identity,paint)=>paint(chatTab,identity));
 chatTab.hidden=!luna;
 
+function describeLesson() {
+  const label = sandbox ? t('sandbox') : examIndex === null
+    ? missionTitle(language, chapter, step) : examName(chapter, examIndex, language);
+  const current = $('#quest-lesson');
+  current.textContent = sandbox ? label : `${String(chapter + 1).padStart(2, '0')} · ${chapterTitle(language, chapter)} / ${label}`;
+  current.title = current.textContent;
+}
+
 function localizeChrome() {
+  $('#menu-toggle span').textContent = language === 'uk' ? 'Меню' : 'Menu';
+  describeLesson();
   document.documentElement.lang = language;
   $('.console').setAttribute('aria-label',t('console')); $('#editor').setAttribute('aria-label',t('editor'));
   $('#dialogue').setAttribute('aria-label',t('dialogue')); $('#menu-toggle').setAttribute('aria-label',t('menu')); $('#menu-toggle').title = `${t('menu')} · F2`;
@@ -162,6 +177,10 @@ function updatePointer(){
   if(!target||menuOpen||!$('.console').classList.contains('awakened')||!$('#dialogue').classList.contains('visible')){svg.classList.remove('visible');return;}
   const cell=target.getBoundingClientRect(),box=$('#dialogue').getBoundingClientRect();
   const x=pointSpec.selector?cell.left+20:cell.left+cell.width/2,y=cell.top+cell.height/2;
+  if(pointSpec.cell){
+    const bounds=$('#editor').getBoundingClientRect();
+    if(y<bounds.top||y>bounds.bottom||x<bounds.left||x>bounds.right){svg.classList.remove('visible');return;}
+  }
   if(y<4||y>innerHeight-4||x<0||x>innerWidth){svg.classList.remove('visible');return;}
   let path;
   if(x>box.right+25&&y<box.bottom+24){const sy=Math.max(box.top+16,Math.min(y,box.bottom-16));path=`M ${box.right+9} ${sy} C ${box.right+70} ${sy}, ${x-65} ${y}, ${x-19} ${y}`;}
@@ -181,6 +200,7 @@ function prepareScene(c,s,isSandbox=false,exam=null,restore=null){
   else {engine=new VimEngine(mission().text,mission().cursor);if(mission().modified)engine.savedText='';}
   $('#editor').dataset.scene=isSandbox?'sandbox':c===0?'move':exam!==null?'exam':chapters[c].id;
   $('.console').classList.toggle('exam-mode',exam!==null);
+  describeLesson();
   $('#editor').scrollTop=0;$('#editor').scrollLeft=0;renderBuffer(true);renderExam();persist();
 }
 function scenePoint(){return sandbox||!engine?null:examSession?(goal()?{cell:goal()}:null):pointerFor(chapter,step,mission(),engine,context,goal());}
@@ -193,19 +213,24 @@ async function startMission(c,s=0,isSandbox=false,exam=null,restore=null){
   if(!await wait(reducedMotion()?0:550,signal))return;phase='playing';focusEditor();await line;
   if(!signal.aborted&&phase==='playing'&&examSession?.done&&!solved)await finishMission();
 }
-async function runOpening(position={chapter:0,step:0}){
+async function runOpening(position={chapter:0,step:0}, replay=false){
   const signal=newFlow();phase='silent';pointSpec=null;currentEntry=null;engine=null;
   sound.setScene('silent');
   chapter=position.chapter||0;step=position.step||0;sandbox=!!position.sandbox;solved=false;
   examIndex=position.exam??null;examSession=null;runnerJob?.abort();$('#practice-panel').hidden=true;$('#file-tabs').hidden=true;$('#checklist-toggle').hidden=true;$('.console').classList.remove('exam-mode');
   $('#dialogue').classList.remove('visible');$('.console').classList.remove('awakened','changing','hit');$('.console').classList.add('silent');$('#buffer').innerHTML='';
-  if(!await wait(INTRO_SILENCE_MS,signal))return;
-  phase='intro';$('.console').classList.remove('silent');sound.setScene('intro');
-  if(!await speak({kind:'question'},{signal,speed:62}))return;
-  if(!await wait(850,signal)||!await active(signal))return;
+  const intro=replay||!reducedMotion();
+  if(intro){
+    if(!await wait(INTRO_SILENCE_MS,signal))return;
+    phase='intro';$('.console').classList.remove('silent');sound.setScene('intro');
+    if(!await speak({kind:'question'},{signal,speed:62}))return;
+    if(!await wait(850,signal)||!await active(signal))return;
+  }else $('.console').classList.remove('silent');
   prepareScene(position.chapter||0,position.step||0,!!position.sandbox,position.exam??null,saved.practice);$('.console').classList.add('awakened');sound.setScene('game');
-  if(!await speak({kind:'wake'},{signal,point:{cell:[engine.row,engine.col]}}))return;
-  if(!await wait(550,signal)||!await active(signal))return;
+  if(intro){
+    if(!await speak({kind:'wake'},{signal,point:{cell:[engine.row,engine.col]}}))return;
+    if(!await wait(550,signal)||!await active(signal))return;
+  }
   if(examSession&&chapter===0&&examIndex===0&&!menuIntroduced){menuIntroduced=true;phase='exam-intro';persist();focusEditor();await speak({kind:'menuReveal'},{signal,point:{selector:'#menu-toggle'}});return;}
   phase='playing';focusEditor();await speak({kind:sandbox?'sandbox':examSession?'examIntro':'mission'},{signal,point:scenePoint()});
   if(!signal.aborted&&phase==='playing'&&examSession?.done&&!solved)await finishMission();
@@ -372,7 +397,7 @@ function dispatch(action,data){
   if(action==='hint'&&phase==='playing'&&!solved){closeMenu();speak({kind:examSession?'examIntro':'hint'},{point:scenePoint()});}
   if(action==='restart'){closeMenu();startMission(chapter,step,sandbox,examIndex);}
   if(action==='fullscreen')fullscreen();
-  if(action==='replay'){closeMenu();runOpening();}
+  if(action==='replay'){closeMenu();runOpening(undefined,true);}
   if(action==='reset'){resetConfirm=true;renderMenu();}
   if(action==='cancel-reset'){resetConfirm=false;renderMenu();}
   if(action==='confirm-reset'){progress=chapters.map(()=>0);examProgress=chapters.map(()=>0);examCompleted=chapters.map(()=>[false,false,false]);dialogues=[];menuIntroduced=false;saved.practice=null;closeMenu();runOpening();}
@@ -395,6 +420,9 @@ document.addEventListener('keydown',e=>{
   if(engine&&phase==='playing'&&(engine.mode==='normal'||engine.mode.startsWith('visual'))&&/^[а-яіїєґё]$/i.test(e.key)){e.preventDefault();speak({kind:'keyboard'});return;}
   e.preventDefault();sendKey(e.ctrlKey&&e.key==='r'?'C-r':e.ctrlKey&&e.key==='['?'Escape':e.key);
 });
+// Header wrapping, a checklist toggle and live hints all move the target without resizing the window.
+const pointerLayout = new ResizeObserver(requestPointerUpdate);
+for (const element of [$('#editor'), $('#dialogue')]) pointerLayout.observe(element);
 $('#editor').addEventListener('click',focusEditor);$('#editor').addEventListener('scroll',requestPointerUpdate);window.addEventListener('resize',requestPointerUpdate);
 // No autoplay prompt or extra on-screen controls. A normal game gesture unlocks audio.
 document.addEventListener('pointerdown',e=>{if(e.isTrusted)sound.unlock();},{capture:true});

@@ -51,6 +51,7 @@ test('code review uses the starter and criteria, caches across bridge instances,
     const input = JSON.parse(prompt.user);
     const context = JSON.parse(input.lesson);
     assert.deepEqual(context.criteria, lesson.criteria);
+    assert.deepEqual(context.examples, lesson.lab.testCases);
     assert.equal(context.task, lesson.task);
     assert.equal(context.starter, lesson.lab.starter);
     assert.equal(input.source, '1 | ' + code);
@@ -140,6 +141,50 @@ test('the browser tutor uses the chosen OpenCode Go model and keeps the provider
   assert.deepEqual(sent.slice(1).map(row=>new URL(row.url).hostname),['opencode.ai','api.openai.com']);
 });
  
+test('backend lectures keep the worked example, self-check and current assignment in both Luna contexts', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'backend-path-lecture-'));
+  let promptLesson: { lecture: string; task: string } | undefined;
+  const bridge = createCourseBridge(process.cwd(), dir, async ({ user }) => {
+    promptLesson = JSON.parse(user).lesson;
+    return { answer: 'Звір приклад із завданням.' };
+  });
+  const server = createServer((req, res) => bridge(req, res, () => res.writeHead(404).end()));
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise<void>(resolve => server.close(() => resolve())));
+  const address = server.address();
+  assert.ok(address && typeof address === 'object');
+  const origin = 'http://127.0.0.1:' + address.port;
+  for (const lesson of lessons.filter(item => item.moduleId !== 'react')) {
+    const file = await readFile(join('src', 'content', 'lessons', lesson.id + '.mdx'), 'utf8');
+    assert.match(file, /```\w+/, lesson.id);
+    assert.match(file, /<details>\s*<summary>[\s\S]+?<\/summary>\s*\S[\s\S]+?<\/details>/, lesson.id);
+    const response = await fetch(origin + '/api/backend-path/context?section=lecture&lesson=' + lesson.id);
+    assert.equal(response.status, 200);
+    const context = await response.json();
+    assert.equal(context.lecture, file, lesson.id);
+    assert.equal(context.task, lesson.task, lesson.id);
+    assert.equal(context.examples, undefined);
+    const practice = await fetch(origin + '/api/backend-path/context?section=practice&lesson=' + lesson.id);
+    assert.equal(practice.status, 200);
+    const data = await practice.json();
+    assert.deepEqual(data.examples, lesson.lab.testCases, lesson.id);
+    assert.deepEqual(data.criteria, lesson.criteria, lesson.id);
+    assert.deepEqual(data.steps, lesson.steps, lesson.id);
+    assert.deepEqual(data.workspace.extraFiles, Object.keys(lesson.lab.files ?? {}), lesson.id);
+    assert.equal(data.starter, lesson.lab.starter, lesson.id);
+    assert.equal(data.solution, undefined);
+    assert.ok(JSON.stringify(data).length < 10000, lesson.id);
+    if (lesson.id !== 'nest-lifecycle') continue;
+    const chat = await fetch(origin + '/api/backend-path/chat', {
+      method: 'POST', headers: { origin, 'Content-Type': 'application/json', 'X-Backend-Path': '1' },
+      body: JSON.stringify({lesson: lesson.id, question: 'Поясни останній приклад', section: 'lecture'}),
+    });
+    assert.equal(chat.status, 200);
+    assert.equal(promptLesson?.task, lesson.task);
+    assert.ok(promptLesson?.lecture.includes('</details>'));
+  }
+});
+
 test('night stages use read, actual practice criteria, and the regular lesson completion', () => {
   const first = lessons[0];
   let state = freshProgress();

@@ -19,7 +19,10 @@ void api.state().then(state=>{
     return;
   }
   if(state.showBar===false)return;
-  $('title').textContent=state.title;
+  // Git Tutor already shows the course name in its own header.
+  $('title').textContent=state.courseId==='git'
+    ? (state.timed===false?'Recall · Вільний курс':'Recall · Щоденне заняття')
+    : state.title;
   $('bar').hidden=false;
   $('finish').onclick=()=>void send('finish',$('finish'));
   if(state.timed===false){

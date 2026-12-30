@@ -433,21 +433,22 @@ export const branchLessons: Lesson[] = [
       "Викликати Go API по HTTP з AbortSignal.timeout та Zod-валідацією контракту.",
       "Розділяти мережевий таймаут, HTTP 5xx і зламану схему відповіді."
     ],
-    "task": "Реалізуй formatSse(id, event, payload) та fetchGoJobs(baseUrl, query, { fetcher, timeoutMs }): побудуй GET /api/jobs?q=..., передай AbortSignal.timeout(timeoutMs), перевір response.ok і провалідуй JSON через Zod ({ items: [{ id, title, salaryUsd }] }).",
+    "task": "Список вакансій потребує двох функцій. formatSse повертає текст однієї події для браузера. fetchGoJobs отримує вакансії через GET /api/jobs і повертає масив GoJob[] із відповіді {items}. Схема GoJobsResponseSchema вже є в exercise.ts. Для перевірки достатньо підставити fetcher, окремий Go-сервіс не потрібен.",
     "steps": [
-      "У formatSse заборони CR/LF у полях id/event і заверши фрейм порожнім рядком.",
-      "У fetchGoJobs перевір baseUrl (лише http/https) та timeoutMs (>0), збери URL через searchParams.",
-      "Оброби помилки: invalid_base_url, upstream_timeout при AbortError/TimeoutError, upstream_http_error при !ok, invalid_upstream_contract при збої JSON/Zod."
+      "Запиши на окремих рядках id, event і data з пробілом після двокрапки. Перетвори payload через JSON.stringify. Заверши повідомлення двома символами переносу. Порожній id або event чи перенос рядка в них дає invalid_field.",
+      "Приймай лише базову адресу http або https. Інакше кидай invalid_base_url. Прибери пробіли на краях query. Якщо пошук непорожній, запиши його в параметр q, інакше пропусти q.",
+      "Використай options.fetcher або стандартний fetch. Передай signal від AbortSignal.timeout. Час очікування за замовчуванням 2000 мс. Приймай цілі 1–2147483647 мс, інакше кидай invalid_timeout.",
+      "Для AbortError чи TimeoutError поверни помилку upstream_timeout, для HTTP-відмови — upstream_http_error. Якщо тіло не читається як JSON або не відповідає схемі, кидай invalid_upstream_contract. Поверни лише перевірений масив items."
     ],
     "hints": [
-      "Порожній query не має падати — просто передай q або пропусти параметр.",
-      "Zod z.object({ items: z.array(...) }) автоматично відкине зайві поля з Go-відповіді.",
-      "Зовнішній сервіс може повернути 200 OK із битим JSON — не довіряй чужому API без схеми."
+      "Порівняй рядок через JSON.stringify(result). Так видно, чи після останнього поля є обидва переноси.",
+      "Передай у fetcher URL як рядок. URL.searchParams збереже плюси в назві C++ і закодує пробіли.",
+      "Перевір response.ok перед читанням тіла. Успішний safeParse повертає перевірені дані в data. Зайві поля вилучає сама схема."
     ],
     "criteria": [
-      "SSE-фрейм екранує payload і відхиляє CR/LF ін’єкції.",
-      "Валідна відповідь Go-сервісу повертає типізований масив без зайвих полів.",
-      "Таймаут, HTTP 502/503 і порушений JSON-контракт дають чіткі контрольовані помилки."
+      "formatSse віддає рівно одну подію, перенос у payload залишається всередині JSON. Хибні заголовки відхилені.",
+      "Запит враховує пошук і таймаут. Результат містить лише id, title та salaryUsd для кожної вакансії.",
+      "Окремо розпізнаю помилку адреси, таймаут, невдалий HTTP-статус і хибне тіло відповіді."
     ],
     "mistakes": [
       "Викликати сусідній сервіс без таймауту (витік з’єднань і зависання Node).",
@@ -491,9 +492,15 @@ export const branchLessons: Lesson[] = [
       "dependencies": {
         "zod": "^4.6.7"
       },
+      "testCases": [
+        "formatSse('7', 'updated', {n: 1}) → 'id: 7\\nevent: updated\\ndata: {\"n\":1}\\n\\n'. Порожня назва події → invalid_field.",
+        "Для запиту ' nestjs ' до https://jobs.example очікуй https://jobs.example/api/jobs?q=nestjs і переданий AbortSignal. Нехай fetcher поверне {items: []}. Результат має бути [].",
+        "Для відповіді 200 із salaryUsd: '900' очікуй invalid_upstream_contract. Для статусу 502 з таким самим вмістом очікуй upstream_http_error.",
+        "Час очікування 0 мс → invalid_timeout до виклику fetcher. Якщо fetcher кидає TimeoutError, очікуй upstream_timeout."
+      ],
       "starter": "import { z } from 'zod';\n\nexport const GoJobsResponseSchema = z.object({\n  items: z.array(z.object({\n    id: z.string().min(1),\n    title: z.string().min(1),\n    salaryUsd: z.number().int().nonnegative(),\n  })),\n});\n\nexport type GoJob = z.infer<typeof GoJobsResponseSchema>['items'][number];\n\nexport function formatSse(id: string, event: string, payload: unknown): string {\n  throw new Error('Реалізуй formatSse');\n}\n\nexport async function fetchGoJobs(\n  baseUrl: string,\n  query: string,\n  options: { fetcher?: typeof fetch; timeoutMs?: number } = {},\n): Promise<GoJob[]> {\n  throw new Error('Реалізуй fetchGoJobs із AbortSignal.timeout і Zod');\n}\n",
-      "solution": "import { z } from 'zod';\n\nexport const GoJobsResponseSchema = z.object({\n  items: z.array(z.object({\n    id: z.string().min(1),\n    title: z.string().min(1),\n    salaryUsd: z.number().int().nonnegative(),\n  })),\n});\n\nexport type GoJob = z.infer<typeof GoJobsResponseSchema>['items'][number];\n\nexport function formatSse(id: string, event: string, payload: unknown): string {\n  for (const value of [id, event]) {\n    if (typeof value !== 'string' || !value || /[\\r\\n]/.test(value)) throw new Error('invalid_field');\n  }\n  return `id: ${id}\\nevent: ${event}\\ndata: ${JSON.stringify(payload)}\\n\\n`;\n}\n\nexport async function fetchGoJobs(\n  baseUrl: string,\n  query: string,\n  { fetcher = fetch, timeoutMs = 2000 }: { fetcher?: typeof fetch; timeoutMs?: number } = {},\n): Promise<GoJob[]> {\n  let url: URL;\n  try {\n    url = new URL('/api/jobs', baseUrl);\n  } catch {\n    throw new Error('invalid_base_url');\n  }\n  if (!['http:', 'https:'].includes(url.protocol)) throw new Error('invalid_base_url');\n  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) throw new Error('invalid_timeout');\n  if (query.trim()) url.searchParams.set('q', query.trim());\n  let res: Response;\n  try {\n    res = await fetcher(url.toString(), { signal: AbortSignal.timeout(timeoutMs), headers: { accept: 'application/json' } });\n  } catch (err) {\n    if (err instanceof Error && (err.name === 'AbortError' || err.name === 'TimeoutError')) throw new Error('upstream_timeout');\n    throw err;\n  }\n  if (!res.ok) throw new Error('upstream_http_error');\n  let json: unknown;\n  try {\n    json = await res.json();\n  } catch {\n    throw new Error('invalid_upstream_contract');\n  }\n  const parsed = GoJobsResponseSchema.safeParse(json);\n  if (!parsed.success) throw new Error('invalid_upstream_contract');\n  return parsed.data.items;\n}\n",
-      "tests": "test('SSE frame and injection rejection', () => {\n  assert.equal(subject.formatSse('7', 'updated', { text: 'a\\nb' }), 'id: 7\\nevent: updated\\ndata: {\"text\":\"a\\\\nb\"}\\n\\n');\n  assert.throws(() => subject.formatSse('x\\ndata:bad', 'updated', {}), /invalid_field/);\n  assert.throws(() => subject.formatSse('7', 'x\\r', {}), /invalid_field/);\n});\ntest('fetchGoJobs validates contract, forwards timeout signal and rejects bad upstream', async () => {\n  let seenUrl = ''; let hadSignal = false;\n  const jobs = await subject.fetchGoJobs('http://127.0.0.1:8080', ' nestjs ', {\n    timeoutMs: 1500,\n    fetcher: async (input, init) => {\n      seenUrl = String(input); hadSignal = init?.signal instanceof AbortSignal;\n      return new Response(JSON.stringify({ items: [{ id: '1', title: 'Strong Junior Node', salaryUsd: 1800, extraDebug: true }] }), { status: 200 });\n    },\n  });\n  assert.equal(seenUrl, 'http://127.0.0.1:8080/api/jobs?q=nestjs');\n  assert.equal(hadSignal, true);\n  assert.deepEqual(jobs, [{ id: '1', title: 'Strong Junior Node', salaryUsd: 1800 }]);\n  await assert.rejects(() => subject.fetchGoJobs('ftp://go:8080', 'go'), /invalid_base_url/);\n  await assert.rejects(() => subject.fetchGoJobs('http://go:8080', 'go', { fetcher: async () => new Response('err', { status: 502 }) }), /upstream_http_error/);\n  await assert.rejects(() => subject.fetchGoJobs('http://go:8080', 'go', { fetcher: async () => new Response(JSON.stringify({ items: [{ id: 1 }] }), { status: 200 }) }), /invalid_upstream_contract/);\n  await assert.rejects(() => subject.fetchGoJobs('http://go:8080', 'go', { timeoutMs: 10, fetcher: async (_u, init) => new Promise((_, reject) => init?.signal?.addEventListener('abort', () => reject(init.signal!.reason))) }), /upstream_timeout/);\n});\n"
+      "solution": "import { z } from 'zod';\n\nexport const GoJobsResponseSchema = z.object({\n  items: z.array(z.object({\n    id: z.string().min(1),\n    title: z.string().min(1),\n    salaryUsd: z.number().int().nonnegative(),\n  })),\n});\n\nexport type GoJob = z.infer<typeof GoJobsResponseSchema>['items'][number];\n\nexport function formatSse(id: string, event: string, payload: unknown): string {\n  for (const value of [id, event]) {\n    if (typeof value !== 'string' || !value || /[\\r\\n]/.test(value)) throw new Error('invalid_field');\n  }\n  return `id: ${id}\\nevent: ${event}\\ndata: ${JSON.stringify(payload)}\\n\\n`;\n}\n\nexport async function fetchGoJobs(\n  baseUrl: string,\n  query: string,\n  { fetcher = fetch, timeoutMs = 2000 }: { fetcher?: typeof fetch; timeoutMs?: number } = {},\n): Promise<GoJob[]> {\n  let url: URL;\n  try {\n    url = new URL('/api/jobs', baseUrl);\n  } catch {\n    throw new Error('invalid_base_url');\n  }\n  if (!['http:', 'https:'].includes(url.protocol)) throw new Error('invalid_base_url');\n  if (!Number.isInteger(timeoutMs) || timeoutMs <= 0 || timeoutMs > 2147483647) throw new Error('invalid_timeout');\n  if (query.trim()) url.searchParams.set('q', query.trim());\n  let res: Response;\n  try {\n    res = await fetcher(url.toString(), { signal: AbortSignal.timeout(timeoutMs), headers: { accept: 'application/json' } });\n  } catch (err) {\n    if (err instanceof Error && (err.name === 'AbortError' || err.name === 'TimeoutError')) throw new Error('upstream_timeout');\n    throw err;\n  }\n  if (!res.ok) throw new Error('upstream_http_error');\n  let json: unknown;\n  try {\n    json = await res.json();\n  } catch {\n    throw new Error('invalid_upstream_contract');\n  }\n  const parsed = GoJobsResponseSchema.safeParse(json);\n  if (!parsed.success) throw new Error('invalid_upstream_contract');\n  return parsed.data.items;\n}\n",
+      "tests": "test('SSE frame and injection rejection', () => {\n  assert.equal(subject.formatSse('7', 'updated', { text: 'a\\nb' }), 'id: 7\\nevent: updated\\ndata: {\"text\":\"a\\\\nb\"}\\n\\n');\n  assert.throws(() => subject.formatSse('x\\ndata:bad', 'updated', {}), /invalid_field/);\n  assert.throws(() => subject.formatSse('7', 'x\\r', {}), /invalid_field/);\n});\ntest('fetchGoJobs validates contract, forwards timeout signal and rejects bad upstream', async () => {\n  for (const timeoutMs of [0, 1.5, 2147483648]) await assert.rejects(() => subject.fetchGoJobs('https://jobs.example', 'go', { timeoutMs, fetcher: async () => { throw new Error('unexpected_fetch'); } }), /invalid_timeout/);\n  let seenUrl = ''; let hadSignal = false;\n  const jobs = await subject.fetchGoJobs('http://127.0.0.1:8080', ' nestjs ', {\n    timeoutMs: 1500,\n    fetcher: async (input, init) => {\n      seenUrl = String(input); hadSignal = init?.signal instanceof AbortSignal;\n      return new Response(JSON.stringify({ items: [{ id: '1', title: 'Strong Junior Node', salaryUsd: 1800, extraDebug: true }] }), { status: 200 });\n    },\n  });\n  assert.equal(seenUrl, 'http://127.0.0.1:8080/api/jobs?q=nestjs');\n  assert.equal(hadSignal, true);\n  assert.deepEqual(jobs, [{ id: '1', title: 'Strong Junior Node', salaryUsd: 1800 }]);\n  await assert.rejects(() => subject.fetchGoJobs('ftp://go:8080', 'go'), /invalid_base_url/);\n  await assert.rejects(() => subject.fetchGoJobs('http://go:8080', 'go', { fetcher: async () => new Response('err', { status: 502 }) }), /upstream_http_error/);\n  await assert.rejects(() => subject.fetchGoJobs('http://go:8080', 'go', { fetcher: async () => new Response(JSON.stringify({ items: [{ id: 1 }] }), { status: 200 }) }), /invalid_upstream_contract/);\n  await assert.rejects(() => subject.fetchGoJobs('http://go:8080', 'go', { timeoutMs: 10, fetcher: async (_u, init) => new Promise((_, reject) => init?.signal?.addEventListener('abort', () => reject(init.signal!.reason))) }), /upstream_timeout/);\n});\n"
     }
   },
   {
@@ -508,21 +515,21 @@ export const branchLessons: Lesson[] = [
       "Пов’язати бізнес-ефект і запис inbox атомарно.",
       "Розрізнити підтвердження, retry і dead-letter."
     ],
-    "task": "Реалізуй consume(event,store): валідовуй id, виконуй apply і markSeen в одному store.transaction, повторну доставку пропускай.",
+    "task": "Магазин може двічі отримати ту саму подію про нарахування балів. Напиши consume(event, store). За першої успішної обробки поверни рядок «applied», за повторної доставки того самого id поверни «duplicate» без нового нарахування. Працюй із переданим сховищем. Брокер і база для цієї вправи не потрібні.",
     "steps": [
-      "Перевір стабільний id події.",
-      "Використай один tx для seen, apply та markSeen.",
-      "Змоделюй повтор і збій усередині транзакції."
+      "Якщо event відсутня або її id не є рядком з хоча б одним непробільним символом, кидай invalid_event до звернення в store.",
+      "Для кожної коректної доставки виклич store.transaction один раз. У callback перевір tx.seen(event.id), щоб відрізнити повтор від нової події.",
+      "Для нового id дочекайся tx.apply(event), а потім tx.markSeen(event.id). Поверни результат транзакції. Якщо будь-який крок не вдався, передай помилку далі."
     ],
     "hints": [
-      "Порт transaction отримує callback із tx.",
-      "Позначка seen до ефекту втратить подію під час збою.",
-      "Результат duplicate може бути окремим станом."
+      "У тесті імпортуй createTestStore з ./test-store.js. Використовуй той самий екземпляр для повторної доставки і новий для незалежного тесту.",
+      "Усі методи tx асинхронні. Без await у перевірці seen ти порівнюєш з умовою сам Promise, і перша доставка може виглядати як повтор.",
+      "Сховище фіксує зміни, коли callback успішно завершується. Перехоплена й прихована помилка завадить відкату."
     ],
     "criteria": [
-      "Повтор має лише один бізнес-ефект.",
-      "Помилка не зберігає позначку seen.",
-      "Операції виконуються в одному transaction callback."
+      "Після двох доставок того самого id в store.ids один запис. Результати відрізняються.",
+      "Збій не позначає подію виконаною. Повтор після збою може завершитися успішно.",
+      "Кожна валідна доставка проходить в одній транзакції. Хибні дані відхиляються до її початку."
     ],
     "mistakes": [
       "Зберігати dedup лише у Set процесу.",
@@ -572,6 +579,14 @@ export const branchLessons: Lesson[] = [
     },
     "lab": {
       "language": "js",
+      "files": {
+        "test-store.js": "// Тестове сховище для послідовних доставок. Створи нове для кожного тесту.\nexport function createTestStore() {\n  let seen = new Set()\n  let applied = []\n  return {\n    get ids() { return [...applied] },\n    async transaction(work) {\n      const staged = new Set(seen)\n      const effects = [...applied]\n      const result = await work({\n        async seen(id) { return staged.has(id) },\n        async apply(event) {\n          if (event.fail) throw new Error('temporary')\n          effects.push(event.id)\n        },\n        async markSeen(id) { staged.add(id) }\n      })\n      seen = staged\n      applied = effects\n      return result\n    }\n  }\n}\n"
+      },
+      "testCases": [
+        "Двічі передай {id: 'e1'} з одним сховищем. Очікуй 'applied', потім 'duplicate'. Перевір, що store.ids дорівнює ['e1'].",
+        "У свіжому сховищі передай {id: 'e2', fail: true}. Очікуй помилку temporary і порожній store.ids. Повтор із {id: 'e2'} → 'applied'.",
+        "Для {id: '  '} очікуй invalid_event. Перевір, що сховище не змінилося."
+      ],
       "starter": "export async function consume(event,store){throw new Error('Реалізуй споживач');}\n",
       "solution": "export async function consume(event,store){if(!event||typeof event.id!=='string'||!event.id.trim())throw new Error('invalid_event');return store.transaction(async tx=>{if(await tx.seen(event.id))return 'duplicate';await tx.apply(event);await tx.markSeen(event.id);return 'applied';});}\n",
       "tests": "test('one effect, one transaction and failure retry',async()=>{const seen=new Set();let effects=0,transactions=0;const store={async transaction(fn){transactions++;const staged=new Set(seen);let next=0;const tx={seen:async id=>staged.has(id),apply:async event=>{if(event.fail)throw new Error('temporary');next++;},markSeen:async id=>staged.add(id)};const result=await fn(tx);effects+=next;seen.clear();for(const x of staged)seen.add(x);return result;}};const e={id:'e1'};assert.equal(await subject.consume(e,store),'applied');assert.equal(await subject.consume(e,store),'duplicate');assert.equal(effects,1);assert.equal(transactions,2);await assert.rejects(()=>subject.consume({id:'e2',fail:true},store),/temporary/);assert.equal(seen.has('e2'),false);assert.equal(await subject.consume({id:'e2'},store),'applied');assert.equal(effects,2);await assert.rejects(()=>subject.consume({id:''},store),/invalid_event/);});"

@@ -1,0 +1,67 @@
+/* Postgres Path keeps its blue database mark and dark query workspace. */
+:root {
+  --bg: #f7f8f3;
+  --ink: #203a34;
+  --muted: #50685d;
+  --line: #d9e2d8;
+  --blue: #23594a;
+  --pale: #e5efe2;
+  --green: #297756;
+}
+body { font-size: 15px; }
+.sidebar { background: #eff3eb; }
+.brandmark { background: #366897; }
+.hero-art { overflow: clip; }
+.main-nav button:not(.active) { background: transparent; }
+.main-nav button:not(.active):hover { background: #e5ede3; }
+.stats small, .course-progress > div:first-child, .path-chapter-count { font-size: 12px; }
+.course-progress strong { color: var(--muted); }
+@media (max-width: 780px) {
+  .map-heading { flex-wrap: wrap; }
+  .map-heading-progress { text-align: left; }
+  .stats { grid-template-columns: minmax(0,1fr); gap: .5rem; }
+  .stats > div { border-right: 0; }
+}
+header, .lesson-panel, .lab, .path-node { background: #fffefa; }
+header { min-height: 60px; height: auto; flex-wrap: wrap; padding-block: 10px; gap: 10px; }
+.header-right { flex-wrap: wrap; }
+.header-right button, .header-right, .breadcrumb, .sidebar-bottom, .module-button strong, .lesson-link, .lesson-pill, .map-heading-progress small { font-size: 13px; }
+.main-nav button, .lesson-link, .breadcrumb, .course-label, .path-heading, .map-heading-progress small { color: var(--muted); }
+.main-nav button.active, .lesson-link.current { color: #184c3a; background: #dcead9; }
+.module-button.active .module-number { border-color: #b7cdbb; }
+.module-button small, .sidebar-bottom small { font-size: 12px; }
+.course-label, .path-heading, .section-kicker, .eyebrow, .map-current-kicker, .path-chapter-kicker { font-size: 11px; letter-spacing: .1em; }
+.primary, .map-current .primary { background: var(--blue); color: white; border-color: var(--blue); font-size: 14px; border-radius: 9px; }
+.primary:hover, .map-current .primary:hover { background: #183f35; color: white; }
+.map-current, .lesson-panel, .lab { border-radius: 15px; }
+.map-current { color: var(--ink); background: #e8f2e7; border: 1px solid #cbdcc9; box-shadow: none; }
+.map-current-icon { background: #fffefa; color: #366897; }
+.map-current small, .map-options, .path-chapter-head p, .path-node-copy small { font-size: 13px; color: var(--muted); }
+.map-current-kicker, .map-heading-progress strong, .path-chapter-kicker, .path-node.recommended .path-node-copy small { color: var(--blue); }
+.path-node { border-color: var(--line); border-radius: 11px; }
+.path-node.recommended { border-color: #7ea98b; background: #f5fbf2; box-shadow: 0 0 0 2px #e0eddf; }
+.path-node-copy strong, .tabs button, .back-to-map { font-size: 14px; }
+.path-node-symbol { color: #436183; font-size: 12px; }
+.reading p, .challenge p, .guide-card p, .guide-card li, .concept-brief p { font-size: 15px; line-height: 1.65; color: #314e43; }
+.reading pre, details, .text-button, .editor-top, .editor-actions button, .results-top, .lesson-footer button, .lesson-footer > span, #feedback { font-size: 14px; }
+.reading pre { background: #f1f5f1; border-color: var(--line); color: #225443; }
+.editor-top, .editor-actions, .editor-actions > div, .results-top, .lesson-footer, .lab-footer { flex-wrap: wrap; }
+.editor-actions > div { margin-left: auto; }
+.engine-label, .reset-note, .editor-file, .empty-results p, .lab-footer, .lab-footer button, .schema-card p, .schema-card td, .schema-note { font-size: 12px; }
+.empty-results h3, table { font-size: 13px; }
+.empty-results p, .reset-note, .lab-footer, .lab-footer button { color: var(--muted); }
+textarea, #line-numbers { font-size: 14px; line-height: 1.7; }
+#line-numbers { width: 32px; color: #91a9c3; }
+textarea { color: #e4f0fc; }
+.editor-wrap:focus-within { box-shadow: inset 0 0 0 2px #80baae; }
+.workspace > *, .shell, .map-current > div { min-width: 0; }
+@media (min-width: 651px) and (max-width: 990px) {
+  main { padding: 18px; }
+  .map-current { flex-wrap: wrap; }
+  .map-current > div:nth-child(2) { flex-basis: 12rem; }
+  .path-nodes { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 900px) {
+  .workspace { grid-template-columns: minmax(0, 1fr); }
+  .editor-actions button, .header-right button { font-size: 13px; }
+}

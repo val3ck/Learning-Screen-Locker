@@ -74,7 +74,7 @@ export function makeNodePrompt(
       question: safeText(trim(question, 1100)),
       code: safeText(trim(code, 2600)),
       currentPlan: safeText(trim(currentPlan, 450)),
-      context: safeText(JSON.stringify(context ?? {}).slice(0, 4400)),
+      context: safeText(JSON.stringify(context ?? {}).slice(0, 10000)),
       messages: history.map((m, idx) => (idx === history.length - 1 ? m : { ...m, text: m.text.slice(0, 450) })),
       recent: recent.slice(-2).map(pair => ({
         question: safeText(trim(pair.question, 400)),

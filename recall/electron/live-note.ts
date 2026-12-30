@@ -6,8 +6,8 @@ export function createLiveNote(open:()=>void,onDismiss?:()=>void){
   const root=document.createElement('aside');
   root.id='recall-live-note';
   const shadow=root.attachShadow({mode:'open'});
-  const css=document.createElement('style');
-  css.textContent=`
+  const css=new CSSStyleSheet();
+  css.replaceSync(`
     :host{position:fixed;z-index:2147483200;display:block;width:min(304px,calc(100vw - 24px));color-scheme:light;pointer-events:auto}
     :host([hidden]){display:none!important}
     section{font:15px/1.45 "Segoe UI",sans-serif;text-align:left;letter-spacing:normal;color:#192422;background:#fff;border:1px solid #cadad2;border-radius:14px;box-shadow:0 5px 22px #0b2e231c,0 1px 3px #0b2e230e;padding:9px 13px 12px}
@@ -18,12 +18,13 @@ export function createLiveNote(open:()=>void,onDismiss?:()=>void){
     p{margin:5px 0 0;font:inherit;color:#172922;max-height:min(28vh,180px);overflow:auto;overflow-wrap:anywhere;white-space:pre-line}
     i{position:absolute;height:10px;width:10px;transform:rotate(45deg);background:white;border:solid #cadad2;border-width:1px 0 0 1px;top:-5px}
     :host([data-above]) i{top:auto;bottom:-5px;transform:rotate(225deg)}
-  `;
+  `);
+  shadow.adoptedStyleSheets=[css];
   const section=document.createElement('section'),tip=document.createElement('i'),head=document.createElement('header');
   const name=document.createElement('span'),more=document.createElement('button'),close=document.createElement('button'),body=document.createElement('p');
   close.type=more.type='button';more.textContent='Уточнити';more.onclick=open;
   close.textContent='×';close.ariaLabel='Закрити підказку';body.setAttribute('role','status');
-  head.append(name,more,close);section.append(head,body);shadow.append(css,section,tip);
+  head.append(name,more,close);section.append(head,body);shadow.append(section,tip);
   let anchor:Anchor|undefined,blocked=false;
   function place(){
     if(!root.isConnected)return;

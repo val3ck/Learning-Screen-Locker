@@ -26,11 +26,15 @@ api.onAssistHighlight(target=>{
 });
 const root = document.querySelector<HTMLElement>('#docker-course')!;
 root.innerHTML = `<header class="top"><div class="brand">${recallIcon('terminal')} <span>Docker <small>Recall</small></span></div>
-  <button data-home type="button" class="secondary" hidden>До курсу</button></header>
+  <div class="course-actions">
+    <button data-home type="button" class="secondary" hidden>До курсу</button>
+    <button type="button" class="secondary ask" data-show-chat aria-controls="assistant" hidden>Запитати ШІ</button>
+  </div></header>
   <div class="shell"><main id="lesson"></main><aside id="assistant" hidden></aside></div>`;
 const page = root.querySelector<HTMLElement>('#lesson')!;
 const assistant = root.querySelector<HTMLElement>('#assistant')!;
 const home = root.querySelector<HTMLButtonElement>('[data-home]')!;
+const ask = root.querySelector<HTMLButtonElement>('[data-show-chat]')!;
 const escape = (text: string) => text.replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
 const errorText = (error: unknown) => error instanceof Error ? error.message.replace(/^Error invoking remote method .*?: Error: /,'') : String(error);
 
@@ -148,7 +152,7 @@ function render() {
     return;
   }
   page.innerHTML = progress.day ? renderLesson(progress,progress.day) : renderHome(progress);
-  if (chat) page.insertAdjacentHTML('beforeend','<button type="button" class="secondary ask" data-show-chat>Запитати ШІ</button>');
+  ask.hidden = !chat;
   assistant.hidden = !chatOpen;
   root.classList.toggle('chat-open',chatOpen);
   chat?.refresh();
@@ -202,7 +206,7 @@ root.addEventListener('click',async event=>{
     assistant.hidden = !chatOpen;
     root.classList.toggle('chat-open',chatOpen);
     if (chatOpen) chat?.prefill('');
-    else page.querySelector<HTMLElement>('[data-show-chat]')?.focus();
+    else ask.focus();
     return;
   }
   if (button.hasAttribute('data-show-setup')) {

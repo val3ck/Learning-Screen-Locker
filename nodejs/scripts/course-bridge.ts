@@ -10,6 +10,8 @@ import { lessons, lessonById } from '../src/content/catalog';
 import { freshProgress, parseProgress, type Progress } from '../src/lib/progress';
 import { mergeProgress, ProgressConflict } from '../src/lib/progress-merge';
 import { nightPlan, relevantTopics } from '../src/lib/night-plan';
+import type { Lesson } from '../src/content/schema';
+import { labGuide } from '../src/lib/lab-guide';
 import { serveRecallInterface } from '../../shared/recall-interface-server.mjs';
 import { readAiEnv } from '../../shared/local-config.mjs';
 
@@ -17,6 +19,19 @@ export const origin = 'http://127.0.0.1:5174';
 export const NODE_CHAT_LIMIT = 5;
 export const NODE_CHAT_QUESTION_LIMIT = 1100;
 const prefix = '/api/backend-path/';
+
+function practiceContext(lesson: Lesson) {
+  const { source, test, ownTests, extraFiles, commands, examples, importPath } = labGuide(lesson);
+  return {
+    criteria: lesson.criteria, steps: lesson.steps, examples,
+    starter: lesson.lab.starter, instructions: lesson.lab.instructions,
+    workspace: { source, test, ownTests, extraFiles, commands, importPath },
+  };
+}
+const LECTURE_CONTEXT_LIMIT = 6400;
+function lectureContext(root: string, lessonId: string) {
+  return readFileSync(join(root, 'src', 'content', 'lessons', lessonId + '.mdx'), 'utf8').slice(0, LECTURE_CONTEXT_LIMIT);
+}
 type Saved = { version: 1; revision: number; progress: Progress | null };
 export type ChatMessage = { role: 'user' | 'assistant'; text: string };
 export type NodeChatReply = { answer: string; provider: string; model: string; btw?: boolean };
@@ -272,11 +287,11 @@ export function createCourseBridge(
             send(400, { message: 'Невідомий урок або розділ.' }); return;
           }
           const progress = read().progress ?? freshProgress();
-          const lecture = section === 'lecture' ? readFileSync(join(root, 'src', 'content', 'lessons', lesson.id + '.mdx'), 'utf8').slice(0, 3000) : undefined;
+          const lecture = section === 'lecture' ? lectureContext(root, lesson.id) : undefined;
           send(200, {
             lesson: lesson.title, section, summary: lesson.summary, lecture,
-            task: section !== 'lecture' ? lesson.task : undefined,
-            criteria: section !== 'lecture' ? lesson.criteria.slice(0, 6) : undefined,
+            task: lesson.task,
+            ...(section !== 'lecture' && practiceContext(lesson)),
             prerequisites: relevantTopics(lesson.id, progress),
           }); return;
         }
@@ -403,7 +418,7 @@ export function createCourseBridge(
         let lectureText: string | undefined;
         try {
           if (section === 'lecture' || parsedBtw.btw) {
-            lectureText = readFileSync(join(root, 'src', 'content', 'lessons', lesson.id + '.mdx'), 'utf8').slice(0, 2400);
+            lectureText = lectureContext(root, lesson.id);
           }
         } catch {}
 
@@ -428,9 +443,9 @@ export function createCourseBridge(
             title: clean(lesson.title, 240),
             section,
             summary: clean(lesson.summary, 600),
-            task: section !== 'lecture' ? clean(lesson.task, 1200) : undefined,
-            criteria: section !== 'lecture' ? lesson.criteria.slice(0, 6).map(c => clean(c, 220)) : undefined,
-            lecture: lectureText ? clean(lectureText, 2400) : undefined,
+            task: clean(lesson.task, 1200),
+            ...(section !== 'lecture' && practiceContext(lesson)),
+            lecture: lectureText ? clean(lectureText, LECTURE_CONTEXT_LIMIT) : undefined,
             prerequisites: relevantTopics(lesson.id, progress).slice(0, 8),
           },
           code: code ? clean(code, 2600) : undefined,

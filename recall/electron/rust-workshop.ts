@@ -67,7 +67,7 @@ async function launch(projectRoot: string, packaged: boolean) {
       throw Error('Локальний сайт Rust Workshop не запустився. Перевір порт 8000 і спробуй відкрити курс ще раз.');
     }
   }
-  await shell.openExternal(origin + '/');
+  await shell.openExternal(origin + '/?from=recall');
 }
 
 export function openRustWorkshop(projectRoot: string, packaged: boolean) {

@@ -2,7 +2,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve, join, sep, dirname } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { lessons } from '../src/content/catalog';
-import { labFiles, learnerWritesTests } from '../src/lib/labs';
+import { labFiles } from '../src/lib/labs';
+import { labGuide } from '../src/lib/lab-guide';
 
 const root = process.cwd();
 const cache = resolve(root, '.lab-check');
@@ -24,7 +25,7 @@ function verify(id: string, useSolution: boolean) {
   }
   try {
     if (lesson.lab.language !== 'js') execFileSync(process.execPath, [tsc, '--project', join(folder, 'tsconfig.json')], { cwd: folder, stdio: 'pipe', timeout: 20000 });
-    const testFile = lesson.lab.language === 'js' ? (learnerWritesTests(lesson) ? 'exercise.test.js' : 'exercise.test.mjs') : 'build/exercise.test.js';
+    const testFile = labGuide(lesson).testPath;
     execFileSync(process.execPath, ['--test', testFile], { cwd: folder, stdio: 'pipe', timeout: 20000 });
     return { ok: true, error: '' };
   } catch (e) { const error = e as { stdout?: Buffer; stderr?: Buffer; message?: string }; return { ok: false, error: (String(error.stdout ?? '') + String(error.stderr ?? '')) || error.message || '' }; }

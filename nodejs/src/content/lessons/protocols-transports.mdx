@@ -1,47 +1,57 @@
-## HTTP/REST vs SSE vs WebSockets
+## Як показати вакансії, а потім сповістити про нову
 
-Для 85% задач Strong Junior вистачає HTTP/REST + OpenAPI. Але коли користувач має бачити прогрес задачі в реальному часі (наприклад, статус парсингу вакансій чи генерації звіту), є два легкі протоколи без зайвої складності:
-- **Server-Sent Events (SSE):** односторонній потік подій **сервер → браузер** поверх звичайного HTTP (`text/event-stream`). Ідеально для прогрес-барів, стрімінгу, нотифікацій. Нативно підтримується в NestJS через `@Sse()`.
-- **WebSockets:** двосторонній дуплекс (клієнт і сервер постійно шлють повідомлення одне одному) — чати, спільне редагування, live-ігри.
+Користувач шукає вакансії за фразою `C++ intern`. Застосунок на Node.js отримує список від сервісу на Go і показує його у браузері. За хвилину з’являється нова вакансія. Як оновити сторінку, якщо користувач більше нічого не натискав?
+
+- **HTTP-запит** підходить для початкового пошуку. Клієнт надсилає `GET`, сервер повертає список. У REST вакансії можна представити як ресурс `/api/jobs`.
+- **Server-Sent Events (SSE)** дозволяє тримати HTTP-відповідь відкритою. Сервер може сам надсилати нові вакансії в цей потік, а браузер приймає їх через `EventSource`.
+- **WebSocket** дозволяє обом сторонам надсилати повідомлення одним відкритим з’єднанням. Це корисно, наприклад, для чату з рекрутером.
+
+У вправі ти пишеш дві окремі частини. `fetchGoJobs` отримує початкові дані від іншого сервісу. `formatSse` готує текст повідомлення для браузера. Самостійно запускати сервіс на Go не потрібно.
+
+## Що перевірити при отриманні списку
 
 ```ts
-// Приклад SSE у NestJS контролері:
-@Sse('jobs/events')
-streamProgress(): Observable<MessageEvent> {
-  return interval(2000).pipe(
-    map((tick) => ({ data: { step: tick, status: 'processing' } })),
-  );
+const url = new URL('/api/jobs', 'https://jobs.example.org')
+url.searchParams.set('q', 'C++ intern')
+console.log(url.search) // ?q=C%2B%2B+intern
+```
+
+Плюси з назви мови закодовано як `%2B`, пробіл як `+`. Якщо склеїти адресу вручну, сервер може прочитати обидва плюси як пробіли. Для запиту лише з пробілів пропусти параметр `q`.
+
+1. Перевір базову адресу й протокол HTTP або HTTPS. Непридатна адреса дає `invalid_base_url`. За замовчуванням чекаємо 2000 мс. У вправі дозволені цілі значення від 1 до 2147483647 мс, як у темі про скасування. Інші значення дають `invalid_timeout`.
+2. Передай `signal: AbortSignal.timeout(timeoutMs)` у `fetcher`. Тести підставляють цю функцію замість мережі. При `TimeoutError` чи `AbortError` вправа очікує `upstream_timeout`.
+3. Перевір `response.ok`. Сервер може відповісти кодом 502, і `fetch` при цьому поверне об’єкт відповіді. Це `upstream_http_error`.
+4. Розбери JSON і перевір його через `GoJobsResponseSchema.safeParse`. Зламаний JSON чи невідповідність схемі дає `invalid_upstream_contract`. З коректної відповіді поверни лише `items`.
+
+## Як перевірити запит без окремого сервера
+
+У тесті можна передати свою функцію замість `fetch`. Вона отримає адресу й параметри запиту, але віддасть підготовлену відповідь одразу.
+
+```ts
+const fakeFetch: typeof fetch = async (input, options) => {
+  console.log(String(input), options?.signal instanceof AbortSignal)
+  return Response.json({ items: [] })
 }
 ```
 
-У сирому фреймі SSE поля `id` та `event` розділяються переносами рядка `\n`, тому недовірений ввід із `\r` чи `\n` може підмінити тип події (CRLF injection) — завжди перевіряй їх перед форматуванням.
+Передай `{ fetcher: fakeFetch }` третім аргументом `fetchGoJobs`. Якщо в тесті немає жодного запису в консолі, перевір, чи викликається переданий `fetcher`. Потім заміни в ньому успішну відповідь на `new Response('Busy', { status: 503 })` і передбач, яке повідомлення про помилку отримаєш.
 
-## Практична зв’язка: Node.js / NestJS ↔ Go мікросервіс
+<details>
+<summary>Сервер відповів 200, але salaryUsd дорівнює рядку «900». Чи можна повертати вакансію?</summary>
 
-Твій головний козир на співбесідах — вміти з’єднати **Node.js API** (користувачі, права, OpenAPI, клієнт для React) та **швидкий Go-сервіс** (наприклад, твій `JobParser`, скрейпер чи обробник важких даних) як сусідній сервіс по внутрішньому HTTP JSON або черзі.
+Ні. Статус 200 означає успішну HTTP-відповідь. Схема вимагає невід’ємне ціле число для `salaryUsd`. Рядок не пройде перевірку. Тип `GoJob` у TypeScript самостійно дані з мережі не перевіряє.
 
-Чому тут не можна писати наївний `await fetch(url).then(r => r.json())`:
-1. **Таймаут обов’язковий (`AbortSignal.timeout(2000)`):** якщо Go-сервіс завис, Node.js не повинен тримати відкритий сокет вічно і покласти пул з’єднань.
-2. **Контракт перевіряється через `Zod`:** навіть свій Go-сервіс після деплою може змінити назву поля (`salaryUsd` → `salary`). Схема відловить розсинхрон на межі одразу з чіткою помилкою `invalid_upstream_contract`.
-3. **Мапінг помилок:** якщо Go впав з 502/500, Node.js перетворює це на контрольований `502 Bad Gateway` / `503 Service Unavailable` або повертає кеш, не зливаючи внутрішні URL.
+</details>
 
-```ts
-import { z } from 'zod';
+## Де закінчується одна подія
 
-const GoJobsResponseSchema = z.object({
-  items: z.array(z.object({ id: z.string().min(1), title: z.string().min(1), salaryUsd: z.number().int().nonnegative() })),
-});
+Потік SSE має тип `text/event-stream`. Окреме [повідомлення SSE](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events/Using_server-sent_events) виглядає так.
 
-export async function fetchFromGo(baseUrl: string, query: string) {
-  const url = new URL('/api/jobs', baseUrl);
-  if (query.trim()) url.searchParams.set('q', query.trim());
+```text
+id: 7
+event: updated
+data: {"title":"C++ intern"}
 
-  const res = await fetch(url, { signal: AbortSignal.timeout(2000) });
-  if (!res.ok) throw new Error('upstream_http_error');
-  const parsed = GoJobsResponseSchema.safeParse(await res.json());
-  if (!parsed.success) throw new Error('invalid_upstream_contract');
-  return parsed.data.items;
-}
 ```
 
-У лабораторній ти реалізуєш обидві частини на реальному `zod`: безпечний `formatSse` і стійкий клієнт `fetchGoJobs` із `AbortSignal.timeout` та перевіркою контракту Go-сервісу.
+У рядку JavaScript після `data` з даними потрібні **два** символи `\n` поспіль. Перший завершує рядок, другий створює порожній рядок на межі подій. Порожні `id` чи `event` або символи `\r` і `\n` всередині них мають дати `invalid_field`. Для `payload` використовуй `JSON.stringify`, щоб перенос у тексті залишився частиною даних.

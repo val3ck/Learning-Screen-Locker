@@ -1,20 +1,43 @@
-*{box-sizing:border-box}
-body{margin:0;background:#202b25;color:#edf3e8;font:14px "Segoe UI",system-ui,sans-serif}
-[hidden]{display:none!important}
-#bar{height:52px;display:flex;align-items:center;gap:16px;padding:0 16px;border-bottom:1px solid #495c48}
-time{margin-left:auto;color:#c6d9bf;font-variant-numeric:tabular-nums}
-button{padding:7px 12px;border:1px solid #789576;border-radius:6px;color:inherit;background:#314837;font:inherit;cursor:pointer}
-button:focus-visible{outline:2px solid #c5d9ae;outline-offset:2px}
-button:disabled{opacity:.6}
-#invite{padding:16px 18px}
-h1{font-size:19px;margin:0 0 6px}
-#invite p{margin:0 0 12px;color:#c6d9bf}
-#invite button{margin-right:6px}
-#result{position:fixed;inset:0 0 auto 0;margin:0;padding:4px 16px;background:#614936;color:#fff;font-size:11px;pointer-events:none}
+* { box-sizing: border-box; }
+body { margin: 0; color: #203a34; background: #f7f8f3; font: 14px/1.45 "Segoe UI", system-ui, sans-serif; }
+[hidden] { display: none !important; }
 
-.linux-theme { background:#f4f8f4; color:#19362b }
-.linux-theme #bar { gap:8px; border-bottom-color:#c9dbd0; -webkit-app-region:drag }
-.linux-theme time,.linux-theme #invite p { color:#526b5e }
-.linux-theme button { color:#245e48; background:#fff; border-color:#aecab8; -webkit-app-region:no-drag }
-.linux-theme #begin { color:#fff; background:#245e48 }
-.linux-theme button:focus-visible { outline-color:#31795b }
+/* The course view begins at y = 52 in browser-tutors.ts. */
+#bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 52px;
+  padding: 0 16px;
+  background: #fffefa;
+  border-bottom: 1px solid #d9e2d8;
+  -webkit-app-region: drag;
+  user-select: none;
+}
+#title { margin-right: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
+time { font-weight: 650; color: #245441; font-variant-numeric: tabular-nums; background: #edf4e9; padding: 5px 10px; border-radius: 9px; white-space: nowrap; }
+button {
+  -webkit-app-region: no-drag;
+  padding: 7px 13px;
+  border: 1px solid #c6d6c9;
+  border-radius: 9px;
+  background: white;
+  color: #23594a;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+button:hover { background: #eef5ed; border-color: #86ad95; }
+button:focus-visible { outline: 2px solid #28785d; outline-offset: 2px; }
+button:disabled { opacity: .6; cursor: default; }
+#invite { padding: 16px 18px; }
+h1 { font-size: 19px; margin: 0 0 6px; }
+#invite p { margin: 0 0 12px; color: #50685d; }
+#invite button { margin-right: 6px; }
+#begin { color: white; background: #23594a; border-color: #23594a; }
+#begin:hover { background: #183f35; }
+#result { position: fixed; inset: 0 0 auto; margin: 0; padding: 5px 16px; background: #fff1cf; color: #674716; font-size: 13px; pointer-events: none; }
+@media (max-width: 550px) {
+  #bar { padding: 0 10px; gap: 6px; }
+  #bar button, time { font-size: 13px; padding-inline: 8px; }
+}

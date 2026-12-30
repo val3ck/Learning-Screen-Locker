@@ -1,55 +1,73 @@
-## Зовнішні дані починаються з `unknown`
+## Коли клієнт надсилає зовсім інший профіль
 
-Відповідь зовнішнього API, JSON-файл і тіло HTTP-запиту (`req.body`) можуть не відповідати очікуваній формі. Тип `unknown` чесно це моделює: значення існує, але TypeScript не дозволить читати його поля до явної перевірки. На відміну від `any`, `unknown` змушує побудувати кордон безпеки.
+Твоє API отримало `{"id":"7","name":"  ","role":"admin"}`. Ключ `id` є, але містить рядок. Ім’я складається з пробілів, а роль користувача ця форма взагалі не має змінювати. Що побачить сервіс, якщо просто передати йому отриманий об’єкт?
 
 ```ts
-// Погано: as не виконує жодної перевірки під час виконання
-const profile = JSON.parse(raw) as { id: number; name: string }; // впаде або пропустить role: 'admin'
+type Profile = { id: number; name: string; email?: string };
 
-// Добре для швидкої базової перевірки: ручний narrowing
-function readName(input: unknown): string {
-  if (typeof input !== 'object' || input === null || Array.isArray(input)) {
-    throw new TypeError('Очікується об’єкт');
-  }
-  const value = input as Record<string, unknown>;
-  if (typeof value.name !== 'string' || value.name.trim() === '') {
-    throw new TypeError('Потрібне непорожнє ім’я');
-  }
-  return value.name.trim();
+function readId(input: unknown) {
+  const profile = input as Profile;
+  return profile.id + 1;
 }
+
+console.log(readId({ id: "7" })); // "71"
 ```
 
-Чому важлива кожна умова: історично `typeof null === 'object'`, а `typeof [] === 'object'`, тому без `!Array.isArray` та `!== null` код легко пропустить сміття.
+`as Profile` каже компілятору довіритися нам. JavaScript усе ще бачить рядок і дописує одиницю справа. У сервісі це може означати запит даних іншого користувача.
 
-## Продакшен-стандарт: декларативні схеми Zod
+## Як перевірка відкриває доступ до значення
 
-Писати по 30 рядків `typeof`-умов на кожен endpoint довго й легко помилитися. На реальних TypeScript-проєктах межу даних описують через **`zod`**: одна схема дає одразу і runtime-валідацію, і TypeScript-тип через `z.infer`.
+Тип `unknown` означає, що значення вже є, але його форму ще треба з’ясувати. Спробуй подумки пройти два виклики.
 
 ```ts
-import { z } from 'zod';
+function cleanName(value: unknown): string {
+  if (typeof value !== "string") {
+    throw new TypeError("name must be a string");
+  }
+  return value.trim();
+}
 
-export const ProfileSchema = z.object({
-  id: z.number().int().positive().refine(Number.isSafeInteger, 'Небезпечне ціле'),
-  name: z.string().trim().min(1, 'Ім’я обов’язкове'),
-  email: z.string().email('Невалідний email').optional(),
+cleanName("  Іра "); // "Іра"
+cleanName(42);       // TypeError
+```
+
+Гілка з неправильним типом завершується помилкою. До `trim()` може дійти лише рядок. TypeScript відстежує такі переходи й звужує тип змінної. Це і є **narrowing**.
+
+З об’єктами умов більше. Наприклад, `typeof null` і `typeof []` повертають `"object"`. Навіть після відсіву обох значень ще доведеться перевірити поля. Для повторного використання цих правил зручно описати їх схемою.
+
+## Що повертає схема Zod
+
+Спершу візьмемо коротшу форму, яка змінює лише ім’я.
+
+```ts
+import { z } from "zod";
+
+const Rename = z.object({
+  name: z.string().trim().min(1),
 });
+type RenameInput = z.infer<typeof Rename>;
 
-// Тип виводиться автоматично — один контракт без дублювання!
-export type Profile = z.infer<typeof ProfileSchema>;
-
-export function parseProfileSafe(input: unknown) {
-  const result = ProfileSchema.safeParse(input);
-  if (!result.success) {
-    // flatten() повертає акуратні помилки по полях для HTTP 400
-    return { ok: false as const, errors: result.error.flatten().fieldErrors };
-  }
-  return { ok: true as const, data: result.data };
+const result = Rename.safeParse({ name: "  Іра ", role: "admin" });
+if (result.success) {
+  console.log(result.data); // { name: "Іра" }
+} else {
+  console.log(result.error.issues);
 }
 ```
 
-Зверни увагу на три важливі властивості:
-1. **`z.object(...)` за замовчуванням очищує зайві поля (`strip`)** — якщо клієнт передасть `{ id: 3, name: 'Іра', role: 'admin' }`, у `result.data` залишиться лише те, що описано в схемі. Для суворого відхилення невідомих полів з помилкою є `z.strictObject(...)`.
-2. **`.optional()` ≠ `null`** — якщо клієнт надішле `email: null`, схема справедливо відхилить це. Дозвіл на `null` описують окремо (`.nullable()`).
-3. **Та сама схема рятує конфіг стартапу:** на роботі `Zod` часто перевіряє `process.env` при запуску сервера, щоб застосунок одразу впав із зрозумілою помилкою, якщо забули `DATABASE_URL` або `JWT_SECRET`.
+Схема виконується під час роботи програми. `z.infer<typeof Rename>` отримує з неї тип результату для редактора. Змінивши схему, не доведеться вручну виправляти ще один опис полів.
 
-У лабораторній нижче ти реалізуєш реальну `ProfileSchema` через встановлений пакет `zod`, перевіриш відкидання зайвих полів і граничні типи `unknown`.
+Порядок має значення. `trim()` спочатку прибирає зовнішні пробіли, а `min(1)` перевіряє, чи залишився хоча б один символ. Звичайна схема `z.object` відкидає зайві поля з результату. Якщо повернути початковий `input`, то й пробіли, і `role` підуть далі.
+
+## Як узгодити схему з контрактом parseProfile
+
+Тепер додай перевірки профілю. Для `id` підійде `z.number().int().positive()`. У Zod 4 перевірка `int()` пропускає лише безпечні цілі числа, а `positive()` відкидає нуль і від’ємні значення. Рядок `"7"` не пройде вже першу перевірку. `email?: string` означає, що поле можна пропустити. Якщо воно є, перевір адресу через `z.email().optional()`. Значення `null` не є пропущеним полем.
+
+`safeParse` повертає службовий результат із прапорцем `success`. Перевірка прапорця дає доступ або до очищених даних, або до опису помилок. За контрактом `parseProfile` викликач чекає **сам профіль** у разі успіху й `TypeError` у разі помилки. Простий виклик `schema.parse(input)` при помилці викине `ZodError`, тому тут зручніше самостійно обробити невдалу гілку `safeParse`.
+
+<details>
+<summary>Що має отримати сервіс для об’єкта з id 7, ім’ям «  Іра  » і додатковим полем role? А якщо ім’я замінити трьома пробілами?</summary>
+
+Спершу сервіс отримає `{ id: 7, name: "Іра" }`. Якщо лишити тільки пробіли, після `trim()` рядок буде порожнім. Функція кине `TypeError`, тож сервіс не отримає профіль.
+
+</details>

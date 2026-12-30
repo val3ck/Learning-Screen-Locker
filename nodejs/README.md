@@ -7,6 +7,8 @@
 - **Підсилення під вакансію:** 2 практичні модулі (`SSE / WebSockets + Node ↔ Go API` та `Черги: BullMQ / Redis / RabbitMQ`).
 - **Порівняння змін:** дивись [`ROADMAP-CHANGES.md`](./ROADMAP-CHANGES.md).
 
+[Розбір лекцій](LECTURE-AUDIT.md) · [Практика й перевірки для кожного уроку](PRACTICE-AUDIT.md)
+
 ## Запуск сайту
 
 Рекомендований runtime — Node.js 24+ (або 26 LTS). У Windows запусти [`start.bat`](./start.bat) у цій папці — сайт відкриється на `http://127.0.0.1:5174/` (звичний порт і браузерне збереження цієї версії).

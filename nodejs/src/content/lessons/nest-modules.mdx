@@ -1,49 +1,81 @@
-## Шари відповідальності і Dependency Injection
+## Хто передає тарифи в сервіс?
 
-У робочому NestJS-проєкті типова структура модуля ділиться на три чіткі шари:
-1. **Controller** — приймає HTTP-запит, дістає DTO / параметри / поточного користувача і повертає HTTP-відповідь. Жодної бізнес-логіки й SQL усередині.
-2. **Service** — виконує бізнес-правила, перевіряє права на конкретний ресурс і координує транзакції.
-3. **Repository / Port** — інкапсулює роботу з PostgreSQL / Prisma / зовнішнім API.
+Уяви, що бекенд має порахувати ціну трьох місць. У гривнях одне місце коштує 50, у євро — 2. Для запиту `total("UAH", 3)` очікуємо `150`. А як у тесті поставити ціну 7, не переписуючи саму формулу?
 
-Коли сервіс створює залежність сам (`new PostgresRepo()`), його неможливо легко підмінити в unit-тесті. Dependency Injection передає залежність через конструктор, а модуль (`@Module`) вирішує, яку саме реалізацію підставити.
+Почнімо зі звичайного TypeScript.
 
 ```ts
-export const BOOKING_REPO = Symbol('BOOKING_REPO');
+class PriceList {
+  constructor(private readonly rates: Record<string, number>) {}
 
-export interface BookingRepository {
-  findById(id: string): Promise<{ id: string; ownerId: string } | null>;
-}
-
-@Injectable()
-export class BookingsService {
-  constructor(
-    @Inject(BOOKING_REPO) private readonly repo: BookingRepository,
-  ) {}
-
-  async getOwned(id: string, userId: string) {
-    const booking = await this.repo.findById(id);
-    if (!booking || booking.ownerId !== userId) {
-      throw new NotFoundException('Бронювання не знайдено');
-    }
-    return booking;
+  unitPrice(currency: string) {
+    return this.rates[currency];
   }
 }
 
-@Module({
-  controllers: [BookingsController],
-  providers: [
-    BookingsService,
-    { provide: BOOKING_REPO, useClass: PrismaBookingRepository },
-  ],
-  exports: [BookingsService], // іншим модулям доступний лише сервіс, а не сирі кишки
-})
-export class BookingsModule {}
+const regular = new PriceList({ UAH: 50, EUR: 2 });
+const test = new PriceList({ UAH: 7 });
+console.log(regular.unitPrice("UAH")); // 50
+console.log(test.unitPrice("UAH"));    // 7
 ```
 
-## Чому потрібен `Symbol` або `useFactory`
+`Record<string, number>` описує словник із рядковими ключами й числовими значеннями. `private readonly` у конструкторі створює поле `this.rates` і зберігає в ньому аргумент. Обидва екземпляри використовують той самий код, але отримали різні дані.
 
-- **TypeScript-інтерфейси зникають при компіляції у JS.** Тому `@Inject(BOOKING_REPO)` зі стабільним токеном (`Symbol` або рядком) підказує NestJS контейнеру, який саме провайдер ін’єктувати.
-- **Конфіг і асинхронні підключення (`useFactory`):** коли провайдер залежить від `ConfigService` (наприклад, створення пулу БД або Redis клієнта), використовують `useFactory: async (config) => ...` та `inject: [ConfigService]`.
-- **Пастка повторної реєстрації:** якщо додати той самий stateful-сервіс у `providers` двох різних модулів замість того, щоб один раз експортувати (`exports`) і імпортувати модуль (`imports`), Nest створить два окремі екземпляри.
+Тарифи — **залежність** сервісу. Коли передаємо їх ззовні, це називають впровадженням залежностей, або **dependency injection**. У Nest створенням і з’єднанням об’єктів займається контейнер.
 
-У лабораторній ти збереш справжній `@Module` з кастомним токеном `RATES` та перевіриш підміну залежності через `Test.createTestingModule(...).overrideProvider(RATES)` — це базовий прийом тестування NestJS-сервісів.
+## Як Nest знаходить потрібний об’єкт
+
+Зазвичай контролер приймає HTTP-запит і передає дані в сервіс. Сервіс виконує правила розрахунку. Якщо ціни живуть у базі, окремий клас може відповідати за їх читання. Для першої версії вистачить готового словника.
+
+```ts
+import { Inject, Injectable } from "@nestjs/common";
+
+export const RATES = Symbol("rates");
+export const ratesProvider = {
+  provide: RATES,
+  useValue: { UAH: 50, EUR: 2 },
+};
+
+@Injectable()
+export class PricingService {
+  constructor(@Inject(RATES) private rates: Record<string, number>) {}
+  // Метод total буде у вправі.
+}
+```
+
+1. **Провайдер** описує, яке значення може надати контейнер. У `provide` лежить ключ пошуку, або **токен**. У `useValue` — готовий об’єкт.
+2. `@Injectable()` позначає клас, залежностями якого керуватиме Nest. `@Inject(RATES)` уточнює, що саме передати в цей параметр конструктора.
+3. Декоратор `@Module` об’єднує пов’язані частини. У `providers` модуля ціноутворення зареєструй і сервіс, і провайдера тарифів. Через `exports` відкрий іншим модулям сервіс. Модуль замовлень зможе вказати `PricingModule` у своїх `imports`.
+
+Чому потрібен токен? Після компіляції тип `Record<string, number>` зникає. Контейнеру потрібен ключ, який існує під час виконання. Використовуй той самий експортований `RATES` у двох місцях. Виклик `Symbol("rates")` удруге створює інший ключ, навіть якщо текст збігається.
+
+Якщо треба створити залежність через інший клас, є `useClass`. Якщо її слід спочатку обчислити з конфігурації, є `useFactory`.
+
+## Що доводить підміна тарифу в тесті
+
+```ts
+import { Test } from "@nestjs/testing";
+
+// Усередині асинхронного тесту з імпортованими модулем, токеном і сервісом
+const mod = await Test.createTestingModule({ imports: [PricingModule] })
+  .overrideProvider(RATES)
+  .useValue({ UAH: 7 })
+  .compile();
+
+try {
+  console.log(mod.get(PricingService).total("UAH", 2)); // 14
+} finally {
+  await mod.close();
+}
+```
+
+Підміну роблять **до** `compile()`, поки Nest ще збирає залежності. Результат `100` вкаже, що сервіс продовжує брати стару ціну 50. Перевір, звідки метод читає тариф.
+
+Інша помилка можлива вже після успішного запуску. Звернення за відсутнім ключем `rates["USD"]` дасть `undefined`, а множення — `NaN`. Перевір наявність власного ключа, наприклад через `Object.hasOwn(rates, currency)`. Для невідомої валюти текст помилки має містити `currency`. Для від’ємної чи дробової кількості — `count`.
+
+<details>
+<summary>Що має повернути total("EUR", 0) зі звичайними тарифами? Чому перевірка if (!count) тут завадить?</summary>
+
+Очікуємо `0`. Нуль місць дозволено. У логічній перевірці нуль дає `false`, тому `!count` помилково спрацює. Перевір окремо, чи кількість ціла і чи вона менша за нуль.
+
+</details>

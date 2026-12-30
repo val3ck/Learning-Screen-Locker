@@ -1,63 +1,49 @@
-## Multi-stage `Dockerfile` + `docker-compose.yml` для всього стеку
+## Де зникає порт між кодом і браузером
 
-У продакшені і на співбесіді недостатньо просто запустити `node index.js` на своїй машині. Репозиторій має підніматись однією командою, логувати в JSON без секретів і проходити автоматичні перевірки на кожен Pull Request.
+Сервер усередині контейнера слухає порт `3000`. На твоєму комп’ютері цей порт може вже займати інша програма. Запис `-p 8080:3000` публікує порт `8080` на комп’ютері й пересилає запити на порт `3000` контейнера. Тепер браузеру потрібна адреса `http://localhost:8080/healthz`.
 
-```dockerfile
-# Multi-stage: devDependencies (TypeScript, @types) не потрапляють у фінальний образ
-FROM node:24-alpine AS build
-WORKDIR /app
-COPY package*.json ./
-RUN npm ci
-COPY . .
-RUN npm run build
+Перш ніж запускати Docker, відкрий `server.js` з архіву. Він передає `process.env` у `readConfig` й використовує отриманий `port` для запуску сервера. Відсутній `PORT` дає `3000`. Порожній рядок, пробіли та `"1e3"` мають зупинити запуск із `invalid_config`. Для режиму поверни поле `environment`. У першій вправі на конфігурацію воно називалося `mode`.
 
-FROM node:24-alpine
-WORKDIR /app
-ENV NODE_ENV=production
-COPY package*.json ./
-RUN npm ci --omit=dev
-COPY --from=build /app/dist ./dist
-USER node
-EXPOSE 3000
-HEALTHCHECK --interval=10s --timeout=3s CMD node -e "fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
-CMD ["node", "dist/main.js"]
+Межі числового значення та формат рядка — окремі перевірки. Наприклад, спробуй передати ту саму тисячу двома способами.
+
+```js
+console.log(Number("1e3"), Number("1000")) // 1000 1000
+console.log(/^[0-9]+$/.test("1e3"))        // false
+console.log(/^[0-9]+$/.test("1000"))       // true
 ```
 
-```yaml
-# docker-compose.yml — API, PostgreSQL і Redis із правильним порядком старту
-services:
-  api:
-    build: .
-    ports: ["3000:3000"]
-    environment:
-      PORT: "3000"
-      DATABASE_URL: postgres://app:secret@postgres:5432/app
-      REDIS_URL: redis://redis:6379
-    depends_on:
-      postgres: { condition: service_healthy }
-      redis: { condition: service_healthy }
-  postgres:
-    image: postgres:17-alpine
-    environment: { POSTGRES_USER: app, POSTGRES_PASSWORD: secret, POSTGRES_DB: app }
-    volumes: [pg_data:/var/lib/postgresql/data]
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U app -d app"]
-      interval: 5s
-      retries: 5
-  redis:
-    image: redis:7-alpine
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-      retries: 5
-volumes:
-  pg_data:
+Перевір тип до застосування регулярного виразу. Метод `test` сам перетворює число на рядок. Перевіряй також, **коли** підставляти типове значення. Вираз `env.PORT || "3000"` приховає порожній рядок, а `env.PORT ?? "3000"` приховає `null`. За умовою обидва випадки мають спричинити помилку.
+
+## Як перевірити образ з архіву
+
+Відкрий термінал у каталозі з `Dockerfile`. Перші дві команди перевіряють код і збирають образ. Третя запускає процес на передньому плані.
+
+```bash
+npm test
+docker build -t backend-config-lab .
+docker run --rm --name backend-config-lab -p 127.0.0.1:8080:3000 backend-config-lab
 ```
 
-## Структуровані логи (`pino`) і GitHub Actions CI
+Крапка в кінці `docker build` задає каталог з файлами для збірки. Інструкція `COPY` зберігає код в образі, тому після редагування `exercise.js` образ треба зібрати повторно. `CMD` запускає `server.js`. Сам `EXPOSE` порт на комп’ютері не відкриває.
 
-- **`pino` замість сирого `console.log('error', err)`:** логи мають бути однорядковим JSON з полями `requestId`, `method`, `statusCode`, `durationMs` і обов’язковою опцією **`redact`** (`['req.headers.authorization', '*.password', '*.token']`), щоб паролі ніколи не осіли в файлах/ELK/Grafana Loki.
-- **Конфіг до `listen()`:** якщо `PORT` некоректний або не переданий `DATABASE_URL`, процес падає одразу при старті, а не під час першого запиту користувача.
-- **GitHub Actions (`.github/workflows/ci.yml`):** проганяє `npm ci` → `tsc --noEmit` → `npm test` → `docker build` на кожен PR, щоб у `main` не потрапляв некомпілюваний код.
+У другому терміналі перевір результат.
 
-У завантаженому архіві цієї лабораторної (`.zip`) ми вже поклали готові шаблони `Dockerfile`, `docker-compose.yml`, `.github/workflows/ci.yml` та `server.mjs` зі структурованим JSON-логуванням і `x-request-id` — реалізуй суворий `readConfig(env)` і запусти весь стенд локально.
+```bash
+curl -i -H "X-Request-Id: demo-7" http://127.0.0.1:8080/healthz
+docker logs --tail 5 backend-config-lab
+docker inspect --format '{{.State.Health.Status}}' backend-config-lab
+docker stop backend-config-lab
+```
+
+Очікуй `200`, тіло `{"status":"ok"}` і запис про запит у журналі. Дочекайся першої автоматичної перевірки перед `inspect`. У цьому образі інтервал становить десять секунд.
+
+## Що залишилося після успішного запуску
+
+У `docker-compose.yml` знайди сервіси API, PostgreSQL і Redis. Зверни увагу, які перевірки виконує Compose перед стартом API. Потім звір їх з `/healthz` у коді. Маршрут підтверджує, що процес відповідає, але не звертається до бази. У файлі CI окремо виконуються тести й збірка образу. Для перевірки доступності запущеного застосунку потрібен ще запит до нього.
+
+<details>
+<summary>Що станеться, якщо змінити PORT усередині контейнера на 4000, а решту залишити як є?</summary>
+
+Сервер слухатиме `4000`. Пересилання портів і `HEALTHCHECK` у цьому Dockerfile досі звертатимуться до `3000`. Треба узгодити всі три місця або змінювати лише зовнішній порт.
+
+</details>

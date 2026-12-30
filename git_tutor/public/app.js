@@ -14,7 +14,7 @@ if (/^[a-f0-9]{48}$/.test(fragment)) {
 const token = sessionStorage.getItem('git-tutor-token') || '';
 let view = null, currentFile = '', dirty = false, busy = false, historyIndex = null, drawerTab = 'course';
 
-const narrow = matchMedia('(max-width: 790px)');
+const narrow = matchMedia('(max-width: 880px)');
 let workspaceTab = 'terminal';
 const workspaceTabs = ['terminal', 'files'];
 get('mission-details').onclick = () => {
@@ -145,7 +145,7 @@ function drawRepo() {
     node('span', 'staged ' + state.index.length),
     node('span', 'modified ' + state.working.length),
     node('span', 'untracked ' + state.untracked.length),
-    ...(state.conflicts.length ? [node('span', 'конфлікти ' + state.conflicts.length)] : []),
+    ...(state.conflicts.length ? [node('span', 'конфлікти ' + state.conflicts.length, 'status-conflict')] : []),
     ...(state.upstream ? [node('span', '↑ ' + state.upstream)] : []),
   ] : [node('span', 'Робоча папка без репозиторію')];
   addRecallIcon(parts[0], state.repo ? 'git' : 'files');
@@ -216,8 +216,13 @@ function showCheck(data, reveal = true) {
 
 function draw() {
   const chapter = view.chapters.find(group => group.items.some(item => item.id === view.mission.id));
-  const main = view.chapters.slice(0, 7).flatMap(group => group.items);
-  get('progress').textContent = main.filter(item => item.complete).length + ' / ' + main.length + ' вправ';
+  // The Recall dashboard counts the optional exercises too.
+  const exercises = view.chapters.flatMap(group => group.items);
+  const completed = exercises.filter(item => item.complete).length;
+  get('course-progress').max = exercises.length;
+  get('course-progress').value = completed;
+  get('progress').textContent = completed + ' / ' + exercises.length + ' вправ';
+  get('progress').title = 'Усі вправи, включно з додатковими';
   get('chapter').textContent = chapter.title;
   get('mission-title').textContent = view.mission.title;
   get('short-task').textContent = view.mission.shortTask || view.mission.title;

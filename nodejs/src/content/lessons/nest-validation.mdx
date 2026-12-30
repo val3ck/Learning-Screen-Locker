@@ -1,53 +1,94 @@
-## JSON не має гарантій типізації
+## Де відсіяти неправильне бронювання
 
-Опис параметра `@Body() dto: CreateBookingDto` допомагає лише редактору коду: після компіляції у JavaScript типи зникають. На межу сервера приходять довільні JSON-байти з зайвими полями, пробілами чи рядком `"2"` замість числа `2`.
+Користувач обрав ранковий сеанс і два місця. Фронтенд надсилає `POST /bookings` із таким тілом.
 
-Стандарт у NestJS — декларативні DTO (`class-validator` + `class-transformer`), глобальний **`ValidationPipe`** та автогенерація **OpenAPI / Swagger** прямо з тих самих класів, щоб документація ніколи не розходилася з кодом.
+```json
+{ "slotId": " morning ", "seats": 2 }
+```
+
+Ми хочемо прибрати пробіли навколо назви сеансу й прийняти бронювання. Але як бути, якщо прилетить `"seats": "2"`? За контрактом цього API кількість має бути числом. Краще відразу повернути клієнтові `400 Bad Request`, поки код бронювання ще не викликано.
+
+## Що Nest знає про тіло запиту
 
 ```ts
-import { ApiProperty } from '@nestjs/swagger';
-import { Transform } from 'class-transformer';
-import { IsInt, IsNotEmpty, IsString, Max, Min } from 'class-validator';
-
-export class CreateBookingDto {
-  @ApiProperty({ example: 'morning-10', description: 'Ідентифікатор слоту' })
-  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
-  @IsString()
-  @IsNotEmpty()
-  slotId!: string;
-
-  @ApiProperty({ example: 2, minimum: 1, maximum: 5 })
-  @IsInt()
-  @Min(1)
-  @Max(5)
-  seats!: number;
+@Controller("bookings")
+export class BookingsController {
+  @Post()
+  create(@Body() dto: CreateBookingDto) {
+    return dto;
+  }
 }
 ```
 
-## Бойове налаштування `ValidationPipe`, Swagger та помилок у `main.ts`
+`@Controller("bookings")` задає шлях, `@Post()` обирає HTTP-метод, а `@Body()` вказує взяти дані з тіла запиту. У цій вправі контролер просто повертає те, що отримав після перевірки. Так у тесті можна побачити, чи до нього дійшли очищені дані.
+
+**DTO** означає Data Transfer Object. Це опис даних, які одна частина програми передає іншій. Для перевірки у Nest описуємо DTO класом. Типи полів TypeScript зникнуть після компіляції, але сам клас і дані від декораторів будуть доступні під час виконання. Тому тут важливий звичайний імпорт класу. `import type` зникне з JavaScript.
+
+## Чому рядок із пробілів проходить перевірку
+
+Перевірка `@IsNotEmpty()` сама по собі пропустить `"   "`. У рядку ж є три символи. Розгляньмо поле в DTO для зміни сеансу.
 
 ```ts
-app.useGlobalPipes(
-  new ValidationPipe({
-    whitelist: true,            // вирізає поля без декораторів
-    forbidNonWhitelisted: true, // кидає 400, якщо прийшли зайві поля на кшталт admin: true
-    transform: true,            // перетворює plain JSON у екземпляр DTO (запускає @Transform)
-  }),
-);
+import { Transform } from "class-transformer";
+import { IsNotEmpty, IsString } from "class-validator";
 
-// Автодокументація Swagger на /docs (на проді зазвичай ховають за env-прапорцем)
-const swaggerConfig = new DocumentBuilder()
-  .setTitle('Booking API')
-  .setVersion('1.0')
-  .addBearerAuth()
-  .build();
-const doc = SwaggerModule.createDocument(app, swaggerConfig);
-SwaggerModule.setup('docs', app, doc);
+class ChangeSlotDto {
+  @Transform(({ value }) =>
+    typeof value === "string" ? value.trim() : value
+  )
+  @IsString()
+  @IsNotEmpty()
+  slotId!: string;
+}
 ```
 
-### Важливі нюанси на співбесіді:
-1. **`enableImplicitConversion: true` небезпечний для JSON-тіла:** із ним рядок `"abc"` або `""` може тихо перетворитися на `NaN` чи `0`. Краще не вмикати його глобально, а для URL/query (`@Param('id', ParseIntPipe)`) використовувати явні пайпи NestJS.
-2. **Альтернатива `nestjs-zod`:** багато нових TS-команд замість `class-validator` ставлять `nestjs-zod`, щоб ділити одні й ті ж `Zod`-схеми між бекендом і фронтендом. Логіка `ValidationPipe` там ідентична.
-3. **Не повертай сирі помилки БД клієнту:** глобальний `@Catch()` `ExceptionFilter` ловить невідомі збої (SQL/Redis), логує їх з `requestId`, а клієнту завжди віддає чистий `500 Internal error` без деталей інфраструктури.
+`class-transformer` готує значення. Якщо воно рядкове, викликає `trim()`. Число залишає числом, щоб `class-validator` відхилив його за правилом `@IsString()`. Три пробіли перетворюються на порожній рядок і не проходять `@IsNotEmpty()`. Знак `!` після імені поля повідомляє TypeScript, що значення надійде ззовні. Сам по собі він нічого не перевіряє.
 
-У лабораторній нижче ти піднімеш справжній NestJS HTTP-застосунок з `BookingsController`, навісиш `ValidationPipe` та проженеш по ньому реальні HTTP `POST /bookings` запити на 201 і 400!
+Для `seats` поєднай `@IsInt()` із межами `@Min(1)` та `@Max(5)`. Не вмикай автоматичне перетворення рядків у числа для цього поля, інакше `"2"` несподівано стане валідним.
+
+## Де під’єднати перевірку
+
+У Nest **pipe** обробляє вхідний аргумент до виклику методу контролера. Одних декораторів DTO для запуску перевірки замало. Під час створення застосунку підключи `ValidationPipe`.
+
+```ts
+app.useGlobalPipes(new ValidationPipe({
+  transform: true,
+  whitelist: true,
+  forbidNonWhitelisted: true,
+}));
+```
+
+`transform` передає контролеру перетворений екземпляр DTO. `whitelist` відсіює поля без декораторів валідації. У парі з `forbidNonWhitelisted` запит із зайвим полем на кшталт `admin` відхиляється цілком.
+
+У `createValidationApp()` збери тестовий модуль із `BookingsController` через `await Test.createTestingModule({ controllers: [BookingsController] }).compile()`. Виклич у модуля `createNestApplication()`, підключи перевірку й дочекайся `app.init()`. Поверни застосунок без відкритого порту.
+
+## Хто відкриває порт під час тесту
+
+У файлі `exercise.test.ts` створи застосунок усередині тесту. Нуль у `listen` дозволяє системі вибрати вільний порт. Дізнайся адресу через `getUrl()` після запуску. Замість окремої бібліотеки для HTTP тут достатньо вбудованого `fetch`.
+
+```ts
+const app = await createValidationApp()
+try {
+  await app.listen(0, "127.0.0.1")
+  const base = await app.getUrl()
+  const response = await fetch(base + "/bookings", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ slotId: "morning", seats: 0 }),
+  })
+  assert.equal(response.status, 400)
+} finally {
+  await app.close()
+}
+```
+
+Тут запит перевіряє нижню межу. Додай окремий тест успішного бронювання. Для тіла відповіді порівняй `await response.json()` з очікуваним об’єктом через `assert.deepEqual`. Блок `finally` закриє сервер навіть тоді, коли перевірка впаде.
+
+Успішний `POST` у цій вправі повертає `201 Created` і саме `{ "slotId": "morning", "seats": 2 }`. Це підтверджує формат запиту. Чи є ще два вільні місця, має вирішувати сервіс. Коли описуватимеш API через Swagger, звір межі й приклади в документації з реальною поведінкою маршруту.
+
+<details>
+<summary>У тілі є slotId «morning», seats 5 і поле admin зі значенням false. Який статус отримає клієнт? Що зміниться, якщо прибрати admin?</summary>
+
+Перший запит отримає `400` через саму присутність зайвого поля. Значення `false` тут нічого не змінює. Після видалення поля очікуємо `201`, бо верхня межа в п’ять місць включна.
+
+</details>

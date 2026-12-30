@@ -12,7 +12,9 @@ function mount(){
   const create=(tag:string,text='')=>{const el=document.createElement(tag);el.textContent=text;return el};
   const root=create('section');root.id='recall-live';root.hidden=true;
   const ui=root.attachShadow({mode:'open'});
-  const style=create('style',':host{display:block;color:#173c31;font:14px/1.4 "Segoe UI",sans-serif;pointer-events:auto}:host([hidden]),[hidden]{display:none!important}*{box-sizing:border-box}.bar{display:flex;gap:6px;align-items:center;flex-wrap:wrap}button,input,select{font:inherit;color:inherit;background:white;border:1px solid #b5cfbf;border-radius:9px;padding:7px 10px}button{cursor:pointer;font-weight:600}button:hover{background:#e1f3e9}button[aria-pressed=true]{background:#205b46;color:white}button:disabled{opacity:.55;cursor:default}button:focus-visible,input:focus-visible{outline:3px solid #60ac84}input{flex:1;min-width:100px}p{margin:6px 0;max-height:7em;overflow:auto;white-space:pre-wrap}small{display:block;margin:6px 0;color:#46655a}main{padding:10px;border:1px solid #bad7c8;border-radius:13px;background:#f3fbf6;box-shadow:0 3px 13px #153d3012}b{font-size:14px}select{max-width:100%}');
+  // A constructed sheet keeps the shadow UI styled on tutors with a self-only CSP.
+  const style=new CSSStyleSheet();
+  const baseStyles=':host{display:block;color:#173c31;font:14px/1.4 "Segoe UI",sans-serif;pointer-events:auto}:host([hidden]),[hidden]{display:none!important}*{box-sizing:border-box}.bar{display:flex;gap:6px;align-items:center;flex-wrap:wrap}button,input,select{font:inherit;color:inherit;background:white;border:1px solid #b5cfbf;border-radius:9px;padding:7px 10px}button{cursor:pointer;font-weight:600}button:hover{background:#e1f3e9}button[aria-pressed=true]{background:#205b46;color:white}button:disabled{opacity:.55;cursor:default}button:focus-visible,input:focus-visible{outline:3px solid #60ac84}input{flex:1;min-width:100px}p{margin:6px 0;max-height:7em;overflow:auto;white-space:pre-wrap}small{display:block;margin:6px 0;color:#46655a}main{padding:10px;border:1px solid #bad7c8;border-radius:13px;background:#f3fbf6;box-shadow:0 3px 13px #153d3012}b{font-size:14px}select{max-width:100%}';
   const body=create('main'),row=create('div'),form=document.createElement('form'),status=create('p'),label=create('b','✦ Gemini Live'),info=create('small','Вікно уроку → Google · Не показуй приватні дані.');
   row.className=form.className='bar';
   const btn=(text:string,fn:()=>void,parent=row)=>{
@@ -22,7 +24,7 @@ function mount(){
   const input=document.createElement('input');input.placeholder='Запитай про вправу…';input.maxLength=1600;
   input.setAttribute('aria-label','Запитання Gemini Live');
   status.setAttribute('role','status');
-  style.textContent+=`
+  style.replaceSync(baseStyles+`
     :host([data-mini]) main{padding:3px 5px;border-radius:22px;background:white;box-shadow:0 2px 9px #173c3117}
     :host([data-mini]) main>:not(.bar:first-child), :host([data-mini]) .bar:first-child>:not([data-toggle]):not([data-stop]){display:none!important}
     :host([data-mini]) button{padding:5px 8px;background:transparent;color:#235a48;border:0;line-height:18px;font-size:13px}
@@ -32,8 +34,9 @@ function mount(){
     details>div>div{padding:5px 0;border-bottom:1px solid #dbe7df}
     summary{cursor:pointer;padding:4px 0}
     main{max-height:min(54vh,405px);overflow:auto}
-  `;
-  ui.append(style,body);body.append(row,info,status,form);row.append(label);form.append(input);
+  `);
+  ui.adoptedStyleSheets=[style];
+  ui.append(body);body.append(row,info,status,form);row.append(label);form.append(input);
   let on=false,ready=false,busy=false,mic=false,voice=false,paused=false,restoreMic=false;
   let field:HTMLTextAreaElement|undefined,point:LiveContext['point'],position:LiveContext['xy'];
   let panel:HTMLElement|null=null,prior:LiveContext|undefined;
@@ -329,7 +332,13 @@ function mount(){
     }
     const content=panel?.querySelector('.sql-chat-content');
     root.hidden=collapsed&&!on&&!standalone;
-    if(collapsed&&(on||standalone)){
+    // While sharing, keep the stop control reachable even when the document scrolls.
+    const dock=standalone&&folded&&!on?document.querySelector<HTMLElement>('[data-recall-live-dock]'):null;
+    if(dock){
+      if(root.parentElement!==dock)dock.append(root);
+      root.style.cssText='flex-shrink:0';
+      form.hidden=true;
+    }else if(collapsed&&(on||standalone)){
       if(root.parentElement!==document.body)document.body.append(root);
       root.style.cssText='position:fixed;z-index:2147482990;bottom:76px;right:18px;max-width:min(410px,96vw);pointer-events:auto';
       form.hidden=!expanded||!ready||interpreting();

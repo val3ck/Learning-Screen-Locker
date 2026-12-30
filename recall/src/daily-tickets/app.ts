@@ -68,7 +68,8 @@ function render(){
   board.innerHTML=`<section class="panel ticket-board">
     <div class="meta">Серія ${state.series.length} · ${done}/${project.tickets.length} тікетів</div>
     <h1>${escape(project.repo.split('/')[1])}</h1>
-    <ol>${project.tickets.map(item=>`<li class="${item.id===ticket?.id?'selected':''}">
+    <progress max="${project.tickets.length}" value="${done}" aria-label="Прогрес серії"></progress>
+    <ol>${project.tickets.map(item=>`<li class="${item.id===ticket?.id?'selected':item===next?'available':''}">
       <strong>${escape(item.title)}</strong>
       <small>${item.historical?'З історії проєкту':'Навчальний тікет від ШІ'} · ${state.results[item.id]?.report.passed?'Зараховано':item===ticket?'У роботі':item===next?'Доступний':'Далі у серії'}</small>
     </li>`).join('')}</ol>
@@ -108,7 +109,9 @@ test('${ticket.id}', async () => {
         ${result.report.rows.map(row=>`<details ${row.ok?'':'open'}><summary>${row.ok?'✓':'○'} ${escape(row.label)}</summary>
          <pre>${escape(row.detail)}</pre></details>`).join('')}</section>`:''}
     </section>`:''}
-    ${next&&(!ticket||result?.report.passed)?`<section class="panel"><h2>${escape(next.title)}</h2>
+    ${next&&(!ticket||result?.report.passed)?`<section class="panel ticket-preview">
+      <div class="meta">Тікет ${project.tickets.indexOf(next)+1} із ${project.tickets.length}</div>
+      <h2>${escape(next.title)}</h2>
       <p>${escape(next.description)}</p>${button('take','Взяти тікет',next.id,'primary')}</section>`:''}
     ${project.tickets.some(t=>state.results[t.id]?.report.passed&&!state.results[t.id]?.assisted)?`<section class="panel">
       <h2>Відкриті задачі на GitHub</h2>

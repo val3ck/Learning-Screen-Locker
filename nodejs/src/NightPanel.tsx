@@ -1,6 +1,6 @@
 import type { LunaOptions } from '../../shared/luna-chat';
 import type {CodeAssessment} from '../../shared/node-code-review';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Step } from './lib/progress';
 
 export interface NightStep {
@@ -58,6 +58,21 @@ export function useNightView() {
 }
 
 export function NightPanel({ view, save }: { view: NightView; save: () => Promise<void> }) {
+  const bar = useRef<HTMLElement>(null);
+  // Keep lesson tabs and keyboard focus below every wrapped row of session controls.
+  useLayoutEffect(() => {
+    const element = bar.current;
+    const workspace = element?.parentElement;
+    if (!element || !workspace) return;
+    const syncHeight = () => workspace.style.setProperty('--session-height', element.offsetHeight + 'px');
+    syncHeight();
+    const observer = new ResizeObserver(syncHeight);
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+      workspace.style.removeProperty('--session-height');
+    };
+  }, []);
   const [now, setNow] = useState(Date.now);
   const [error, setError] = useState('');
   useEffect(() => {
@@ -74,7 +89,7 @@ export function NightPanel({ view, save }: { view: NightView; save: () => Promis
     try { setError(''); await save(); await window.recallNode!.act(action); }
     catch (e) { setError((e as Error).message); }
   }
-  return <aside className="night-bar" aria-label="Нічна сесія Node.js">
+  return <aside ref={bar} className="night-bar" aria-label="Нічна сесія Node.js">
     <div className="night-bar-content">
       <div>
         <strong>{view.lessonDone ? 'Урок завершено' : elapsed ? 'Час минув — можна закруглятись' : (paused?'Пауза · ':'Node.js · ') + time}</strong>
