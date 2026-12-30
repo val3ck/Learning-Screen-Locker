@@ -11,6 +11,7 @@ import {pathToFileURL} from 'node:url';
 import {Store,validSession} from './store';
 import {SQLAI} from './sql-ai';
 import {SQLChat} from './sql-chat';
+import {prepareReview,sharedBrief} from '../src/modules/postgresql/review-session';
 import {withoutAIRecipe} from '../src/modules/postgresql/ai-task-text';
 import type {Bootstrap,ModuleState,ScheduleState,SessionRecord,Settings} from '../src/core/contracts';
 import {getModule} from '../src/modules/registry';
@@ -356,7 +357,7 @@ async function begin(mode:SessionRecord['mode'],notify=true){
   activeSession=createSession(module,moduleState,sessions,dayKey(new Date()),mode);
   activeSession.durationMinutes=trackDuration('postgresql',settings.durationMinutes);
   const tasks=activeSession.tasks;
-  tasks.forEach((task,index)=>{tasks[index]=sqlAI.take(task,availableTopicIds(moduleState),sessions,tasks.filter((_,other)=>other!==index));});
+  tasks.forEach((task,index)=>{tasks[index]=prepareReview(sqlAI.take(task,availableTopicIds(moduleState),sessions,tasks.filter((_,other)=>other!==index)),mode,moduleState.history);});
   activeSession.answers=tasks.map(t=>t.starter);
   await store.saveSession(activeSession);sessions.push(activeSession);sessionTick=Date.now();
   if(activeSession.paused)return;
@@ -636,12 +637,12 @@ async function installHandlers(){
     const passed=input.passed===true,checked=input.check===true;
     const summary=typeof input.summary==='string'?input.summary.slice(0,500):passed?'Перевірка успішна.':typeof d?.key==='string'?d.key.slice(0,300):'Перевірка SQL не пройдена.';
     assistCoordinator?.updateContext({course:'SQL',lessonId:s.id,lessonTitle:task.title,taskId:task.id,scope:s.id+':'+task.id,
-      prompt:task.brief,answer,previousAttempts:s.attempts.filter(a=>a.taskId===task.id).slice(-5).map(a=>({at:new Date().toISOString(),status:a.status,summary:a.check?'submit':'run'})),
+      prompt:sharedBrief(s,task),answer,previousAttempts:s.attempts.filter(a=>a.taskId===task.id).slice(-5).map(a=>({at:new Date().toISOString(),status:a.status,summary:a.check?'submit':'run'})),
       ...(checked?{checkResult:{passed,summary,problem:typeof d?.key==='string'?d.key.slice(0,300):undefined,offset:Number.isInteger(d?.offset)?d.offset:undefined}}:{})});
     if(passed||!checked||!d||typeof d.key!=='string'||typeof d.hint!=='string'){studyAssist.clear('sql');return;}
     const current=()=>activeSession?.id===s.id&&!activeSession.endedAt&&!activeSession.paused&&activeSession.pauseUntil===undefined&&
       activeSession.tasks[activeSession.currentIndex]?.id===task.id&&activeSession.answers[activeSession.currentIndex]===answer&&!activeSession.solved[activeSession.currentIndex];
-    studyAssist.observe('sql',{scope:s.id+':'+task.id,revision:answer,problem:d.key.slice(0,100),course:'SQL',task:task.brief,detail:d.key,hint:d.hint.slice(0,195),exercise:assistCoordinator?.getActiveContext('SQL')??undefined},win,current,
+    studyAssist.observe('sql',{scope:s.id+':'+task.id,revision:answer,problem:d.key.slice(0,100),course:'SQL',task:sharedBrief(s,task),detail:d.key,hint:d.hint.slice(0,195),exercise:assistCoordinator?.getActiveContext('SQL')??undefined},win,current,
       ()=>win.webContents.send('recall:assist-target',{offset:Number.isInteger(d.offset)&&d.offset>=0&&d.offset<=answer.length?d.offset:undefined}));
   });
   handle('recall:bootstrap',bootstrap);
@@ -713,6 +714,8 @@ async function installHandlers(){
     return browserTutors.open(id,trackMode(id,settings.trackModes));
   });
   handle('recall:sql-ai',async(request:any)=>{if(!request||!['settings','prepare','test'].includes(request.action))throw Error('Невідома SQL AI-дія.');if(request.action==='settings')return request.options?sqlAI.save(request.options):sqlAI.status();if(request.action==='test')return sqlAI.test();await sqlAI.prepare(moduleState,sessions,true);return sqlAI.status();});
+  handle('recall:sql-review',(request:import('../src/core/contracts').SQLReviewRequest)=>
+    settings.sqlReviewAI===false||settings.studyAssist?.enabled===false?null:sqlChat.review(activeSession,request));
   handle('recall:sql-chat',(request:unknown)=>sqlChat.ask(activeSession,request));
   handle('recall:configure',async(value:{autoStart:boolean;minPracticeMinutes?:number;sqlWarnAfter16?:boolean})=>{if(!value||typeof value.autoStart!=='boolean'||value.sqlWarnAfter16!==undefined&&typeof value.sqlWarnAfter16!=='boolean'||value.minPracticeMinutes!==undefined&&![5,7,10,15].includes(value.minPracticeMinutes))throw new Error('Некоректні налаштування.');if(!settings.setupComplete){returnSignal=true;settings.dailyEnabledAfterDay=dayKey(new Date());}settings={...settings,setupComplete:true,autoStart:demo||smoke?false:value.autoStart,minPracticeMinutes:value.minPracticeMinutes??settings.minPracticeMinutes,sqlWarnAfter16:value.sqlWarnAfter16??settings.sqlWarnAfter16};if(!demo&&!smoke)setRecallLoginItem(settings.autoStart);await store.write('settings.json',settings);});
   handle('recall:sql-break',async(resume:unknown)=>{
@@ -1080,7 +1083,7 @@ async function installHandlers(){
     if(isStaleSessionUpdate(activeSession,session))return activeSession;
     session.activeMs=activeSession.activeMs;session.durationMinutes=activeSession.durationMinutes;session.taskElapsedMs=[...activeSession.taskElapsedMs];session.paused=activeSession.paused;session.pauseUntil=activeSession.pauseUntil;
     addSpeedBonus(getModule(session.moduleId),moduleState,sessions,session,Math.min(settings.minPracticeMinutes,sqlDuration(session)),new Date(),Math.floor(Math.random()*0xffffffff),settings.sqlLearningBonus!==false);
-    if(session.tasks.length>activeSession.tasks.length){const i=session.tasks.length-1;session.tasks[i]=sqlAI.take(session.tasks[i],availableTopicIds(moduleState),sessions,session.tasks.slice(0,i));session.answers[i]=session.tasks[i].starter;}
+    if(session.tasks.length>activeSession.tasks.length){const i=session.tasks.length-1;session.tasks[i]=prepareReview(sqlAI.take(session.tasks[i],availableTopicIds(moduleState),sessions,session.tasks.slice(0,i)),session.mode,moduleState.history);session.answers[i]=session.tasks[i].starter;}
     activeSession=session;await store.saveSession(session);return session;
   });
   handle('recall:finish-session',async(session:SessionRecord)=>{
@@ -1347,7 +1350,7 @@ if(launchLock)void app.whenReady().then(async()=>{
   if(demo&&process.env.RECALL_TEST_CLOCK==='1')Object.assign(globalThis,{__recallNodeSettings:()=>nodeNight.openSettings(),__recallNodeResume:()=>nodeNight.resume(),__recallNodeTick:(now:number)=>nodeNight.creditTest(Math.max(0,now-Date.now()))});
   // An explicit OS pause may resume; an abrupt crash never re-locks this day.
   for(const stale of sessions.filter(s=>!s.endedAt)){
-    if(stale.paused&&!activeSession){activeSession=stale;schedule.triggered=false;schedule.finished=false;schedule.eligible=true;schedule.activeMs=Math.max(schedule.activeMs,schedule.delayMs);continue;}
+    if(stale.paused&&!activeSession){stale.tasks=stale.tasks.map(t=>prepareReview(t,stale.mode,moduleState.history));activeSession=stale;schedule.triggered=false;schedule.finished=false;schedule.eligible=true;schedule.activeMs=Math.max(schedule.activeMs,schedule.delayMs);continue;}
     stale.outcome='interrupted';stale.endedAt=new Date().toISOString();await store.saveSession(stale);moduleState=updateHistory(moduleState,stale);
     if(stale.mode!=='demo'&&stale.dayKey===dayKey(new Date()))schedule=completeScheduleForDay(schedule);
   }

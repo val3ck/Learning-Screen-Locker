@@ -8,11 +8,16 @@ export interface Task {
   seed:number; difficulty:number; title:string; brief:string; hints:string[];
   starter:string; tables:DataTable[]; payload:unknown; selectionReason?:string;
   learning?:{topicId:string;title:string;explanation:string};
+  review?:{brief:string;completed:number};
+  wording?:string;
 }
-export interface ExecutionResult {status:'correct'|'incorrect'|'error'|'ran'; message:string; tables?:DataTable[]; technical?:boolean; diagnostic?:{key:string;offset?:number;hint:string}}
-export interface Runner {prepare():Promise<void>; run(task:Task,answer:string,check:boolean):Promise<ExecutionResult>; dispose():void}
+export interface SQLOutputSample { columns:string[]; rows:string[][]; count:number }
+export interface SQLComparison { expected?:SQLOutputSample; actual?:SQLOutputSample; otherData?:boolean }
+export interface SQLReviewRequest {sessionId:string;taskId:string;attemptIndex:number;output:SQLComparison}
+export interface ExecutionResult {output?:SQLComparison;requirement?:string;status:'correct'|'incorrect'|'error'|'ran'; message:string; tables?:DataTable[]; technical?:boolean; diagnostic?:{key:string;offset?:number;hint:string}}
+export interface Runner {prepare():Promise<void>; run(task:Task,answer:string,check:boolean|'sample'):Promise<ExecutionResult>; dispose():void}
 export interface TopicHistory {topicId:string; intervalIndex:number; dueAt:string; lastReviewedAt:string; independent:number; assisted:number; missed:number}
-export interface Attempt {at:string; taskId:string; templateId:string; topicIds:string[]; seed:number; answer:string; status:ExecutionResult['status']; technical:boolean; elapsedMs:number; hints:number; check:boolean}
+export interface Attempt {clarification?:string;teamNote?:string;at:string; taskId:string; templateId:string; topicIds:string[]; seed:number; answer:string; status:ExecutionResult['status']; technical:boolean; elapsedMs:number; hints:number; check:boolean}
 export interface SessionRecord {
   version:1; id:string; moduleId:string; contentVersion:string; dayKey:string; mode:'daily'|'practice'|'demo';
   startedAt:string; endedAt?:string; outcome?:'completed'|'surrendered'|'interrupted'|'technical';
@@ -33,14 +38,14 @@ export interface LearningModule {
   presentation:{language:string; answerLabel:string; contextLabel:string};
 }
 export interface ModuleState {version:1; moduleId:string; progress:Progress|null; history:Record<string,TopicHistory>; learnedTopicIds?:string[]}
-export interface Settings {version:1; studyAssist?:import('./study-assist').AssistSettings; recallCalendar?:import('./calendar').RecallCalendar; setupComplete:boolean; autoStart:boolean; interfaceMotion?:boolean; statisticsPath:string; coursePath:string; activeModuleId:string; minPracticeMinutes:number; durationMinutes?:TrackDurations; startTimes?:TrackStarts; trackModes?:TrackModes; disabledTracks?:TrackId[]; lunaModels?:Partial<Record<TrackId,LunaModel>>; tutorLunaPreferences?:Partial<Record<'git'|'vim'|'linux'|'docker'|'tickets',LunaPreferences>>; dailyEnabledAfterDay:string; englishEnabled?:boolean;englishPauseMinutes?:number;englishEnabledAfterDay?:string;englishStartHour?:number;englishCoursePath?:string;sqlAIEnabled?:boolean;sqlLearningBonus?:boolean;sqlAIFallback?:boolean;sqlWarnAfter16?:boolean}
+export interface Settings {version:1; studyAssist?:import('./study-assist').AssistSettings; recallCalendar?:import('./calendar').RecallCalendar; setupComplete:boolean; autoStart:boolean; interfaceMotion?:boolean; statisticsPath:string; coursePath:string; activeModuleId:string; minPracticeMinutes:number; durationMinutes?:TrackDurations; startTimes?:TrackStarts; trackModes?:TrackModes; disabledTracks?:TrackId[]; lunaModels?:Partial<Record<TrackId,LunaModel>>; tutorLunaPreferences?:Partial<Record<'git'|'vim'|'linux'|'docker'|'tickets',LunaPreferences>>; dailyEnabledAfterDay:string; englishEnabled?:boolean;englishPauseMinutes?:number;englishEnabledAfterDay?:string;englishStartHour?:number;englishCoursePath?:string;sqlAIEnabled?:boolean;sqlReviewAI?:boolean;sqlLearningBonus?:boolean;sqlAIFallback?:boolean;sqlWarnAfter16?:boolean}
 export interface ScheduleState {version:1; dayKey:string; eligible:boolean; delayMs:number; activeMs:number; warned:boolean; triggered:boolean; finished:boolean; lastTick:number; snoozedUntil?:number; warningRemainingMs?:number}
 export interface WarningStatus {remainingSeconds:number; shortcutAvailable:boolean; pausedSession:boolean}
 export interface SQLAIStatus {enabled:boolean;lunaConfigured:boolean;fallbackEnabled:boolean;fallbackConfigured:boolean;cached:number;busy:boolean;message:string}
 export const SQL_CHAT_LIMIT = 5;
 export const SQL_CHAT_QUESTION_LIMIT = 1200;
-export interface SQLChatRequest {sessionId:string;taskId:string;question:string;feedback?:string;luna?:LunaOptions}
-export interface SQLChatReply {answer:string;model:string;provider:string}
+export interface SQLChatRequest {sessionId:string;taskId:string;question:string;feedback?:string;output?:SQLComparison;luna?:LunaOptions}
+export interface SQLChatReply {answer:string;model:string;provider:string;wording?:string}
 export interface SharedAISettings {
   providers:{id:LunaProvider;configured:boolean;model:string;effort?:LunaEffort}[];
   order?:LunaProvider[];automaticFallback?:boolean;hybridRouting?:boolean;
@@ -115,7 +120,8 @@ export interface DesktopAPI {
   englishSpeech(request:import('../modules/english/types').EnglishSpeechRequest):Promise<import('../modules/english/types').EnglishSpeechAudio>;
   englishTranslate(request:import('../modules/english/translator-view').EnglishTextRequest):Promise<any>;
   englishAI(request:{action:string;selection?:string;area?:string;targetKey?:string;question?:string;luna?:LunaOptions;provider?:string;options?:Record<string,unknown>;context?:import('../modules/english/dialogue').LunaMessage[]}):Promise<any>;
-  sqlAI(request:{action:'settings'|'prepare'|'test';options?:{key?:string;remove?:boolean;enabled?:boolean;fallbackEnabled?:boolean;learningBonus?:boolean}}):Promise<SQLAIStatus>;
+  sqlAI(request:{action:'settings'|'prepare'|'test';options?:{key?:string;remove?:boolean;enabled?:boolean;fallbackEnabled?:boolean;learningBonus?:boolean;reviewAI?:boolean}}):Promise<SQLAIStatus>;
+  sqlReview(request:SQLReviewRequest):Promise<string|null>;
   sqlChat(request:SQLChatRequest):Promise<SQLChatReply>;
   englishCheckLanguage(request:{key:string;attemptId?:string}):Promise<{view:import('../modules/english/types').EnglishView;report:import('../modules/english/types').EnglishLanguageReport}>;
   activity(kind:'interaction'|'playback'|'recording'|'waiting'|'idle'):Promise<void>;

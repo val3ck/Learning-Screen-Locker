@@ -34,7 +34,7 @@ export class PostgreSQLRunner implements Runner {
     return this.ready;
   }
 
-  async run(task:Task,answer:string,check:boolean):Promise<ExecutionResult>{
+  async run(task:Task,answer:string,check:boolean|'sample'):Promise<ExecutionResult>{
     try{await this.prepare();}catch(error){return {status:'error',technical:true,message:String(error)};}
     if(!this.worker)return {status:'error',technical:true,message:'SQL-рушій зупинено.'};
     if(this.pending)return {status:'error',technical:true,message:'Попередній запит ще виконується.'};

@@ -49,6 +49,7 @@ const api:DesktopAPI={
   englishTranslate:request=>ipcRenderer.invoke('recall:english-translate',request),
   englishAI:request=>ipcRenderer.invoke('recall:english-ai',request),
   sqlAI:request=>ipcRenderer.invoke('recall:sql-ai',request),
+  sqlReview:request=>ipcRenderer.invoke('recall:sql-review',request),
   sqlChat:request=>ipcRenderer.invoke('recall:sql-chat',request),
   englishCheckLanguage:request=>ipcRenderer.invoke('recall:english-language-check',request),
   onEvent:callback=>{const listener=(_event:unknown,data:Parameters<typeof callback>[0])=>callback(data);ipcRenderer.on('recall:event',listener);return()=>ipcRenderer.removeListener('recall:event',listener);}

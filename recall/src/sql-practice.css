@@ -23,6 +23,14 @@
 .task-panel h2 { margin: 10px 0; font-size: 22px; letter-spacing: -.02em; line-height: 1.25; }
 .task-panel .task-brief { font-size: 15px; line-height: 1.65; color: #314e43; overflow-wrap: anywhere; }
 .task-panel :is(.fine-print,.bonus-note) { font-size: 13px; color: var(--sql-muted); }
+.team-review { margin: 16px 0; padding: 13px 16px; background: #eff6ec; border-left: 3px solid #498563; border-radius: 4px 12px 12px 4px; color: #204c3e; overflow-wrap: anywhere; }
+.team-review-title { font-size: 13px; font-weight: 700; }
+.team-review h3 { margin: 12px 0 5px; font-size: 15px; }
+.team-review p, .team-review ol { margin: 6px 0 0; font-size: 14px; line-height: 1.5; }
+.team-review ol { padding-left: 20px; }
+.team-review li + li { margin-top: 10px; }
+.team-review .team-review-note { color: #435e51; }
+.team-review .team-review-note::before { content: "Luna · "; color: #5b4094; font-weight: 650; }
 .task-panel .schema-panel { margin-top: 20px; padding-top: 15px; border-top: 1px solid var(--sql-line); }
 .task-panel .schema-panel summary { font-size: 14px; font-weight: 650; color: #285742; cursor: pointer; }
 .exercise-grid .table-name { color: #234e42; font-size: 15px; font-weight: bold; overflow-wrap: anywhere; }

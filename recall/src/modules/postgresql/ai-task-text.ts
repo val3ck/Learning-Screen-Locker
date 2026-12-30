@@ -14,7 +14,7 @@ type Condition = {and: Condition[]} | {or: Condition[]} | {
   op: Comparison | 'IS NULL' | 'IS NOT NULL' | 'BETWEEN' | 'IN' | 'LIKE' | 'ILIKE';
   value?: Literal | Literal[];
 };
-type TaskPlan = {
+export type TaskPlan = {
   from: string;
   select: ('*' | {expr: Expression; as?: string})[];
   joins?: {table: string; type: 'INNER' | 'LEFT'; left: string; right: string}[];
@@ -81,7 +81,7 @@ const comparisons: Record<Comparison, string> = {
 const aggregations = {COUNT: 'кількість заповнених значень', SUM: 'сума значень',
   AVG: 'середнє значення', MIN: 'найменше значення', MAX: 'найбільше значення'};
 
-function describeExpression(expr: Expression): string {
+export function describeExpression(expr: Expression): string {
   if (typeof expr === 'string') return expr;
   if ('literal' in expr) return display(expr);
   if ('op' in expr) {
@@ -99,7 +99,7 @@ function describeExpression(expr: Expression): string {
   return `${aggregations[expr.fn]} ${describeExpression(expr.arg)}`;
 }
 
-function describeCondition(condition: Condition): string {
+export function describeCondition(condition: Condition): string {
   if ('and' in condition) return `виконуються всі умови (${condition.and.map(describeCondition).join('; ')})`;
   if ('or' in condition) return `виконується хоча б одна з умов (${condition.or.map(describeCondition).join('; ')})`;
   const field = describeExpression(condition.left);
@@ -142,6 +142,20 @@ function describePlan(plan: TaskPlan) {
   ].filter(Boolean).join('\n\n');
 }
 
+// The historical fixture key "library" describes a book club, including in cached tasks.
+export function alignBusinessName(text: string, domainId: string) {
+  if (domainId !== 'library') return text;
+  const forms: Record<string,string> = {
+    бібліотека: 'книжковий клуб', бібліотеки: 'книжкового клубу',
+    бібліотеку: 'книжковий клуб', бібліотеці: 'книжковому клубі',
+    бібліотекою: 'книжковим клубом',
+  };
+  return text.replace(/(?<!\p{L})бібліоте(?:ка|ки|ку|ці|кою)(?!\p{L})/giu, word => {
+    const name = forms[word.toLowerCase()];
+    return word[0] === 'Б' ? 'К' + name.slice(1) : name;
+  });
+}
+
 export function withoutAIRecipe(task: Task): Task {
   const ai = task.moduleId === 'postgresql' ? (task.payload as SQLPayload)?.ai : undefined;
   if (!ai) return task;
@@ -149,10 +163,11 @@ export function withoutAIRecipe(task: Task): Task {
   const context = task.brief.startsWith(heading)
     ? ''
     : task.brief.split('\n\n'+heading, 1)[0].split(oldHeading, 1)[0].trim();
-  const safeContext = sqlRecipe.test(context) ? '' : context;
+  const domain = (task.payload as SQLPayload).domainId;
+  const safeContext = sqlRecipe.test(context) ? '' : alignBusinessName(context, domain);
   const title = sqlRecipe.test(task.title)
     ? [task.title.split(' · ', 1)[0], 'Робочий звіт'].filter(part => !sqlRecipe.test(part)).join(' · ')
-    : task.title;
+    : alignBusinessName(task.title, domain);
   try {
     const brief = [safeContext, heading + describePlan(ai.plan as TaskPlan)].filter(Boolean).join('\n\n');
     return {...task, title, brief};

@@ -1,7 +1,7 @@
 import {chatIdentity,paintChatIdentity,lunaSendKey} from '../../shared/luna-chat';
 import {LUNA_MAX,lunaQuestion} from '../../shared/luna-chat';
 import {localLunaPreferences,lunaControls,showLunaBtw} from './luna-controls';
-import {SQL_CHAT_QUESTION_LIMIT, type SQLChatReply, type SQLChatRequest} from './core/contracts';
+import {SQL_CHAT_QUESTION_LIMIT, type SQLChatReply, type SQLChatRequest, type SQLComparison} from './core/contracts';
 import './sql-chat.css';
 import '../../shared/tutor-luna.css';
 import {chatMarkup} from './chat-markup';
@@ -18,7 +18,10 @@ export class SQLChatView {
   private widget:HTMLDivElement|null=null;
   private update:()=>void=()=>{};
 
-  constructor(private onSend:(sessionId:string,taskId:string)=>void){}
+  constructor(
+    private onSend:(sessionId:string,taskId:string,question:string,btw:boolean)=>Promise<SQLComparison|undefined>,
+    private onWording:(sessionId:string,taskId:string,wording:string)=>Promise<boolean>,
+  ){}
 
   unmount(){
     this.widget?.remove();
@@ -44,7 +47,7 @@ export class SQLChatView {
           <button class="sql-chat-close" type="button" aria-label="Згорнути чат">×</button>
         </header>
         <div class="sql-chat-content">
-          <p class="sql-chat-note">Кожне надіслане запитання рахується як підказка. До чату надсилаються умова, схема, SQL і результат перевірки.</p>
+          <p class="sql-chat-note">Питання про розв’язання рахується як підказка. Luna бачить умову, схему, твій SQL і зразки результатів. Щоб змінити текст вправи, напиши «Заміни “…” на “…”».</p>
           <div class="sql-chat-messages" role="log" aria-label="Діалог із тренером" hidden></div>
           <div class="luna-btw" role="status" hidden></div>
           <form>
@@ -129,10 +132,14 @@ export class SQLChatView {
     chat.error='';
     this.update();
     try {
-      this.onSend(request.sessionId,request.taskId);
-      const reply=await window.recall.sqlChat({...request,luna:{...this.prefs,history:parsed.btw?[]:chat.messages.slice(1-this.prefs.limit).map(message=>
+      const output=await this.onSend(request.sessionId,request.taskId,parsed.question,parsed.btw);
+      if(this.conversation!==chat)return;
+      const reply=await window.recall.sqlChat({...request,output,luna:{...this.prefs,history:parsed.btw?[]:chat.messages.slice(1-this.prefs.limit).map(message=>
         'question' in message?{role:'user',text:message.question}:{role:'assistant',text:message.answer}
       )}});
+      if(reply.wording&&!(await this.onWording(request.sessionId,request.taskId,reply.wording))){
+        throw Error('Вправа вже змінилася. Текст залишився без змін.');
+      }
       chat.model=reply.model;
       if(parsed.btw)chat.btw={question:parsed.question,answer:reply.answer,model:reply.model};
       else chat.messages=[...chat.messages,{question:parsed.question},reply].slice(-LUNA_MAX);

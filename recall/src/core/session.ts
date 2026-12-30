@@ -42,6 +42,10 @@ export function surrenderMessage(session:SessionRecord):string|null{return canSu
 export function recordAttempt(session:SessionRecord,result:ExecutionResult,check:boolean,now=new Date()):void {
   const i=session.currentIndex;const task=session.tasks[i];
   const attempt:Attempt={at:now.toISOString(),taskId:task.id,templateId:task.templateId,topicIds:task.topicIds,seed:task.seed,answer:session.answers[i],status:result.status,technical:!!result.technical,elapsedMs:session.taskElapsedMs[i],hints:session.hintLevels[i],check};
+  if(task.review&&check&&!result.technical&&result.status==='incorrect'&&result.requirement&&
+    !session.attempts.some(a=>a.taskId===task.id&&a.clarification===result.requirement)){
+    attempt.clarification=result.requirement;
+  }
   session.attempts.push(attempt);
   if(check&&result.status==='correct')session.solved[i]=true;
 }
@@ -52,7 +56,8 @@ export function taskCheckEvidence(session:SessionRecord,index:number){
   const checks=session.attempts.filter(attempt=>attempt.taskId===taskId&&attempt.check&&!attempt.technical);
   return {
     checked:checks.length>0,
-    failures:checks.filter(attempt=>attempt.status==='incorrect'||attempt.status==='error').length,
+    // The first disclosure of a missing specification is feedback from the team, not a repeated mistake.
+    failures:checks.filter(attempt=>!attempt.clarification&&(attempt.status==='incorrect'||attempt.status==='error')).length,
     helped:session.hintLevels[index]>0||checks.some(attempt=>attempt.hints>0),
   };
 }

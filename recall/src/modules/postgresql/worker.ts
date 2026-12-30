@@ -9,7 +9,7 @@ const ready=(async()=>{
   db=new PGlite({wasmModule:wasm,fsBundle});await db.waitReady;
 })();
 ready.then(()=>self.postMessage({ready:true})).catch(error=>self.postMessage({startupError:String(error)}));
-self.onmessage=async({data}:{data:{id:number;task:Task;answer:string;check:boolean}})=>{
+self.onmessage=async({data}:{data:{id:number;task:Task;answer:string;check:boolean|'sample'}})=>{
   try{await ready;self.postMessage({id:data.id,result:await executeSQL(db,data.task,data.answer,data.check)});}
   catch(error){self.postMessage({id:data.id,result:{status:'error',technical:true,message:`Рушій PostgreSQL недоступний: ${String(error)}`}});}
 };
