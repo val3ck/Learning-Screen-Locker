@@ -9,6 +9,9 @@ type HelpRequest = Selection & (
   | {action:'synonyms';cefrLevel?:CefrLevel}
 );
 type GrammarIssue = {start:number;end:number;severity:'uncertain'|'error';reason:string};
+export type LessonSelection = {selection:Selection;edit?:Edit;range?:Range;target:HTMLElement};
+type AskSelection = (selection:LessonSelection)=>(()=>void)|undefined;
+const lunaMenus=new WeakMap<HTMLElement,AskSelection>();
 type Edit = {field:HTMLTextAreaElement;value:string;start:number;end:number};
 type DictionaryUse = {text:string;context:string;translation:string;explanation:string;alternatives:{text:string;when:string}[]};
 type DictionaryEntry = DictionaryUse & {uses?:DictionaryUse[]};
@@ -203,14 +206,14 @@ export function sentenceContext(source:string,text:string,start=source.indexOf(t
   if(!first||!last)return text;
   return source.slice(first.index,last.index+last.segment.length).trim();
 }
-function selectedText(root:HTMLElement,target:HTMLElement):{selection:Selection;edit?:Edit}|null{
+export function selectedText(root:HTMLElement,target:HTMLElement):LessonSelection|null{
   if(target.closest('#en-ai-settings,input,.sql-ai-settings'))return null;
   if(target instanceof HTMLTextAreaElement){
     const start=target.selectionStart;
     const selected=target.value.slice(start,target.selectionEnd);
     const text=selected.trim();
     const offset=selected.indexOf(text);
-    return {selection:{text,context:sentenceContext(target.value,text,start+offset)},edit:target.readOnly||target.disabled?undefined:{field:target,value:target.value,start:start+offset,end:start+offset+text.length}};
+    return {target,selection:{text,context:sentenceContext(target.value,text,start+offset)},edit:target.readOnly||target.disabled?undefined:{field:target,value:target.value,start:start+offset,end:start+offset+text.length}};
   }
   const selection=window.getSelection();
   if(!selection?.rangeCount)return null;
@@ -219,18 +222,20 @@ function selectedText(root:HTMLElement,target:HTMLElement):{selection:Selection;
   const selected=selection.toString();
   const text=selected.trim();
   const common=range.commonAncestorContainer;
-  const owner=(common instanceof HTMLElement?common:common.parentElement)?.closest<HTMLElement>('p,li,blockquote,fieldset,.en-reading,article')||target;
+  const owner=(common instanceof HTMLElement?common:common.parentElement)?.closest<HTMLElement>('h1,h2,h3,h4,legend,label,p,li,blockquote,td,fieldset,.en-reading-excerpt,.en-reading,article')||target;
+  const anchor={target:common instanceof HTMLElement?common:common.parentElement||target,range:range.cloneRange()};
   const source=owner.textContent||'';
-  if(!owner.contains(range.startContainer))return {selection:{text,context:sentenceContext(source,text)}};
+  if(!owner.contains(range.startContainer))return {...anchor,selection:{text,context:sentenceContext(source,text)}};
   const before=document.createRange();
   before.selectNodeContents(owner);
   before.setEnd(range.startContainer,range.startOffset);
-  return {selection:{text,context:sentenceContext(source,text,before.toString().length+selected.indexOf(text))}};
+  return {...anchor,selection:{text,context:sentenceContext(source,text,before.toString().length+selected.indexOf(text))}};
 }
 export function renderTranslatorTools(){
   return '<div class="en-dictionary-toolbar"><small>Right-click selected text for language help.</small><button type="button" class="button secondary" data-en-dictionary-open aria-haspopup="dialog">My dictionary</button></div>';
 }
-export function installContextTranslator(root:HTMLElement,request:Request){
+export function installContextTranslator(root:HTMLElement,request:Request,askSelection?:AskSelection){
+  if(askSelection)lunaMenus.set(root,askSelection);else lunaMenus.delete(root);
   installDismissHandlers();
   const installed=roots.has(root);
   roots.set(root,request);
@@ -243,10 +248,12 @@ export function installContextTranslator(root:HTMLElement,request:Request){
     const {selection,edit}=selected;
     event.preventDefault();
     restoreFocus=target;
+    const ask=lunaMenus.get(root)?.(selected);
     const panel=openPanel('Selected text');
     panel.classList.add('en-translator-menu');
     const wordActions=selection.text.length<=80&&selection.text.split(/\s+/).length<=8;
-    bodyOf(panel).innerHTML='<button type="button" class="en-translate-selection" data-help-selection="explain">Explain with AI</button>'
+    bodyOf(panel).innerHTML=(ask?'<button type="button" class="en-luna-ask" data-luna-ask>Ask Luna</button>':'')
+      +'<button type="button" class="en-translate-selection" data-help-selection="explain">Explain with AI</button>'
       +'<button type="button" class="en-translate-selection" data-help-selection="grammar">Grammar check</button>'
       +(wordActions?`<button type="button" class="en-translate-selection" data-help-selection="correct">Correct word</button>
         <div class="en-synonym-actions"><button type="button" class="en-translate-selection" data-help-selection="synonyms">Best synonyms</button>
@@ -269,7 +276,8 @@ export function installContextTranslator(root:HTMLElement,request:Request){
     panel.style.bottom='auto';
     panel.style.left=Math.max(12,Math.min(event.clientX,window.innerWidth-panel.offsetWidth-12))+'px';
     panel.style.top=Math.max(12,Math.min(event.clientY,window.innerHeight-panel.offsetHeight-12))+'px';
-    panel.querySelector<HTMLButtonElement>('[data-help-selection]')!.focus({preventScroll:true});
+    if(ask)panel.querySelector<HTMLButtonElement>('[data-luna-ask]')!.onclick=()=>{close(false);ask();};
+    panel.querySelector<HTMLButtonElement>('[data-luna-ask],[data-help-selection]')!.focus({preventScroll:true});
   });
   root.addEventListener('click',event=>{
     const target=event.target;

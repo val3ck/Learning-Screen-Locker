@@ -1,0 +1,79 @@
+/* One chat thread, with a smaller reading view for a selected phrase. */
+.en-luna-ask,.en-luna-reveal,.en-luna-expand {
+  font:600 14px/1.3 'Segoe UI',system-ui,sans-serif;
+  background:#f2eefb;
+  color:#513282;
+  border:1px solid #d9ceee;
+  border-radius:9px;
+  cursor:pointer;
+  padding:7px 11px;
+}
+.en-luna-ask::before { content:'✦'; margin-right:7px; }
+.en-luna-ask { text-align:left; padding:11px 13px; }
+.en-luna-ask:hover,.en-luna-reveal:hover,.en-luna-expand:hover { background:#e7ddfa; }
+.en-luna-quick {
+  position:fixed; z-index:9998; padding:8px 14px;
+  background:#422961; color:#fff; border:1px solid #604583; border-radius:20px;
+  box-shadow:0 3px 12px #2c173e30;
+}
+.en-luna-quick:hover { background:#573582; }
+.en-luna-widget .en-luna-reveal,.en-luna-widget .en-luna-expand {
+  padding:5px 9px; font-size:13px;
+}
+.en-luna-expand { margin-left:auto; }
+.en-luna-reveal { margin-top:9px; }
+.en-luna-reveal::before { content:'↗'; margin-right:6px; }
+.en-luna-quote:not([hidden]) {
+  display:flex; align-items:center; justify-content:space-between; gap:8px;
+  padding:6px 8px 6px 12px;
+  border-radius:3px 9px 9px 3px; border-left:3px solid #8661bd;
+  background:#fff; color:#392858; line-height:1.35;
+}
+.en-luna-quote span { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; overflow-wrap:anywhere; }
+.en-luna-quote button { color:#635575; border:0; background:transparent; cursor:pointer; padding:3px 7px; font-size:18px; }
+.en-luna-widget .sql-chat:not([data-excerpt]) .en-luna-quote { margin-bottom:10px; }
+.en-luna-widget:has([data-excerpt]) { align-items:flex-end; }
+#en-luna-panel[data-excerpt] {
+  width:min(390px,100%); background:#fffefa;
+  border-color:#dbd1e9; box-shadow:0 9px 36px #26173626;
+  transform-origin:bottom right;
+}
+#en-luna-panel[data-excerpt] .en-luna-header { padding:12px 14px; }
+#en-luna-panel[data-excerpt] :is(.en-luna-header-row h2 > span, label[for=en-luna-target],#en-luna-target,.en-luna-context,.luna-controls) { display:none; }
+#en-luna-panel[data-excerpt] .sql-chat-content { padding:12px 14px; }
+#en-luna-panel[data-excerpt] .sql-chat-messages { max-height:min(34vh,310px); scrollbar-gutter:auto; }
+#en-luna-panel[data-excerpt] .sql-chat-messages > div { background:#f5f4f9; }
+#en-luna-panel[data-excerpt] .sql-chat-messages > .sql-chat-user { background:#eef4e8; }
+#en-luna-panel[data-excerpt] .sql-chat-answer { font-size:16px; line-height:1.45; }
+#en-luna-panel[data-excerpt] .sql-chat-messages > div:not(.sql-chat-user) { background:transparent; padding:2px 0; }
+#en-luna-panel[data-excerpt] .sql-chat-messages > div:not(.sql-chat-user) > strong { display:none; }
+#en-luna-panel[data-excerpt] form { display:flex; align-items:flex-end; gap:8px; }
+#en-luna-panel[data-excerpt] label[for=en-luna-question] { position:absolute; clip-path:inset(50%); width:1px; height:1px; }
+#en-luna-panel[data-excerpt] textarea { flex:1; min-width:0; min-height:40px; height:40px; font-size:15px; }
+#en-luna-panel[data-excerpt] .sql-chat-actions { margin:0; }
+#en-luna-panel[data-excerpt] .sql-chat-actions button { height:40px; }
+#en-luna-panel[data-excerpt] .sql-chat-status:empty { display:none; }
+#en-luna-panel[data-excerpt] form:has(.sql-chat-status:not(:empty)) { display:block; }
+#en-luna-panel[data-excerpt] .sql-chat-status:not(:empty) { margin:8px 0; }
+#en-luna-panel[data-excerpt] .en-luna-reveal { font-size:12px; }
+#en-luna-panel[data-avoid] { position:fixed; right:16px; max-height:var(--luna-room); max-width:calc(100vw - 32px); }
+#en-luna-panel[data-avoid=above] { top:12px; }
+#en-luna-panel[data-avoid=below] { bottom:12px; }
+.en-luna-marker { pointer-events:none; user-select:none; position:fixed; inset:0; z-index:29; overflow:hidden; }
+.en-luna-marker i {
+  position:absolute; background:#9e6cff26; box-shadow:inset 0 -2px #7448c5;
+  border-radius:4px;
+}
+.en-luna-cursor {
+  position:absolute; background:#513184; color:white; font:600 13px/1.3 'Segoe UI',system-ui,sans-serif;
+  padding:4px 10px; box-shadow:0 2px 8px #30204732; border-radius:8px;
+}
+.en-luna-cursor::after {
+  content:''; position:absolute; top:100%; left:9px;
+  border:6px solid transparent; border-top:8px solid #513184;
+}
+.en-luna-cursor.below::after { top:auto; bottom:100%; transform:rotate(180deg); }
+@media (prefers-reduced-motion:no-preference) {
+  [data-recall-motion=on] .en-luna-cursor,[data-recall-motion=on] .en-luna-quick:not([hidden]) { animation:en-luna-enter .18s ease-out; }
+}
+@keyframes en-luna-enter { from { opacity:0; transform:translateY(-4px); } }

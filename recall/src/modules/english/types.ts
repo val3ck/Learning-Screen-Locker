@@ -3,7 +3,7 @@ import type {SpeakingDialogue} from './dialogue';
 import type {LessonAdaptation} from './lesson-adaptation';
 export type EnglishSpeechRequest={kind:'word'|'catch-word';index:number}|{kind:'dialogue'|'model'|'luna-reply'};
 export interface EnglishSpeechAudio {base64:string;mime:'audio/wav';voice:string;language:string;provider?:string;fallbackReason?:string}
-export interface EnglishChoice {prompt:string;options:string[];correct:number;explanation:string;id?:string;openPrompt?:string;instruction?:string;targetForm?:string;hint?:string;example?:string;requiredFacts?:string[];evidenceTurn?:number;responseKind?:'question'|'sentence'}
+export interface EnglishChoice {prompt:string;options:string[];correct:number;explanation:string;id?:string;openPrompt?:string;instruction?:string;targetForm?:string;gradingCriteria?:string[];hint?:string;example?:string;requiredFacts?:string[];evidenceTurn?:number;responseKind?:'question'|'sentence'}
 export interface EnglishWord {id:string;en:string;uk:string;example:string;pos?:string;definition?:string;idea?:string;conceptPrompt?:string;task?:{instruction:string;prompt:string;clue:string;answer:string;example:string;hint:string}}
 export interface EnglishCatchWord {word:string;pos:string;uk:string;meaning:string;quote:string}
 export interface EnglishFrame {label:string;phrase:string;uk:string;example:string}

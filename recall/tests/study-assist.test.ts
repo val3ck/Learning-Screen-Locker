@@ -2,7 +2,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import { applyNodeReviewDecision, applyNodeReviewVote, NodeIdlePause, nodeHelperSettings } from '../src/core/node-helper';
-import {AssistGate,AssistReminder,assistLineRange,assistTiming,reminderIntent,bitmapDiffRatio,defaultAssistFeatures,idleReminderText,normalizeAssistSettings,parseModelJson,StuckDetector,assistTargetSelector,assistOpenActionVisible,isAvailableCaptureChoice,captureModeForChoice,englishDraftHint,matchAssistDisplay,restoreAssistCaptureMode,recordObservedCheck} from '../src/core/study-assist';
+import {AssistGate,AssistReminder,assistLineRange,assistTiming,reminderIntent,bitmapDiffRatio,defaultAssistFeatures,idleReminderText,normalizeAssistSettings,parseModelJson,StuckDetector,assistTargetSelector,assistOpenActionVisible,isAvailableCaptureChoice,captureModeForChoice,englishDraftHint,matchAssistDisplay,restoreAssistCaptureMode,recordObservedCheck,shouldNotifyCheckComplete} from '../src/core/study-assist';
+
+test('Only notify about completed checks while the Recall window is in the background', () => {
+  const active = {isVisible:()=>true, isMinimized:()=>false, isFocused:()=>true, isDestroyed:()=>false};
+  assert.equal(shouldNotifyCheckComplete(active), false);
+  assert.equal(shouldNotifyCheckComplete({...active, isFocused:()=>false}), true);
+  assert.equal(shouldNotifyCheckComplete({...active, isMinimized:()=>true}), true);
+  assert.equal(shouldNotifyCheckComplete({...active, isVisible:()=>false}), true);
+  assert.equal(shouldNotifyCheckComplete({...active, isDestroyed:()=>true, isVisible:()=>false}), false);
+  assert.equal(shouldNotifyCheckComplete(null), false);
+});
 
 test('Node auto-pause countdown starts when the reminder is visible and can be cancelled', () => {
   const pause = new NodeIdlePause();

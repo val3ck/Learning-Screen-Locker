@@ -1,3 +1,4 @@
+import {remapCorrections} from './correction-ranges';
 import CorrectionPolicy from '../../../integration/english-correction-policy.cjs';
 
 const escape=(value:string)=>value.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
@@ -22,7 +23,12 @@ export function answerCorrections(source:string, corrections:Correction[]){
 }
 
 export function renderCheckedText(source:string,corrections:ReturnType<typeof answerCorrections>){
-  const ranges=corrections.flatMap(c=>c.ranges);
+  return renderMarks(source,corrections.flatMap(c=>c.ranges));
+}
+
+type MarkRange={start:number;end:number;index:number|string;kind:'error'|'style'};
+const tracked=new WeakMap<HTMLTextAreaElement,{text:string;ranges:MarkRange[]}>();
+function renderMarks(source:string,ranges:MarkRange[]){
   if(!ranges.length)return escape(source);
   const boundaries=[...new Set([0,source.length,...ranges.flatMap(r=>[r.start,r.end])])].sort((a,b)=>a-b);
   return boundaries.slice(1).map((end,i)=>{
@@ -57,22 +63,47 @@ export function mountCorrectionHighlights(root:HTMLElement){
     const checked=row?.querySelector<HTMLElement>('.en-checked-draft blockquote');
     const overlay=field.nextElementSibling;
     if(!checked||!(overlay instanceof HTMLElement))continue;
-    if(field.value!==checked.textContent||!checked.querySelector('mark'))continue;
-    overlay.replaceChildren(...Array.from(checked.childNodes,node=>node.cloneNode(true)));
+    if(!checked.querySelector('mark'))continue;
+    const ranges=Array.from(checked.querySelectorAll<HTMLElement>('mark[data-en-correction-match]'),(mark):MarkRange=>({
+      start:Number(mark.dataset.start),end:Number(mark.dataset.end),index:mark.dataset.enCorrectionMatch!,
+      kind:mark.classList.contains('is-style')?'style':'error'
+    }));
+    tracked.set(field,{text:checked.textContent??'',ranges});
     const style=getComputedStyle(field);
     for(const property of ['font','letter-spacing','word-spacing','padding','tab-size','text-align']){
       overlay.style.setProperty(property,style.getPropertyValue(property));
     }
-    if(field.value.endsWith('\n'))overlay.append('\u200b');
+    updateCorrectionHighlights(field);
     field.addEventListener('scroll',()=>syncOverlay(field,overlay));
     observer.observe(field);
     syncOverlay(field,overlay);
   }
 }
 
-export function clearCorrectionHighlights(field:HTMLTextAreaElement){
-  const overlay=field.nextElementSibling;
-  if(overlay?.classList.contains('en-answer-overlay'))overlay.replaceChildren();
+export function updateCorrectionHighlights(field:HTMLTextAreaElement){
+  const state=tracked.get(field),overlay=field.nextElementSibling;
+  if(!state||!(overlay instanceof HTMLElement)||!overlay.classList.contains('en-answer-overlay'))return;
+  const text=field.value;
+  if(state.text!==text){
+    state.ranges=remapCorrections(state.text,text,state.ranges);
+    state.text=text;
+  }
+  if(!state.ranges.length){
+    tracked.delete(field);
+    overlay.replaceChildren();
+    return;
+  }
+  overlay.innerHTML=renderMarks(text,state.ranges);
+  if(text.endsWith('\n'))overlay.append('\u200b');
+  syncOverlay(field,overlay);
+}
+
+export function clearSubmittedCorrections(root:HTMLElement){
+  for(const field of root.querySelectorAll<HTMLTextAreaElement>('.en-answer-editor textarea')){
+    tracked.delete(field);
+    const overlay=field.nextElementSibling;
+    if(overlay?.classList.contains('en-answer-overlay'))overlay.replaceChildren();
+  }
 }
 
 export function showAnswerCorrection(event:MouseEvent){
@@ -86,7 +117,9 @@ export function showAnswerCorrection(event:MouseEvent){
   const target=quote?.querySelector<HTMLElement>(matches);
   if(!field||!details||!target)return;
   event.preventDefault();
-  if(field.disabled||field.value!==quote?.textContent){
+  const overlay=field.nextElementSibling;
+  const mark=overlay?.querySelector<HTMLElement>(matches);
+  if(field.disabled||!mark){
     details.open=true;
     target.tabIndex=-1;
     target.focus({preventScroll:true});
@@ -94,12 +127,10 @@ export function showAnswerCorrection(event:MouseEvent){
     return;
   }
   field.focus({preventScroll:true});
-  const start=Number(target.dataset.start);
+  const start=Number(mark.dataset.start);
   field.setSelectionRange(start,start+Number(link.dataset.enOriginalLength));
   field.scrollIntoView({block:'nearest'});
-  const overlay=field.nextElementSibling;
-  const mark=overlay?.querySelector(matches);
-  if(mark&&overlay instanceof HTMLElement){
+  if(overlay instanceof HTMLElement){
     const bounds=mark.getBoundingClientRect();
     const top=bounds.top-overlay.getBoundingClientRect().top;
     if(top<0||top+bounds.height>field.clientHeight){

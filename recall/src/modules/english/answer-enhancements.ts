@@ -1,5 +1,5 @@
 import {motionEnabled} from '../../motion';
-import {clearCorrectionHighlights,mountCorrectionHighlights,showAnswerCorrection} from './correction-highlights';
+import {updateCorrectionHighlights,mountCorrectionHighlights,showAnswerCorrection} from './correction-highlights';
 
 const escape=(v:unknown)=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
 export function scoreTone(score:number){return score===100?'perfect':score>=80?'high':score>=50?'medium':'low';}
@@ -63,6 +63,6 @@ export function enhanceEnglishAnswers(root:HTMLElement){
  tutorPreview(root);
  if(boundRoots.has(root))return;boundRoots.add(root);
  root.addEventListener('click',showAnswerCorrection);
- root.addEventListener('input',event=>{const field=event.target;if(!(field instanceof HTMLTextAreaElement))return;if(field.matches('[data-en-autosize]'))sizeField(field);if(field.dataset.enAnswer){clearCorrectionHighlights(field);markAnswerEdited(root,field.dataset.enAnswer);const select=root.querySelector<HTMLSelectElement>('[data-en-hint-target]');if(select&&[...select.options].some(o=>o.value===field.dataset.enAnswer))select.value=field.dataset.enAnswer;tutorPreview(root);}});
+ root.addEventListener('input',event=>{const field=event.target;if(!(field instanceof HTMLTextAreaElement))return;if(field.matches('[data-en-autosize]'))sizeField(field);if(field.dataset.enAnswer){updateCorrectionHighlights(field);markAnswerEdited(root,field.dataset.enAnswer);const select=root.querySelector<HTMLSelectElement>('[data-en-hint-target]');if(select&&[...select.options].some(o=>o.value===field.dataset.enAnswer))select.value=field.dataset.enAnswer;tutorPreview(root);}});
  root.addEventListener('change',event=>{if((event.target as HTMLElement)?.matches('[data-en-hint-target]'))tutorPreview(root);});
 }

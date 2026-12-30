@@ -2,7 +2,8 @@ import {recallIcon} from '../../../../shared/recall-design.mjs';
 import type {LunaOptions} from '../../../../shared/luna-chat';
 import {installContextTranslator,renderTranslatorTools} from './translator-view';
 import {enhanceEnglishAnswers} from './answer-enhancements';
-import {EnglishLunaChat} from './luna-chat';
+import {clearSubmittedCorrections} from './correction-highlights';
+import {EnglishLunaChat,type LunaExcerpt} from './luna-chat';
 import {enterEnglish,showTaskChange,showResults,dismissToast} from '../../motion';
 import type {EnglishView,EnglishChoice,EnglishSpeechRequest,EnglishSpeechAudio,EnglishLanguageReport} from './types';
 import {waitForEnglishVoice} from './speech-voices';
@@ -71,7 +72,7 @@ export class EnglishScreen {
       if(task) (task.closest('.en-writing-card header')??task).after(card);
       else this.root.querySelector('.en-route')?.after(card);
     }
-    this.bind();this.updateGradeButtons();enhanceEnglishAnswers(this.root);installContextTranslator(this.root,request=>window.recall.englishTranslate(request));this.luna.sync(this.state);
+    this.bind();this.updateGradeButtons();enhanceEnglishAnswers(this.root);installContextTranslator(this.root,request=>window.recall.englishTranslate(request),this.luna.selectionAction);this.luna.sync(this.state);
     const attempt=this.state.attempt;
     const block=this.state.run?.status==='active'&&!shortBreak?attempt?.blockIndex??-1:-1;
     const step=this.state.lesson.reading.steps?.findIndex(s=>s.id===attempt?.readingStepId)??-1;
@@ -164,18 +165,18 @@ export class EnglishScreen {
     this.root.querySelector('#task-'+CSS.escape(key))?.scrollIntoView({block:'nearest'});
     showTaskChange(this.root,key);
   }
-  private askLuna(area:string,key:string,question:string,luna?:LunaOptions,selection?:string){
+  private askLuna(area:string,key:string,question:string,luna?:LunaOptions,excerpt?:LunaExcerpt){
     const work=this.queue.then(async()=>{
       await this.flush();
       const activeArea=this.state.run?.payload.phase==='reinforcement'?'practice':this.state.lesson.blocks[this.state.attempt?.blockIndex??-1]?.id;
       if(area!==activeArea||this.state.run?.status!=='active')throw Error('Open that task again to use the chat.');
       await this.stopRecording();this.stopSpeech();this.heartbeat('waiting');
       try{
-        const result=await window.recall.englishAI({action:'hint',area,targetKey:key,question,luna,selection});
+        const result=await window.recall.englishAI({action:'hint',area,targetKey:key,question,luna,...excerpt});
         this.state=result.view;this.onUpdate(this.state);await this.flush();
         if(result.adaptation)this.renderChange(area,key);
         return {text:[result.hint.clarification,result.hint.hint,result.hint.nextStep].filter(Boolean).join('\n\n'),
-          model:result.hint.model,local:result.hint.provider==='local'};
+          model:result.hint.model,local:result.hint.provider==='local',point:result.hint.point};
       }finally{this.stopHeartbeat();}
     });
     this.queue=work.catch(()=>{});
@@ -220,7 +221,7 @@ export class EnglishScreen {
       const notice=this.checkNotices.get(key);
       line.hidden=!busy&&!notice;
       line.className='en-check-status '+(busy?'checking':notice?.kind??'');
-      line.textContent=busy?'Keep working. We’ll let you know when your feedback is ready.':notice?.text??'';
+      line.textContent=busy?'Keep working. Feedback will appear beside your answers.':notice?.text??'';
     }
     for(const tab of this.root.querySelectorAll<HTMLElement>('[data-en-action=select-block]')){
       const area=this.state.lesson.blocks[Number(tab.dataset.index)]?.id;
@@ -238,6 +239,7 @@ export class EnglishScreen {
     if(this.disposed||key!==this.gradeKey(area))return;
     this.checkNotices.delete(key);
     this.root.querySelector('.en-check-toast')?.remove();
+    clearSubmittedCorrections(this.root);
     const done=Promise.resolve().then(()=>window.recall.englishAI({action:'grade',area}))
       .then((result):CheckOutcome=>({result}),(error):CheckOutcome=>({error}));
     const job={key,area,done};
@@ -272,11 +274,10 @@ export class EnglishScreen {
         this.renderAfterCheck(area);
         if(count!==0&&!edited)showResults(this.root);
       }else this.refreshProgress();
-      this.showCheckToast(area,notice);
     }catch(error){
       const notice={kind:'error',text:checkError(error)};
       this.checkNotices.set(key,notice);
-      this.showCheckToast(area,notice);
+      this.showCheckError(area,notice.text);
     }finally{
       if(!this.disposed)this.updateGradeButtons();
     }
@@ -322,13 +323,13 @@ export class EnglishScreen {
       if(Math.abs(offset)>1)window.scrollBy({top:offset,behavior:'instant'});
     }
   }
-  private showCheckToast(area:string,notice:CheckNotice){
+  private showCheckError(area:string,message:string){
     if(this.state.run?.payload.pauseUntil!==undefined||this.state.run?.status!=='active')return;
     this.root.querySelector('.en-check-toast')?.remove();
     const toast=document.createElement('aside'),name=this.state.lesson.blocks.find(b=>b.id===area)?.title??'Practice';
-    toast.className='en-check-toast '+notice.kind;
+    toast.className='en-check-toast error';
     toast.setAttribute('role','status');
-    toast.innerHTML='<div><strong>'+esc(name)+(notice.kind==='error'?' · Check failed':' · Check complete')+'</strong><span>'+esc(notice.text)+'</span></div><button type="button" aria-label="Dismiss notification">×</button>';
+    toast.innerHTML='<div><strong>'+esc(name)+' · Check failed</strong><span>'+esc(message)+'</span></div><button type="button" aria-label="Dismiss notification">×</button>';
     toast.querySelector('button')!.onclick=()=>{clearTimeout(this.toastTimer);dismissToast(toast);};
     this.root.append(toast);
     clearTimeout(this.toastTimer);

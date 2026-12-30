@@ -176,6 +176,15 @@ export function englishDraftHint(text: string, key: string) {
   };
 }
 
+export function shouldNotifyCheckComplete(origin: {
+  isDestroyed(): boolean;
+  isVisible(): boolean;
+  isMinimized(): boolean;
+  isFocused(): boolean;
+} | null): boolean {
+  return !!origin && !origin.isDestroyed() && (!origin.isVisible() || origin.isMinimized() || !origin.isFocused());
+}
+
 export function assistOpenActionVisible(message: Pick<AssistMessage, 'preview' | 'target' | 'reminder' | 'hasAction'>): boolean {
   return !message.preview && (!!message.target || !!message.reminder || message.hasAction === true);
 }

@@ -4,6 +4,59 @@ const fixture=()=>new AI.EnglishAI({statisticsPath:fs.mkdtempSync(path.join(os.t
 const bundle=()=>P.context((C as any).lessons[0],'writing',[{key:'writing',task:'Explain your own view about project introductions, with a reason.',text:'I prefer to introduce the users first because their needs shape the project.'}]);
 const reply=(b:any,off=false)=>({answers:b.answers.map((a:any)=>({key:a.key,relevance:off?'off_task':'on_task',scores:{task:off?0:3,grammar:3,vocabulary:3,clarity:3,coherence:3},summary:'Your reasoning is clear for this task.',strengths:['A reason is given.'],conclusion:{skill:'maintain',focus:'Закріпи зрозумілу відповідь.',rule:'Збережи головну думку та додай причину за потреби.',example:'This tool helps our team.',practice:'Name one helpful tool.',solution:'Any relevant tool is acceptable.'},corrections:[],nextStep:'Explain one limitation.'}))});
 
+test('English Luna receives the selected sentence, keeps points through the cache, and drops ungrounded targets',async()=>{
+  const ai=fixture();
+  ai.save({provider:'openai',key:'mock'});
+  const sentence='As the tester, report what you saved for the next check yesterday.';
+  const context={area:'grammar',sourceFacts:[],selectedLessonText:'report',selectionContext:sentence,selectionHelp:true,
+    answers:[{key:'grammar-0',task:'Other exercise',text:''},{key:'grammar-2',task:sentence,text:'My draft'}],
+    coaching:{targetKey:'grammar-2',targetExplicit:true,currentDraft:'My draft'}};
+  const question='Що означає виділений фрагмент у цьому контексті та як він має звучати англійською?';
+  const response={clarification:'Тут report /rɪˈpɔːt/ означає «повідом».',hint:'',nextStep:'',point:{quote:'report'}};
+  let calls=0;
+  ai.generate=async(_id:string,prompt:any)=>{
+    const data=JSON.parse(prompt.user);
+    calls++;
+    assert.equal(data.selectedLessonText,'report');
+    assert.equal(data.selectionContext,sentence);
+    assert.deepEqual(data.instructions.map((item:any)=>item.key),['grammar-2']);
+    assert.match(prompt.system,/IPA/);
+    assert.match(prompt.system,/optional point/);
+    return response;
+  };
+  for(let i=0;i<2;i++){
+    const answer=await ai.hint(context,question);
+    assert.equal(answer.hint.clarification,response.clarification);
+    assert.deepEqual(answer.hint.point,{quote:'report'});
+  }
+  assert.equal(calls,1);
+  for(const quote of ['Other exercise','invented text','',42,'x'.repeat(200)]){
+    assert.equal(P.validateHint({...response,point:{quote}},context,question).point,undefined);
+  }
+  const regular={...context,selectionContext:undefined,selectionHelp:false,selectedLessonText:undefined};
+  assert.equal(P.validateHint({...response,point:{quote:'saved'}},regular,'Where is the verb?').point.quote,'saved');
+  assert.equal(P.validateHint({...response,point:{quote:'My draft'}},regular,'Check my answer').point.quote,'My draft');
+  for(const question of ['Покажи, де тут помилка', 'Highlight my mistake']){
+    assert.equal(JSON.parse(P.helpPrompt(regular,question).user).coaching.currentDraft,'My draft');
+  }
+  assert.equal(JSON.parse(P.helpPrompt(regular,'Where is the verb?').user).coaching.currentDraft,undefined);
+});
+
+test('A grading complaint reaches Luna with the assessed text, actual feedback and current Grammar rules',()=>{
+  const checked='The team did not change the loader, perhaps to avoid masking the bug.';
+  const criteria=['A possible reason is optional. Use perhaps to mark a guess.'];
+  const feedback={score:65,taskFeedback:'State the reason as uncertainty.',appliesToCurrentDraft:false};
+  const bundle={area:'grammar',coaching:{targetKey:'grammar-3',currentDraft:'Edited draft',lastCheckedDraft:checked,feedback},
+    answers:[{key:'grammar-3',text:'Edited draft',gradingCriteria:criteria}]};
+  const prompt=P.helpPrompt(bundle,'Воно каже що не обовязково було написати. І занизило оцінку');
+  const data=JSON.parse(prompt.user);
+  assert.equal(data.coaching.lastCheckedDraft,checked);
+  assert.equal(data.coaching.currentDraft,'Edited draft');
+  assert.deepEqual(data.coaching.feedback,feedback);
+  assert.deepEqual(data.instructions[0].gradingCriteria,criteria);
+  assert.match(P.gradePrompt(bundle).system,/perhaps.*already signals uncertainty/);
+});
+
 test('Sentence feedback preserves wording, separates task requirements and accepts contractions',()=>{
  const b=bundle();
  const sentence='The component is basically an easy version of prepared algorithm that everybody understands easily and knows.';
@@ -54,6 +107,24 @@ test('Failure messages distinguish malformed model output, payload limits and a 
  ai.fetch=async(url:string)=>url.includes('groq')?new Response('{}',{status:413}):url.includes('googleapis')?
   new Response('{}',{status:503}):Response.json({output:[{type:'message',content:[{type:'output_text',text:'{truncated'}]}]});
  await assert.rejects(ai.grade(bundle()),(error:Error)=>/invalid JSON/.test(error.message)&&/payload limit/.test(error.message)&&/gemini: API temporarily unavailable/.test(error.message));
+});
+
+test('Grammar retries a review that overlooks an explicit perhaps instead of silently adjusting points',async()=>{
+ const ai=fixture();ai.save({provider:'openai',key:'mock'});
+ const request={area:'grammar',lessonId:'daily-008',answers:[{key:'grammar-3',
+   text:'The team did not change the loader, perhaps to avoid masking a bug.',gradingCriteria:['A possible reason is optional.']}]};
+ let calls=0;
+ ai.generate=async(_id:string,prompt:any)=>{
+  const raw=reply(JSON.parse(prompt.user));
+  if(++calls===1)raw.answers[0].summary='The reason you suggested is not given in the case, so present it as uncertainty rather than as an established fact.';
+  else assert.match(prompt.system,/overlooked “perhaps”/);
+  return raw;
+ };
+ const result=await ai.grade(request);
+ assert.equal(calls,2);
+ assert.equal(result.assessment.answers[0].summary,'Your reasoning is clear for this task.');
+ await ai.grade(request);
+ assert.equal(calls,2);
 });
 
 test('Luna gets one repair attempt for a rejected grading rubric before fallback',async()=>{

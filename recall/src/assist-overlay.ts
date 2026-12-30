@@ -25,7 +25,7 @@ export function measureQuote(editor:HTMLTextAreaElement,offset:number,quote:stri
   marker.textContent=quote;
   mirror.append(editor.value.slice(0,offset),marker,editor.value.slice(offset+quote.length));
   document.body.append(mirror);
-  return {mirror,rect(){
+  function position(){
     const bounds=editor.getBoundingClientRect();
     mirror.style.left=bounds.left+'px';
     mirror.style.top=bounds.top+'px';
@@ -33,7 +33,15 @@ export function measureQuote(editor:HTMLTextAreaElement,offset:number,quote:stri
     mirror.style.height=bounds.height+'px';
     mirror.scrollTop=editor.scrollTop;
     mirror.scrollLeft=editor.scrollLeft;
-    const rect=marker.getBoundingClientRect();
+    return bounds;
+  }
+  return {mirror,rects(){
+    const bounds=position();
+    return Array.from(marker.getClientRects()).filter(r=>r.bottom>bounds.top&&r.top<bounds.bottom&&r.left<bounds.right&&r.right>bounds.left)
+      .map(r=>new DOMRect(Math.max(r.left,bounds.left),Math.max(r.top,bounds.top),
+        Math.min(r.right,bounds.right)-Math.max(r.left,bounds.left),Math.min(r.bottom,bounds.bottom)-Math.max(r.top,bounds.top)));
+  },rect(){
+    const bounds=position(),rect=marker.getBoundingClientRect();
     return rect.top>=bounds.top&&rect.bottom<=bounds.bottom&&rect.left>=bounds.left&&rect.right<=bounds.right?rect:undefined;
   }};
 }

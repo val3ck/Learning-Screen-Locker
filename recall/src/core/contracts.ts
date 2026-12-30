@@ -119,7 +119,7 @@ export interface DesktopAPI {
   englishLoadAudio(key:string):Promise<{bytes:number[];mime:string}|null>;
   englishSpeech(request:import('../modules/english/types').EnglishSpeechRequest):Promise<import('../modules/english/types').EnglishSpeechAudio>;
   englishTranslate(request:import('../modules/english/translator-view').EnglishTextRequest):Promise<any>;
-  englishAI(request:{action:string;selection?:string;area?:string;targetKey?:string;question?:string;luna?:LunaOptions;provider?:string;options?:Record<string,unknown>;context?:import('../modules/english/dialogue').LunaMessage[]}):Promise<any>;
+  englishAI(request:{action:string;selection?:string;selectionContext?:string;selectionHelp?:boolean;area?:string;targetKey?:string;question?:string;luna?:LunaOptions;provider?:string;options?:Record<string,unknown>;context?:import('../modules/english/dialogue').LunaMessage[]}):Promise<any>;
   sqlAI(request:{action:'settings'|'prepare'|'test';options?:{key?:string;remove?:boolean;enabled?:boolean;fallbackEnabled?:boolean;learningBonus?:boolean;reviewAI?:boolean}}):Promise<SQLAIStatus>;
   sqlReview(request:SQLReviewRequest):Promise<string|null>;
   sqlChat(request:SQLChatRequest):Promise<SQLChatReply>;

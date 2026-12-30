@@ -75,6 +75,21 @@ export function simpleRewrite(request:string){
   return /^(?:переформулюй умову цієї вправи, збережи навчальну мету\. )?(?:(?:будь ласка|давай|можеш|можна|прошу|луну|будь ласка|можете|можно|пожалуйста|please|can you|could you)[ ,]+)*(?:відредагуй|поміняй|поміняти|зміни|змінити|перероби|перепиши|переформулюй|спрости|уточни|перефразуй|поменяй|измени|перепиши|change|rewrite|simplify|edit|rephrase)\s+(?:(?:цю|це|саму|сам|цей|the|this|current)\s+)?(?:промп?т|умову|завдання|вправу|условие|задание|task|prompt|question|exercise)(?:[, ]+(?:будь ласка|please))?[.!?]*$/iu.test(text);
 }
 
+// A bounded change for a common request. Keep the case, required form and length intact.
+export function allowOptionalReason(card:EnglishLesson['grammar']['exercises'][number],request:string,priorQuestions:string[]):AdaptationProposal|undefined{
+  // Resolve a short follow-up against the preceding question, without carrying a prior request into an unrelated edit.
+  const followUp=simpleRewrite(request)||/^(?:зміни|поміняй) критерії(?: оцінювання)?[.!?]*$/iu.test(request.trim());
+  const details=followUp?[...priorQuestions.slice(-1),request].join(' '):request;
+  if(!/(?:причин|припущ|гіпотез|тому[ -]?що|чому|because|reason|hypothes|speculat)/iu.test(details)||
+    !/(?:дода(?:ти|й)|дозвол|видум|вигад|хочу.{0,30}(?:напис|спробув)|можна|припущ|allow|let me|optional|may I)/iu.test(details)||
+    /(?:вимаг|обов[’'ʼ]?язков|заборон|прибери|вилучи|не (?:хочу|дозвол|треба)|require|must|forbid|remove)/iu.test(request))return;
+  const rule='A possible reason is optional. If you add one, use a word like “perhaps”, “maybe” or “might” to show it is a guess.';
+  if(card.gradingCriteria?.includes(rule))throw Error('Це правило вже діє. Можеш додати припущення або залишити тільки факт.');
+  if((card.gradingCriteria?.length??0)>=4)return;
+  return {question:card.openPrompt||card.prompt,instruction:card.instruction||'Use the case and the required form.',
+    clarification:'Keep the facts of the case separate from your guess.',requirements:[...(card.gradingCriteria??[]),rule],sameTask:true,future:[]};
+}
+
 export function asksToAdaptExercise(question:string) {
   return editRequested(question);
 }
@@ -152,6 +167,7 @@ export function adaptEnglishExercise(attempt:EnglishAttempt,area:AdaptableArea,k
     if(!selected)throw Error('The selected task no longer exists.');
     remember(area);
     const question={...selected,openPrompt:proposal.question,instruction:proposal.instruction,hint:proposal.clarification};
+    if(area==='grammar'&&proposal.requirements)question.gradingCriteria=[...proposal.requirements];
     questions[index]=question;
   }
   for(const next of proposal.future){

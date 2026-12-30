@@ -110,7 +110,7 @@ try{
   await feedback.getByText('Feedback for draft 3.').waitFor({timeout:9000});
   assert.equal(await field.inputValue(),newest);
   console.log('PASS check in flight survives an English screen remount');
-  await page.locator('.en-check-toast button').click();
+  assert.equal(await page.locator('.en-check-toast').count(),0);
   const insights=page.locator('details.en-insights');
   await insights.locator('summary').first().click();
   await insights.evaluate(el=>el.scrollIntoView({block:'start'}));
@@ -121,13 +121,16 @@ try{
   await choose(1);
   const word=page.locator('textarea[data-en-answer]').first();
   await word.fill('We need a new project.');
+  const pendingTab=page.locator('[data-en-action="select-block"][data-index="6"].en-checking-tab');
+  await pendingTab.waitFor({state:'attached',timeout:5000});
   await resolveCheck();
-  await page.locator('.en-check-toast').filter({hasText:'Check complete'}).waitFor({timeout:9000});
+  await pendingTab.waitFor({state:'detached',timeout:9000});
+  assert.equal(await page.locator('.en-check-toast').count(),0);
   assert.equal(await word.inputValue(),'We need a new project.');
   assert.equal(await word.evaluate(el=>el===document.activeElement),true);
   await choose(6);
   await feedback.getByText('Feedback for draft 4.').waitFor({timeout:6000});
-  console.log('PASS switching blocks keeps focus, shows notification and new feedback');
+  console.log('PASS switching blocks keeps focus and updates feedback without a popup');
   await choose(2);
   const steps=await page.evaluate(async()=>(await window.recall.bootstrap()).english.attempt.lesson.reading.steps);
   assert.ok(steps.length>1);
@@ -150,7 +153,7 @@ try{
   assert.equal(stats.average,95);
   assert.equal(stats.changed,2);
   assert.equal(stats.passed,stats.count);
-  await page.locator('.en-check-toast button').click();
+  assert.equal(await page.locator('.en-check-toast').count(),0);
   await insights.locator('summary').first().click();
   await insights.evaluate(el=>el.scrollIntoView({block:'start'}));
   await snap('history');

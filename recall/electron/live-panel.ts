@@ -314,7 +314,7 @@ function mount(){
   function render(){
     panel=document.querySelector<HTMLElement>('.sql-chat-widget:not([hidden]) .sql-chat');
     standalone=!panel&&!!document.body.dataset.liveCourse;
-    const collapsed=!panel||panel.hidden;
+    const collapsed=!panel||panel.hidden||panel.hasAttribute('data-excerpt');
     const folded=collapsed&&!expanded;
     root.toggleAttribute('data-mini',folded);
     compact.hidden=!collapsed;

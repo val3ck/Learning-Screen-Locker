@@ -20,13 +20,14 @@ export function liveReserve(config:{keys?:Record<string,string>;models?:Record<s
 }
 
 export function mentionsCriteria(q:string){
-  return /критері|критери|вимог[иуа]|требовани|\b(?:criteria|criterion|rubric|requirements?|checklist)\b/iu.test(q);
+  return /критері|критери|вимог[иуа]|требовани|(?:промп?т|інструкці|правил).{0,54}(?:перевір|оціню|оцінк|рев[’'ʼ]?ю|чекер|грейдер|провер|оценив)|(?:перевіряюч|оцінювач|грейдер).{0,22}промп?т|\b(?:criteria|criterion|rubric|requirements?|checklist|(?:grading|grader|evaluation|reviewer|assessment) (?:prompt|instructions?|rules?))\b/iu.test(q);
 }
 export function editRequested(q:string){
-  const text=q.toLowerCase().replace(/\s+/gu,' ').trim();
-  const action=/(?:відредагу|редагува|підправ|перепиш|переписа|перероб|перефраз|переформул|(?:по|з|за)мін(?:и|я|юй)|уточн(?:и|іть|ити)|конкретиз|спрост|измени|изменить|отредактир|поменя|переформулир|упрост|уточни|\b(?:change|update|rewrite|reword|rephrase|simplify|replace|edit)\b|clarify the wording)/u;
+  // A learner can quote a negative sentence ("they did not change…") inside an edit request.
+  const text=q.toLowerCase().replace(/"[^"]*"|«[^»]*»|“[^”]*”/gu,' ').replace(/\s+/gu,' ').trim();
+  const action=/(?:відредагу|редагува|підправ|перепиш|переписа|перероб|перефраз|переформул|(?:по|з|за)мін(?:и(?:ти|ть)?|я(?:й|ти|ть)|юй(?:те)?|іть)(?!\p{L})|уточн(?:и|іть|ити)|конкретиз|спрост|измени|изменить|отредактир|поменя|переформулир|упрост|уточни|\b(?:change|update|rewrite|reword|rephrase|simplify|replace|edit)\b|clarify the wording)/u;
   const task=/(?:умов|завдан|задан|услови|урок|приклад|вправ|формулюван|інструкці|картк|промп?т|питання|вопрос|\b(?:case|task|exercise|question|example|lesson|instructions?|prompt|wording)\b)/u;
-  if(/(?:не\s+(?:(?:треба|потрібно|варто|хочу|слід|можна|надо|нужно|стоит|хочеш|просив|проси)\s+)?(?:[а-яіїєґё]+\s+){0,2}(?:(?:по|з|за)?мін|змін|редаг|відредаг|перепи|перероб|чіпай|спро|уточн|переф|измен|меня|помен|отредакт)|don['’]t|do not|no need to|без змін|як (?:мені|самому)|как (?:мне|самому)|how (?:do|can) i)/u.test(text))return false;
+  if(/(?:не\s+(?:(?:треба|потрібно|варто|хочу|слід|можна|надо|нужно|стоит|хочеш|просив|проси)\s+)?(?:[а-яіїєґё]+\s+){0,2}(?:(?:по|з|за)?мін(?:и(?:ти|ть)?|я(?:й|ти|ть)|юй(?:те)?|ювати|іть)(?!\p{L})|редаг|відредаг|перепи|перероб|чіпай|спро|уточн|переф|измен|меня|помен|отредакт)|don['’]t|do not|no need to|без змін|як (?:мені|самому)|как (?:мне|самому)|how (?:do|can) i)/u.test(text))return false;
   if(/(?:мо[юєяї]|м[іо]й|my|мо[йюяё])\s+(?:відповід|текст|реченн|лист|чернет|ответ|answer|text|draft|message|sentence)/u.test(text)&&!/(?:сам[уе] (?:завдання|умову)|промп?т|the prompt)/u.test(text))return false;
   return (task.test(text)||mentionsCriteria(text))&&(action.test(text)||/(?:зроби|зробити|сделай|make).{0,45}(?:конкретн|точніш|зрозуміліш|чіткіш|простіш|clearer|more specific)/u.test(text));
 }

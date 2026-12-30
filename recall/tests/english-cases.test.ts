@@ -122,10 +122,10 @@ test('Explicit prompt changes, local clarification and rollback leave the learne
   for(const q of ['Поміняй промпт','зміни промт','Можеш поміняти умову?','please rewrite this prompt']){
     assert.ok(asksToAdaptExercise(q),q);assert.ok(simpleRewrite(q),q);
   }
-  for(const q of ['Зміни критерії оцінювання','Поміняй умову і критерії','Rewrite the grading criteria']){
+  for(const q of ['Зміни критерії оцінювання','Поміняй умову і критерії','Rewrite the grading criteria','А можеш поміняти промпт ші-шкі яка перевіряє, дійсно хочу спробувати написати, що вони "не змінювали тому-що не хтіли, щоб цей баг перекрився іншим"','Поміняй промпт для перевірки, щоб написати, що вони не змінювали loader','Change the grading prompt so I can write "they did not change the loader"']){
     assert.ok(asksToAdaptExercise(q),q);assert.ok(!simpleRewrite(q),q);
   }
-  for(const q of ['Поясни критерії оцінювання','Не змінюй критерії','Поясни умову','Не міняй промпт','Як мені змінити приклад?','Do not edit this prompt'])assert.ok(!asksToAdaptExercise(q),q);
+  for(const q of ['Поясни критерії оцінювання','Не змінюй критерії','Поясни умову','Не міняй промпт','Не треба змінювати критерії','Ти вже змінив промпт?','Як мені змінити приклад?','Do not edit this prompt'])assert.ok(!asksToAdaptExercise(q),q);
   const s=fixture(),before=s.lesson.writing;
   s.answers.writing='My draft.';
   adaptEnglishExercise(s,'writing','writing','rev1',guidedWriting(s.lesson)!);

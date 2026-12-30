@@ -2,8 +2,18 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {EnglishController} from '../src/modules/english/controller';
 import {getLesson} from '../src/modules/english/vendor/course';
-import {adaptEnglishExercise,readAdaptationProposal,rollbackEnglishExercise} from '../src/modules/english/lesson-adaptation';
+import {adaptEnglishExercise,allowOptionalReason,readAdaptationProposal,rollbackEnglishExercise} from '../src/modules/english/lesson-adaptation';
 import * as Learning from '../src/modules/english/vendor/learning';
+
+test('An optional reason carries over only into a direct follow-up for this card',()=>{
+  const card=getLesson('daily-008').grammar.exercises[3];
+  const earlier=['Можна видумати детальніше причину?'];
+  const proposal=allowOptionalReason(card,'Поміняй промпт',earlier);
+  assert.equal(proposal?.question,card.openPrompt);
+  assert.match(proposal?.requirements?.[0]??'',/perhaps/);
+  assert.equal(allowOptionalReason(card,'Поміняй промпт, хочу інший приклад',earlier),undefined);
+  assert.equal(allowOptionalReason(card,'Зміни критерії, зроби причину обов’язковою',earlier),undefined);
+});
 
 test('A revised card stays in the active lesson, invalidates the old grade, and can roll back',()=>{
   const controller=new EnglishController();
