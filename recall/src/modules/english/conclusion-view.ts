@@ -5,6 +5,7 @@ export function isLessonCompleteForPrompt(s:any){if(!s)return false;if(s.status=
 export function completedPromptBox(prompt:string){return `<details class="en-coaching-tools"><summary>Full lesson · review prompt</summary><p>This summary includes your work and saved feedback from every section.</p><textarea readonly data-en-coaching-prompt rows="6">${e(prompt)}</textarea><button class="button secondary" data-en-action="copy-coaching">Copy prompt</button></details>`;}
 export function renderBlockConclusion(v:EnglishView,area:string){
  const s=v.attempt as any;if(!s)return '';const report=s.aiAssessments?.[area],manual=s.blockSummaries?.[area];
+ if(report&&report.taskRevision!==s.taskRevisions?.[area])return '';
  const latest=manual&&(!report||manual.checkedAt>=report.checkedAt)?manual:null,c=latest?.conclusion||report?.conclusion;
  let items:any[]=[];try{items=Learning.areaItems(s,area);}catch{return '';}
  const ready=!!report||['grammar','listening'].includes(area)&&items.length&&items.every(a=>s.results[a.key]);if(!ready)return '';

@@ -237,3 +237,54 @@ test('Clarifying the checkout phone number twice keeps the question open',async(
   assert.match(requests[1].case.facts,/does not know why/);
   assert.ok(requests[1].recent.some((turn:any)=>/phone number/.test(turn.text)));
 });
+
+test('Every connected Speaking case carries its own visible follow-up into the dialogue', async()=>{
+  const questions=new Set<string>();
+  for(const lesson of Course.lessons as EnglishLesson[]){
+    const brief=speakingBrief(lesson);
+    assert.ok('followUp' in brief&&brief.followUp,lesson.id);
+    assert.equal(brief.facts,lesson.speaking.scenario?.context,lesson.id);
+    assert.deepEqual([brief.opening,brief.followUp],lesson.speaking.scenario?.pointsToCover,lesson.id);
+    for(const question of [brief.opening,brief.followUp]){
+      assert.ok(!questions.has(question),lesson.id);
+      questions.add(question);
+    }
+    const first=await speakWithLuna(null,lesson,'I would test the suggested change.',undefined,true);
+    assert.equal(first.messages.at(-1)?.text,brief.followUp,lesson.id);
+  }
+  assert.equal(questions.size,168);
+});
+
+test('Repeated requests for context stay visible and do not consume the Speaking budget',async()=>{
+  const c=new EnglishController(newEnglishDocument());c.start();
+  const attempt=c.document.course.activeSession!;
+  const lesson=structuredClone(Course.getLesson('daily-007') as EnglishLesson);
+  attempt.lesson=lesson;attempt.lessonId=lesson.id;attempt.blockIndex=5;
+  const sent:any[]=[];
+  let response:any={status:'continue',reply:'Which part of checkout would you track?'};
+  const ai={config:()=>({}),requestConfig:()=>({}),chain:(run:any)=>run('test',{}),
+    generate:(_provider:string,prompt:any)=>{sent.push(JSON.parse(prompt.user));return response;}};
+  const send=async(text:string)=>c.acceptSpeakingDialogue(await speakWithLuna(ai,lesson,text,attempt.liveSpeaking));
+  await send('I would ask only for late pickups.');
+  response={status:'ready',reply:'Thanks for your feedback.',feedback:'Speaking is over.'};
+  for(const text of ['А яка різниця?', 'Can you please explain why?', 'Я не поняв як це працює', 'I don’t get it.']){
+    await send(text);
+    assert.equal(sent.at(-1).learnerAsksForContext,true,text);
+    assert.equal(sent.at(-1).finalReply,false,text);
+    assert.equal(attempt.liveSpeaking?.status,'clarify');
+    assert.equal(attempt.liveSpeaking?.answerReplies,1);
+    assert.equal(c.view().canAdvance,false);
+  }
+  response={status:'clarify',reply:'Staff can call if a late order is delayed.',asksForContext:true};
+  await send('What is the problem with the number?');
+  const html=renderLiveSpeaking(c.view(),'');
+  assert.match(html,/Clarification · no attempt used/);
+  assert.match(html,/Staff can call if a late order is delayed/);
+  assert.match(html,/Which part of checkout would you track/);
+  assert.match(html,/Send reply/);
+  assert.doesNotMatch(html,/Finish Speaking|Thanks for your feedback|Speaking is over/);
+  response={status:'ready',reply:'You explained how to compare completion rates.'};
+  await send('I would compare the number of shoppers who finish checkout.');
+  assert.equal(attempt.liveSpeaking?.answerReplies,2);
+  assert.equal(c.view().canAdvance,true);
+});

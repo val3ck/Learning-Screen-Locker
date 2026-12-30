@@ -4,7 +4,7 @@ import type {LessonAdaptation} from './lesson-adaptation';
 export type EnglishSpeechRequest={kind:'word'|'catch-word';index:number}|{kind:'dialogue'|'model'|'luna-reply'};
 export interface EnglishSpeechAudio {base64:string;mime:'audio/wav';voice:string;language:string;provider?:string;fallbackReason?:string}
 export interface EnglishChoice {prompt:string;options:string[];correct:number;explanation:string;id?:string;openPrompt?:string;instruction?:string;targetForm?:string;hint?:string;example?:string;requiredFacts?:string[];evidenceTurn?:number;responseKind?:'question'|'sentence'}
-export interface EnglishWord {id:string;en:string;uk:string;example:string;pos?:string;definition?:string;conceptPrompt?:string;task?:{instruction:string;prompt:string;clue:string;answer:string;example:string;hint:string}}
+export interface EnglishWord {id:string;en:string;uk:string;example:string;pos?:string;definition?:string;idea?:string;conceptPrompt?:string;task?:{instruction:string;prompt:string;clue:string;answer:string;example:string;hint:string}}
 export interface EnglishCatchWord {word:string;pos:string;uk:string;meaning:string;quote:string}
 export interface EnglishFrame {label:string;phrase:string;uk:string;example:string}
 export interface EnglishGuidedTask {key:string;kind:'reorder'|'gap';prompt:string;answer:string;instruction:string;chunks:string[];context?:string;explanation:string}
@@ -20,6 +20,7 @@ export interface EnglishGradeJournalEntry {
 }
 export interface EnglishGradeJournal {version:1;entries:EnglishGradeJournalEntry[];prompts:Record<string,string>;inputs:Record<string,string>}
 export interface EnglishLesson {
+  caseVersion?:number;
  productionMode?:'ai-opinion-v1';
  connectedPilot?:{kind:'booking-handover';facts:string;opening:string;goal:string}|
   {kind:'workplace-story';facts:string;opening:string;goal:string;transfer:{prompt:string;context:string;answer:string;explanation:string;instruction:string}};
@@ -33,7 +34,7 @@ export interface EnglishLesson {
   listening:{version?:number;sourceBound?:boolean;gistHelpTurns?:number[];context?:string;catchWords?:EnglishCatchWord[];dialogue:{speaker:string;text:string}[];questions:EnglishChoice[]};
   grammar:{title:string;explanation:string;context?:string;nativePatterns?:EnglishFrame[];exercises:EnglishChoice[]};
   speaking:{role:string;prompt:string;outline:string[];phrases:string[];questions:string[];optionalQuestion:string;model:string;retry:string;code:string|null;scenario?:{layerTitle:string;context:string;task:string;pointsToCover:string[]};frames?:EnglishFrame[]};
-  writing:{prompt:string;minWords:number;targetWords:string;checklist:string[];model:string;brief?:{layerTitle?:string;format:string;recipient:string;purpose:string;situation:string;requirements:string[]};frames?:EnglishFrame[]};
+  writing:{prompt:string;minWords:number;targetWords:string;checklist:string[];model:string;brief?:{version?:number;layerTitle?:string;format:string;recipient:string;purpose:string;situation:string;requirements:string[]};frames?:EnglishFrame[]};
 }
 export interface EnglishResult {correct:boolean;assisted:boolean;at:string;selfReported?:boolean;ungraded?:boolean;wordingChecked?:boolean;scope?:'rules'|'answer'|'guided'|'wording'|'ai';message?:string}
 export interface EnglishLanguageIssue {message:string;offset:number;length:number;replacements:string[];ruleId:string;category:string}
@@ -55,6 +56,7 @@ export interface EnglishRunPayload {phase:'lesson'|'break'|'reinforcement';lesso
 export interface EnglishDay {activeMs:number;targetMinutes?:number;dismissed:boolean;fulfilled:boolean;learningComplete:boolean}
 export interface EnglishDocument {version:2;revision:number;course:EnglishCourseState;days:Record<string,EnglishDay>;runs:LearningEnvelope<EnglishRunPayload>[];activeRunId:string|null;lease?:{owner:string;expiresAt:number};importedAt?:string;parkedAttempts?:EnglishAttempt[];primaryAttemptId?:string}
 export interface EnglishView {
+  insights?: import('../../core/english-insights').EnglishInsights;
  targetMs:number;
  pauseMinutes?:number;
  timedPauseUntil?:number;

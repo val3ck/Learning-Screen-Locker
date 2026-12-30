@@ -264,6 +264,16 @@ test('The journal records the successful repair request and reuses that exact pr
   assert.equal(entry.ai!.model,'gpt-6-luna-2026-11-28');
   assert.doesNotMatch(JSON.stringify(journal),/sk-fixture-only/);
   assert.equal((attempt as any).aiAssessments.writing.answers[0].gradingInput,undefined);
+  // Once the outbox has been consumed, history still comes from disk.
+  const persisted=new EnglishAssessmentJournal(path.join(root,'modules','english'));
+  persisted.publish(journal);
+  const host=new EnglishHost(root);
+  assert.equal(host.view().insights?.checks,1);
+  assert.equal(host.view().insights?.average,95);
+  assert.equal(host.controller.document.course.gradeJournal.entries.length,0);
+  host.start();
+  host.release();
+  assert.equal(new EnglishHost(root).view().insights?.count,1);
 });
 
 test('Desktop checkpoints recover a pending grade, publish it once and clear the outbox on the next state save',t=>{
@@ -279,6 +289,7 @@ test('Desktop checkpoints recover a pending grade, publish it once and clear the
   const view=host.action({type:'check',key:'grammar-0'});
   assert.equal(view.attempt!.results['grammar-0'].correct,true);
   assert.match(view.message||'',/retry writing the journal/);
+  assert.equal(view.insights?.localCorrect,1);
   assert.equal(host.repository.read().course.gradeJournal.entries.length,1);
   host.release();
   fs.rmdirSync(journal);
@@ -286,12 +297,15 @@ test('Desktop checkpoints recover a pending grade, publish it once and clear the
   const recovered=new EnglishHost(root);
   assert.equal(JSON.parse(fs.readFileSync(journal,'utf8')).entries.length,1);
   assert.equal(recovered.controller.document.course.gradeJournal.entries.length,0);
+  assert.equal(recovered.view().insights?.localCorrect,1);
   const reopened=new EnglishHost(root);
   reopened.start();
   reopened.action({type:'check',key:'grammar-0'});
   assert.equal(JSON.parse(fs.readFileSync(journal,'utf8')).entries.length,1);
   assert.equal(reopened.repository.read().course.gradeJournal.entries.length,0);
+  assert.equal(reopened.view().insights?.localCorrect,1);
   reopened.release();
+  assert.equal(new EnglishHost(root).view().insights?.local,1);
 });
 
 test('English second reviews and fairness votes append events without rewriting the original assessment',async t=>{

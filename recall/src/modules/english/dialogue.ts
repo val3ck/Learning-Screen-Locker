@@ -73,7 +73,7 @@ export function speakingDone(state?:SpeakingDialogue) {
 }
 
 export function canWrapSpeaking(state?:SpeakingDialogue):state is SpeakingDialogue {
-  return !!state&&!speakingDone(state)&&state.turn>=SPEAKING_FINISH_AVAILABLE;
+  return !!state&&!speakingDone(state)&&(state.answerReplies??state.turn)>=SPEAKING_FINISH_AVAILABLE;
 }
 
 export function dialogueKey(state?: SpeakingDialogue) { return `live-speaking-${state?.turn ?? 0}`; }
@@ -84,7 +84,9 @@ export function speakingQuestion(lesson:EnglishLesson,state?:SpeakingDialogue) {
 export function speakingBrief(lesson: EnglishLesson) {
   if(lesson.connectedPilot){
     const {opening,goal,facts}=lesson.connectedPilot;
-    return {opening,goal,facts,phrases:lesson.connectedPilot.kind==='workplace-story'?
+    const points=lesson.speaking.scenario?.pointsToCover;
+    const followUp=lesson.connectedPilot.kind==='workplace-story'&&points?.length===2&&points[0]===opening?points[1]:undefined;
+    return {opening,goal,facts,followUp,phrases:lesson.connectedPilot.kind==='workplace-story'?
       lesson.speaking.phrases:['The log shows…','It might be…','I’d check whether…']};
   }
   if (lesson.id === 'daily-004') return {

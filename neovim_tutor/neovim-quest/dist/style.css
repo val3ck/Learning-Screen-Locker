@@ -75,6 +75,10 @@
 .recall-vim-session time{margin-inline-start:4px;font-variant-numeric:tabular-nums;color:#c4dbb1}
 #recall-vim-status:not(:empty){flex-basis:100%;color:#e8be92}
 
+html:not([data-recall-motion="on"]) body :is(.editor,.dialogue,.coordinate-pointer,#pointer-path,.terminal-footer,.burger,.drawer,.menu-shade,.cursor,.practice-checklist li,.target,.materialize) {
+  transition: none;
+  animation: none;
+}
 .drawer-header nav > button .recall-icon { width:1em; height:1em; }
 .practice-panel.recall-block { border-inline-start-color:var(--recall-course); }
 @media (prefers-reduced-motion:no-preference) {

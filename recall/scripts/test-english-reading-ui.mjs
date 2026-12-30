@@ -90,7 +90,7 @@ try{
   assert.equal(await page.locator('.en-reading-excerpt').count(),1);
   const excerpt=await first.locator('.en-reading-excerpt').textContent();
   assert.equal([...new Intl.Segmenter('en',{granularity:'sentence'}).segment(excerpt)].length,3);
-  assert.match(await first.locator('.en-reading-question h3').textContent(),/Explain what happens in this excerpt/);
+  assert.equal(await first.locator('.en-reading-question h3').textContent(),pilot.reading.questions[0].prompt);
   assert.equal(await page.locator('.en-reading-step .en-reading-question').count(),1);
 
   const answer=page.locator('[data-en-answer="reading-0"]');
@@ -131,7 +131,7 @@ try{
   assert.ok(layout.scroll<=layout.viewport+2,`page overflows horizontally at narrow 200% zoom: ${JSON.stringify(layout)}`);
   await page.evaluate(()=>{document.documentElement.style.zoom='100%';});
   await page.locator('[data-en-action="select-block"][data-index="3"]').click();
-  await page.getByRole('heading',{name:/in one or two sentences/i}).waitFor();
+  assert.equal(await page.locator('#task-listening-0').innerText(),pilot.listening.questions[0].openPrompt);
   const checkSummary=page.getByRole('button',{name:'Check my summary'});
   assert.equal(await checkSummary.isDisabled(),true);
   assert.equal(await page.locator('[data-en-answer="listening-1"]').count(),0);
@@ -142,8 +142,9 @@ try{
   await page.waitForFunction(async()=>(await window.recall.bootstrap()).english.attempt.answers['listening-0']==='They have a problem and agree on a next step.');
   assert.equal(await page.locator('[data-en-answer="listening-1"]').count(),0);
   await page.getByRole('button',{name:'Review the dialogue clue'}).press('Enter');
-  const clue=page.locator('.en-reading-guide').filter({has:page.getByRole('heading',{name:'Listen for these two points'})});
+  const clue=page.locator('.en-reading-guide').filter({has:page.getByRole('heading',{name:'Listen again'})});
   await clue.waitFor();
+  assert.equal(await clue.locator('p').first().innerText(),pilot.listening.questions[0].openPrompt);
   assert.equal(await clue.locator('blockquote').count(),2);
   assert.match(await clue.locator('blockquote').nth(0).textContent(),/403/);
   assert.match(await clue.locator('blockquote').nth(1).textContent(),/compare the two accounts/);

@@ -39,16 +39,40 @@
       "clue": "We checked the first three bookings and found a problem with the confirmation screen.",
       "implication": "Two patients did not know whether their time was saved because the screen only said Done.",
       "plan": "We will show the appointment time on the confirmation page and test it with two patients.",
-      "decision": "Reception can lend us a tablet for ten minutes before the clinic opens.",
-      "result": "Both patients found the time on the revised page, but one still asked where the clinic was.",
-      "handoff": "Ask the office manager whether the address should go on the page or in the email.",
+      "decision": "Two patients saw “Done” after booking but did not know if their visit was saved. The new page shows the appointment time. Reception can lend you a tablet for ten minutes.",
+      "speakingQuestions": [
+        "What would you ask a patient to do on the tablet?",
+        "What could the patient tell you to show that the new confirmation is clear?"
+      ],
+      "result": "Two patients tried the new booking page. Both could see their appointment time. One still needed directions to the clinic. The team can add the address to the page or to the confirmation email.",
+      "handoff": "Tell the office manager what the patients found and ask where to put the clinic address.",
+      "writingRecipient": "the clinic’s office manager",
+      "writingPoints": [
+        "Report what both patients found and what one still needed.",
+        "Ask the manager to choose between the page and the email."
+      ],
       "transfer": "A library lets readers reserve books online, but a reader does not know which library desk to visit.",
-      "grammar": "The draft confirmation now shows the appointment time. A receptionist prepares to tell patients what the confirmation page normally shows and when the clinic sends an email.",
+      "grammar": "The clinic’s appointment page always shows the date and time. A provisional appointment is still waiting for approval, so the page hides the booking number. As soon as a receptionist approves the appointment, the clinic emails the confirmation to the patient.",
       "grammarPrompts": [
         "Say what the confirmation page normally shows.",
         "Ask how the patient receives the appointment confirmation.",
         "As the receptionist, say when your clinic sends the confirmation email.",
-        "Give one thing the page does not display if the appointment is still provisional."
+        "Using “does not”, name one detail the page hides while a booking is provisional (waiting for approval)."
+      ],
+      "listeningQuestions": [
+        "What went wrong after booking, and how will the team test a clearer confirmation?",
+        "Which screen caused trouble in the first three bookings?",
+        "Why were two patients unsure that their booking was saved?",
+        "What will change on the page, and who will try it?"
+      ],
+      "transferPrompt": "What information does the booking page leave out about collecting a book?",
+      "wordIdeas": [
+        "Introduce a clinic booking website.",
+        "Say who books a visit.",
+        "Describe a reminder sent before a visit.",
+        "Introduce the people making the site.",
+        "Say what the developers plan to create.",
+        "Say who looks after the booking form."
       ]
     }
   },
@@ -92,16 +116,40 @@
       "clue": "The phone version uses a separate date field that still accepts yesterday.",
       "implication": "The desktop picker is fixed, but the phone sends the date by a different route.",
       "plan": "We will apply the same rule on the server and let both screens show its result.",
-      "decision": "Rosa can update the message today, but Ilya is busy until after lunch.",
-      "result": "Mei confirmed that both screens now block yesterday. The phone message still needs more room on a narrow screen.",
-      "handoff": "Tell Rosa where the message wraps and ask who should check the change.",
+      "decision": "The desktop form rejects past dates, but the phone still lets patients choose yesterday. Rosa writes messages and can help now. Ilya writes the code and is free after lunch.",
+      "speakingQuestions": [
+        "What can Rosa tell phone users until the date check is fixed?",
+        "What date should Ilya try on the phone after the fix, and what should happen?"
+      ],
+      "result": "Mei confirmed that the phone and desktop now reject past dates. On a narrow phone screen, the error message under the date field takes up three lines. Rosa can shorten it today.",
+      "handoff": "Tell Rosa what works and where the message is too long. Ask who can check the shorter text.",
+      "writingRecipient": "the designer, Rosa",
+      "writingPoints": [
+        "Say which date rule now works on both screens.",
+        "Describe the problem under the phone’s date field and ask who can retest it."
+      ],
       "transfer": "A cinema form accepts seat reservations on the website and in an app, and one version still lets customers choose yesterday.",
-      "grammar": "Rosa has written the new date message. Before the test, she needs to explain which dates the form allows and how it handles a date from last week.",
+      "grammar": "Rosa’s form accepts today and future dates. It rejects past dates. To test Rosa’s new message, the team selects a date from last week and checks that the form says “Choose today or a later date.”",
       "grammarPrompts": [
-        "Name one date the appointment form rejects.",
+        "Say which dates the form accepts.",
         "Ask how the form handles a date from last week.",
         "As a tester, say how your team checks the new date message.",
-        "Say which past date the form does not allow."
+        "Say which date used in the test the form does not allow."
+      ],
+      "listeningQuestions": [
+        "What date problem remains on phones, and what fix will cover both screens?",
+        "Which date does the phone still accept?",
+        "Why did fixing the desktop picker leave the phone problem unresolved?",
+        "Where will the team apply the shared date rule?"
+      ],
+      "transferPrompt": "What mistake does one version of the cinema form allow?",
+      "wordIdeas": [
+        "Describe a job on a website team.",
+        "Say who writes the code.",
+        "Say who checks for invalid dates.",
+        "Say who draws the first screen.",
+        "State that the form has to show available dates.",
+        "Name the person who decides what the form needs."
       ]
     }
   },
@@ -157,11 +205,41 @@
       "clue": "More patients finish on mobile, but several leave at the insurance question on desktop.",
       "implication": "The exit notes mention an unclear label rather than too many questions.",
       "plan": "We will try a clearer label with the next group before removing the question.",
-      "decision": "The clinic needs the insurance answer for some visits, and you have room for one experiment this week.",
-      "result": "The new label cut the number of questions at reception, while completion on desktop stayed about the same.",
-      "handoff": "Report what improved and propose what to measure next.",
+      "decision": "More patients finish booking on phones. Desktop users say the insurance label is unclear. Some visits require insurance details, so the team can try one wording change this week.",
+      "speakingQuestions": [
+        "Which small change would you try next, and what result would make you change your plan?",
+        "What would you compare before and after the change to see whether the label is clearer?"
+      ],
+      "result": "The team changed the label on the insurance question. Reception got fewer questions about insurance, but about the same number of desktop users finished booking. No one counted how many people left at that question.",
+      "handoff": "Report both results and suggest one thing to count in the next desktop trial.",
+      "writingRecipient": "the booking team",
+      "writingPoints": [
+        "Compare the change at reception with the desktop result.",
+        "Suggest a way to measure whether people still leave at the insurance question."
+      ],
       "transfer": "An online shop moves its delivery questions to the end of checkout. Several shoppers still leave at a field they find confusing.",
-      "grammar": "The next user test has two versions of the insurance label. The facilitator describes what each group sees and asks how the team records a user leaving the form."
+      "grammar": "After each small release the team counts finished bookings on phones and computers. A booking counts when the confirmation page opens. The team uses the results to choose its next change. No real insurance numbers are collected.",
+      "grammarPrompts": [
+        "Say what the team counts after each small release.",
+        "Ask a teammate how the test counts a finished booking.",
+        "You are on the team. Use “We” to say what the team does with the test results.",
+        "State which private information the test does not collect."
+      ],
+      "listeningQuestions": [
+        "How did the booking form perform on each device, and what will the team try next?",
+        "At which question do desktop users still leave?",
+        "What do the exit notes say confused people?",
+        "What will the team try before it removes a question?"
+      ],
+      "transferPrompt": "Where does the shop still lose customers after moving the delivery questions?",
+      "wordIdeas": [
+        "Report a comment about a long form.",
+        "Promise a small update this week.",
+        "Describe a shorter booking page.",
+        "Say how saving time helps a patient.",
+        "Suggest making a confusing field clearer.",
+        "Invite a colleague to test the new form."
+      ]
     }
   },
   {
@@ -216,16 +294,40 @@
       "clue": "The reminder arrived at the right time for morning appointments, but the evening test used a winter date.",
       "implication": "We have no evidence yet about the day the clocks change.",
       "plan": "We will keep the trial small until QA has tested both sides of the clock change.",
-      "decision": "One tester is available tomorrow and the sprint ends at noon.",
-      "result": "QA checked the clock-change weekend and found one reminder arriving an hour late.",
-      "handoff": "Write a sprint review update that names the remaining work and the evidence to check after the fix.",
+      "decision": "For a 9 am appointment, the clinic wants a 9 am reminder on the previous day. A winter test passed. QA has not checked a day when the clocks change. One tester is free before the sprint ends tomorrow.",
+      "speakingQuestions": [
+        "Which date would you test first, and why?",
+        "Which local time would tell you the reminder still follows the clinic rule?"
+      ],
+      "result": "A reminder should arrive one day before the visit at the same local time. When the clocks changed, QA expected the reminder at 9 a.m. and received it at 10 a.m. The timing fix is still open.",
+      "handoff": "Write a sprint review update. Explain the timing problem and ask QA to repeat this test after the fix.",
+      "writingRecipient": "the sprint review team",
+      "writingPoints": [
+        "Compare the expected and actual reminder times.",
+        "Ask QA to compare the two times again on a weekend when the clocks change."
+      ],
       "transfer": "A team has a two-week sprint to improve parcel notifications. It learns late in the sprint that overnight deliveries need a separate test.",
-      "grammar": "QA adds a Sunday morning appointment to the sprint board. The tester explains what the reminder service normally does and asks how the test clock handles a time change.",
+      "grammar": "The clinic sends one text reminder an hour before each visit. On a Sunday when the clocks change, the test clock switches to local time. The testers book a 9 a.m. visit and check for exactly one reminder at 8 a.m. The service never sends a second reminder for the same visit.",
       "grammarPrompts": [
-        "Describe what the reminder service regularly sends.",
+        "Describe how long before a visit the clinic sends a reminder.",
         "Ask how the test clock handles a time change.",
         "As a tester, say how your team checks a Sunday morning appointment.",
-        "Say what the service should avoid doing when the clocks change, using does not."
+        "Say what the service does not do when the clocks change on Sunday."
+      ],
+      "listeningQuestions": [
+        "Which reminder test leaves a gap, and when can the trial grow?",
+        "What was unusual about the date used in the evening test?",
+        "Which day is still untested?",
+        "What must QA check before the trial gets bigger?"
+      ],
+      "transferPrompt": "What does the team learn about testing overnight deliveries?",
+      "wordIdeas": [
+        "Say how long the next work period lasts.",
+        "Name a result the team wants in two weeks.",
+        "Say where an idea for later goes.",
+        "Give a rough time for testing a form.",
+        "Say what you intend to do tomorrow.",
+        "Say which bug needs attention first."
       ]
     }
   },
@@ -265,7 +367,7 @@
         "detail": "Marking the ticket makes the dependency visible to the whole team."
       },
       {
-        "sentence": "She tells the owner of the test service which account needs access and asks for help that morning.",
+        "sentence": "Myra asks the owner of the test email service to give her account access that morning.",
         "question": "What does Myra ask the service owner to do?",
         "points": [
           "Give the named account access to the test email service."
@@ -285,16 +387,40 @@
       "clue": "A second test came through, but the subject does not include the appointment date.",
       "implication": "The permissions work now, and the email template is a separate problem.",
       "plan": "We will close the access blocker and open a separate task to fix the subject line.",
-      "decision": "The new template needs approval from reception, and the person who can approve it returns tomorrow.",
-      "result": "Reception approved the new subject. Two test messages now show both the visit date and the clinic name.",
-      "handoff": "Update the ticket with what was verified and ask reception to check the wording in the next language.",
+      "decision": "Myra can now send a test email. It arrives, but its subject has no appointment date or clinic name. Reception must approve a new subject line and returns tomorrow.",
+      "speakingQuestions": [
+        "What can Myra finish checking today while reception is away?",
+        "What exactly would you ask reception to approve tomorrow?"
+      ],
+      "result": "Reception approved the new email subject. In two test emails, the subject showed both the visit date and the clinic name. Reception has not reviewed the translated subject yet.",
+      "handoff": "Write a ticket update for reception. Report what you saw in the test emails and request a check of the translation.",
+      "writingRecipient": "the reception team",
+      "writingPoints": [
+        "Name both details in the two test subjects.",
+        "Ask reception to check the wording in the translated subject."
+      ],
       "transfer": "A developer can finally access a test printer, but the first printed receipt is missing its reference number.",
-      "grammar": "A test message reaches the inbox with the subject “Message”. Reception expects the subject to mention the clinic. A teammate needs to explain which part of the message the clinic controls.",
+      "grammar": "The clinic sets the subject line in the reminder template. A test email arrives with the subject “Message”. Reception checks each subject for the clinic name, but this one gives no clue which clinic sent it.",
       "grammarPrompts": [
-        "Say which part of the email the clinic controls.",
+        "Say which part of a reminder the clinic sets in the template.",
         "Ask how the reminder gets its subject line.",
         "As a receptionist, say what your team looks for in a test reminder subject.",
-        "Say what the subject “Message” does not tell the recipient."
+        "Say what information about the sender the subject “Message” leaves out. Use “does not”."
+      ],
+      "listeningQuestions": [
+        "What is still wrong with the test email, and how will the team track it?",
+        "What is missing from the subject line?",
+        "Why is this separate from the permission issue?",
+        "Which task will the team close, and which will it open?"
+      ],
+      "transferPrompt": "What detail does the first receipt fail to show?",
+      "wordIdeas": [
+        "Describe the job of sending a test email.",
+        "Explain that missing permission stops the test.",
+        "Say what you need to open the test service.",
+        "Say what you are doing this morning.",
+        "Say when you expect to complete the email check.",
+        "Say what you do when you cannot get permission."
       ]
     }
   },
@@ -357,11 +483,38 @@
       "clue": "The failed booking returned 403, while the health check returned 200.",
       "implication": "A manager account can book the same slot. We still do not know whether the test account should have that permission.",
       "plan": "We will compare the two accounts' booking rules before changing the service.",
-      "decision": "The service owner can check only one account this morning. Choose what you would ask them to compare and why.",
-      "result": "The intended reception role was missing the booking permission. After the role was corrected, reception could book and the read-only account still could not.",
-      "handoff": "Write a handover with the two test results and one check still needed before release.",
+      "decision": "The test account gets a 403 refusal when booking. A manager can book the same slot and the health check returns 200. The cause is unknown. The service owner can inspect one account today.",
+      "speakingQuestions": [
+        "Tell the owner what you would ask them to compare with the expected booking permissions, and why.",
+        "What result would help you decide whether permissions explain the refusal?"
+      ],
+      "result": "The team restored booking access for reception. In the test system, reception could book a slot and a read-only user could not. The team still needs to repeat both checks on the version due for release.",
+      "handoff": "Tell the release team how the two accounts behaved and what to check before release.",
+      "writingRecipient": "the release team",
+      "writingPoints": [
+        "Describe what reception and the read-only user could do.",
+        "Ask the team to repeat both account checks on the release version."
+      ],
       "transfer": "A staff member can see the support dashboard, but an export is refused. A supervisor can export the same report.",
-      "grammar": "The team exports the two account settings. Both records show the same clinic, but the role field differs. QA needs to describe one possible explanation for the different results."
+      "grammar": "Two people at the same clinic try to book the same time. One account can make the booking, but the other gets a refusal. The two accounts have different roles. QA does not know yet whether the roles caused the difference.",
+      "grammarPrompts": [
+        "Suggest what might explain why the same booking works for one account but not the other."
+      ],
+      "listeningQuestions": [
+        "How did the booking and health check results differ, and what will the team compare?",
+        "Which status code did the booking return, and which did the health check return?",
+        "Who can book the slot, and whose permission is still unclear?",
+        "Which account settings will the team compare?"
+      ],
+      "transferPrompt": "Suggest why the staff member’s export might be refused when the supervisor’s works. Name one way to check your idea.",
+      "wordIdeas": [
+        "Introduce a ticket tracking tool.",
+        "Describe someone who reports tickets.",
+        "Describe a button for reopening a ticket.",
+        "Say when the team plans to fix a ticket.",
+        "State what the team wants to learn from the fix.",
+        "Put a less urgent issue on the list for later."
+      ]
     }
   },
   {
@@ -404,11 +557,41 @@
       "clue": "The new screen order helps most shoppers, but some choose a time and leave before giving a phone number.",
       "implication": "The store needs a number for late pickups so staff can call if an order is delayed.",
       "plan": "We will test asking for the phone number only when a shopper picks a late slot.",
-      "decision": "The store can pilot the change at one location and must keep the checkout short.",
-      "result": "At the pilot store, more shoppers finished and all late pickups had a contact number.",
-      "handoff": "Write a note for the next store with the condition that should stay in the form.",
+      "decision": "Some shoppers leave at the phone field after choosing a pickup time. For late pickups, staff need a contact number to report delays. Daytime staff do not need it. The team does not know why shoppers leave. One store can run a trial.",
+      "speakingQuestions": [
+        "When should the form ask for a phone number in the trial, and why?",
+        "What would you check to see whether more people finish checkout and staff can still call about late orders?"
+      ],
+      "result": "In the trial, the form asked for a phone number only for late pickups. Staff need it to call about delays. More shoppers finished checkout, and every late pickup had a number.",
+      "handoff": "Tell the next store how the trial went and when its checkout form should ask for a phone number.",
+      "writingRecipient": "the next store’s checkout team",
+      "writingPoints": [
+        "Report what happened to completed orders and contact numbers.",
+        "Say which pickup times require a phone number."
+      ],
       "transfer": "A delivery form asks for an access code before showing delivery dates, but only apartment buildings need that code.",
-      "grammar": "The store explains the new rule for its order form. If a shopper chooses a late pickup, the form asks for a phone number so staff can call about a delay. If the shopper chooses a daytime pickup, the form skips the phone field."
+      "grammar": "For a late pickup, the form asks for a phone number so staff can call if the order is delayed. For a daytime pickup, the form skips the phone field. Shoppers choose a pickup time before they see any contact fields.",
+      "grammarPrompts": [
+        "Say what the form does with the phone field for daytime pickup.",
+        "Ask whether the form requests a phone number for a late pickup.",
+        "Name the contact detail the form collects for a late pickup.",
+        "Say what the form does not show before the shopper chooses a pickup time."
+      ],
+      "listeningQuestions": [
+        "When do some shoppers leave, and what change will the store test?",
+        "What have these shoppers chosen, and what have they not entered yet?",
+        "Why does the store need a number for late pickups?",
+        "When will the trial form ask for a number?"
+      ],
+      "transferPrompt": "Which customers does the delivery form ask for a code too early?",
+      "wordIdeas": [
+        "Describe your part in testing a shop form.",
+        "Say who can change the order of fields.",
+        "Say who tries the form on a phone.",
+        "Say what you need to check about late pickup.",
+        "Explain that a broken test phone stops your work.",
+        "Request permission to view test orders."
+      ]
     }
   },
   {
@@ -463,16 +646,40 @@
       "clue": "The failing version opens normally when every calendar entry has a label.",
       "implication": "A receptionist can create an entry without a label, so the empty value is allowed.",
       "plan": "We will add a test with an unlabeled entry before changing the loader.",
-      "decision": "The support team needs access to the calendar today. Decide whether to restore the old version while the fix is tested.",
-      "result": "The loader now handles unlabeled entries and the new test passes. Support is still running the old release.",
-      "handoff": "Tell support which test passed and what to verify before they switch back.",
+      "decision": "Support cannot open the new calendar if an appointment has no label. Such appointments are allowed. The old version opens them. Support needs the calendar today, and the fix is still being tested.",
+      "speakingQuestions": [
+        "Would you put Support back on the old version for now? Explain your choice.",
+        "Which appointment would you load before asking Support to switch again?"
+      ],
+      "result": "The calendar test for missing labels passed. In the fixed version, an older appointment with no label loaded and the calendar opened. Support still uses the old release. Before switching, Support needs to repeat this check in the test system.",
+      "handoff": "Tell Support which calendar test passed. Ask them to check the fixed version in the test system before switching from the old release.",
+      "writingRecipient": "the support team",
+      "writingPoints": [
+        "Describe the appointment used in the test and say that the test passed.",
+        "Ask Support to load an unlabeled appointment in the test system before switching releases."
+      ],
       "transfer": "A report starts crashing after a morning commit. A similar report still works when all records have an owner.",
-      "grammar": "Yesterday the loader failed on an old appointment record with no label. The team added that record to the test folder and left the loader unchanged during the investigation.",
+      "grammar": "Yesterday the calendar loader stopped when it read an old appointment with no label. The team added the record to the test folder. The tester saved a copy for the next check. Nobody changed the loader during the investigation.",
       "grammarPrompts": [
         "Say what the team added after the loader failed yesterday.",
         "Ask why the loader stopped when it read the older record.",
-        "As a tester, report what you did with the unlabelled record yesterday.",
+        "As the tester, report what you saved for the next check yesterday.",
         "State what the team did not modify during its investigation."
+      ],
+      "listeningQuestions": [
+        "When does the calendar open normally, and what will the team test before editing the loader?",
+        "What do all the entries have in the successful check?",
+        "How do we know that leaving a label blank is allowed?",
+        "What kind of entry will the new test use?"
+      ],
+      "transferPrompt": "Yesterday a tester opened the report with one owner missing and the report crashed. Tell the team what happened and when.",
+      "wordIdeas": [
+        "Say where the calendar code is stored.",
+        "Explain where Lena can look up earlier edits.",
+        "Say how Git helps follow changes over time.",
+        "Mention an edit to the calendar loader.",
+        "Suggest checking the old and new code side by side.",
+        "Say which copy of the app still works."
       ]
     }
   },
@@ -494,7 +701,7 @@
         "detail": "The filter is incomplete and does not belong in today's release."
       },
       {
-        "sentence": "His colleague fixes an urgent reminder bug on a different branch and merges that fix into main.",
+        "sentence": "While Tomas is still working on the filter, a colleague fixes an urgent reminder bug on another branch and merges that fix into main.",
         "question": "Which change reaches main first?",
         "points": [
           "The urgent reminder bug fix."
@@ -519,19 +726,43 @@
       }
     ],
     "episode": {
-      "clue": "A night test uses the filter and sends a reminder from its results page.",
-      "implication": "The two features work separately, but we have never tested the reminder from a filtered list.",
+      "clue": "Our night tests check the new filter and reminder button on separate screens.",
+      "implication": "Staff also need to send reminders from filtered results. That path has never been tested.",
       "plan": "We will add one test that sends a reminder from filtered search results.",
-      "decision": "The release is soon and there is time for one case. Choose which calendar record you would use and why.",
-      "result": "The reminder was sent for the selected result, but the clear-filter button reset the page number unexpectedly.",
-      "handoff": "Write a release note with the verified behavior and the separate issue that remains.",
+      "decision": "The date filter and reminder button each work on their own. The team can run one combined check before release. The test calendar has an appointment today and another tomorrow.",
+      "speakingQuestions": [
+        "How would you use the filter and send a reminder in one test?",
+        "How could you tell if the reminder went to the wrong appointment?"
+      ],
+      "result": "The reminder reached the patient selected in the filtered results. On page three, clicking Clear filter took the user back to page one. The team wants users to stay on the same page.",
+      "handoff": "Write a release note about the reminder test and the page change that still needs a fix.",
+      "writingRecipient": "the release team",
+      "writingPoints": [
+        "Say who received the reminder from the filtered list.",
+        "Compare what happened after Clear filter with the expected page."
+      ],
       "transfer": "Two branches add a report filter and fix downloads. Both are merged, and the team needs a single test that exercises them together.",
-      "grammar": "On Tuesday the team merged the calendar filter and the reminder change. It sent a reminder from the full calendar but did not test a filtered result.",
+      "grammar": "On Tuesday the team merged the calendar filter and the reminder change. The tester sent a reminder from the full calendar. The team did not try sending one from the filtered calendar.",
       "grammarPrompts": [
         "Say what the team merged on Tuesday.",
         "Ask why the test did not cover a reminder from the filtered calendar.",
         "As a tester, report which calendar you sent a reminder from on Tuesday.",
         "Name the calendar view the team did not test."
+      ],
+      "listeningQuestions": [
+        "Which features need a joint test, and what will the test do?",
+        "How do the night tests check the filter and the reminder button?",
+        "Which way of sending reminders is still untested?",
+        "What should the new test send from the filtered list?"
+      ],
+      "transferPrompt": "This morning Pat applied the new filter and downloaded the results. Report both actions and when they happened.",
+      "wordIdeas": [
+        "Create a place for work on a filter.",
+        "Keep a download fix apart from a redesign.",
+        "Suggest combining two finished changes.",
+        "Report that two people edited the same line differently.",
+        "Ask a teammate to get the latest changes.",
+        "Ask how to move to the branch with the fix."
       ]
     }
   },
@@ -548,7 +779,7 @@
         "detail": "Eva first spots the wrong hour in a confirmation message. The button color is an unrelated request."
       },
       {
-        "sentence": "She saves the timezone fix in one commit and puts the color change in a second commit.",
+        "sentence": "Eva saves the timezone fix in one commit and puts the color change in a second commit.",
         "question": "How does Eva organize her two changes?",
         "points": [
           "She saves them in two separate commits."
@@ -576,16 +807,40 @@
       "clue": "A reviewer sees the correct hour in the browser but finds a different hour in a confirmation email.",
       "implication": "The form and the email use different formatting code.",
       "plan": "We will add an email check and keep the time-zone work together under the same ticket.",
-      "decision": "The clinic has asked for the form fix today, while email testing will take another hour.",
-      "result": "The page fix was released first. The email fix passed later with an appointment near midnight.",
-      "handoff": "Write the PR update with the two checks and say what to verify for a clinic in a different time zone.",
+      "decision": "The booking form now shows the correct local hour, but the confirmation email still shows a different hour. The clinic wants the update today. Checking the email code takes one more hour.",
+      "speakingQuestions": [
+        "Would you wait for the email check before releasing the form fix? Why?",
+        "What times would you compare to decide whether the change is ready?"
+      ],
+      "result": "The booking page now shows the clinic’s local time. In a separate test, a visit just before midnight had the same date and time in the email and on the page. The second clinic is in another time zone.",
+      "handoff": "Update the pull request with both results. Ask for the same check at the second clinic.",
+      "writingRecipient": "the pull request reviewer",
+      "writingPoints": [
+        "Report the page result and the email test near midnight.",
+        "Ask the reviewer to compare the local date and time on the page and in the email at the second clinic."
+      ],
       "transfer": "A checkout change fixes a tax amount and renames a button. The receipt still shows the old amount.",
-      "grammar": "Yesterday the team checked the corrected appointment time on the form. The test inbox still showed the old time, and nobody changed the email template during the first fix.",
+      "grammar": "Yesterday the team checked the corrected appointment time on the form. The tester opened the test inbox and saw the old time in the email. Nobody changed the email template during the first fix.",
       "grammarPrompts": [
         "Say what the team checked on the form yesterday.",
         "Ask why the email still showed the old time.",
         "As a tester, report what you read in the test inbox yesterday.",
         "Name the part of the email the team did not update."
+      ],
+      "listeningQuestions": [
+        "Where did the reviewer see two different times, and how will the team follow up?",
+        "Where was the hour right and where was it different?",
+        "Why can the form and the email display different hours?",
+        "Which check will the team add to the time-zone ticket?"
+      ],
+      "transferPrompt": "Yesterday Nina compared the checkout total with the receipt. Report what difference she saw and when.",
+      "wordIdeas": [
+        "Describe one saved change to the tax calculation.",
+        "Say what a useful Git description should mention.",
+        "Explain why someone added a receipt test.",
+        "Say which edits belong with the tax fix.",
+        "Recommend putting a button rename in a different commit.",
+        "Say how to correct the total on the receipt."
       ]
     }
   },
@@ -635,16 +890,40 @@
       "clue": "The reviewer repeated the same steps on a phone and could not see the cancellation message.",
       "implication": "The appointment was canceled, but the message was below the bottom of the screen.",
       "plan": "We will bring the message into view after cancellation when the screen is small.",
-      "decision": "The clinic wants to keep the appointment history visible. Decide how you would check the new message without losing that information.",
-      "result": "The phone now shows confirmation in view. The upcoming list stays empty and staff can still find the history.",
-      "handoff": "Write a PR reply with the desktop and phone checks and ask for review of the confirmation wording.",
+      "decision": "Patients cancel a visit on a phone, but the confirmation sits below the visible screen. The clinic wants the visit history to stay on the page.",
+      "speakingQuestions": [
+        "Where would you show the cancellation message on a small screen?",
+        "How would you check that patients can still find the visit history?"
+      ],
+      "result": "On desktop, the canceled visit left the upcoming list and stayed in the patient’s history. On a phone, the cancellation message is now visible without scrolling. The reviewer has not checked the wording yet.",
+      "handoff": "Reply to the reviewer about cancellation on desktop and phone. Ask them to review the message text.",
+      "writingRecipient": "the pull request reviewer",
+      "writingPoints": [
+        "Explain where the canceled visit appears on desktop.",
+        "Report what phone users can see and request a wording check."
+      ],
       "transfer": "A travel app adds a Cancel trip button. It works on desktop, but a phone user never sees the confirmation.",
-      "grammar": "Yesterday QA canceled a test appointment on a phone and took a screenshot. The status changed in the record, but the confirmation stayed out of view. The test did not change anything in the desktop layout.",
+      "grammar": "Yesterday QA cancelled a test appointment on a phone. The tester took a screenshot of the screen after the cancellation. The appointment record changed, but the confirmation was out of view. QA left the desktop layout unchanged.",
       "grammarPrompts": [
         "Say what QA did on a phone yesterday.",
         "Ask why the cancellation confirmation stayed out of view.",
         "As the tester, report what evidence you captured yesterday.",
         "Say which layout QA did not change."
+      ],
+      "listeningQuestions": [
+        "What did the reviewer miss on a phone, and what will the team change?",
+        "What failed to appear after the reviewer repeated the steps?",
+        "Did the cancellation succeed, and where was its message?",
+        "What should happen to the message on small screens?"
+      ],
+      "transferPrompt": "Last Friday a tester tried to cancel a trip on a phone. Say when they tested it and what they did not see.",
+      "wordIdeas": [
+        "Invite feedback on a proposed change.",
+        "Ask someone to inspect the new button.",
+        "Tell a teammate to explain what changed.",
+        "Ask how to trigger a bug on a phone.",
+        "Say when a reviewer can accept the change.",
+        "Ask for instructions to check cancellation."
       ]
     }
   },
@@ -694,16 +973,40 @@
       "clue": "We also tested a slow response, and both clicks hit the same screen state.",
       "implication": "A timeout is different because the user might still need to try again.",
       "plan": "We will test a failed first request followed by a retry before approving the change.",
-      "decision": "QA can simulate either a clear failure or a response that never arrives for the first check.",
-      "result": "The retry works after an explicit failure and still sends one reminder. The timeout path needs a separate test.",
-      "handoff": "Reply to Alex with the two verified cases and why the timeout remains open.",
+      "decision": "Two clicks can send two requests while the first is still waiting. QA can simulate a clear failure or a reply that never arrives. A failed request must be safe to try again.",
+      "speakingQuestions": [
+        "Which situation would you test first, and why?",
+        "What should the Retry button do in that situation to avoid a duplicate request?"
+      ],
+      "result": "Two quick clicks sent one reminder. After a clear failure, a second attempt also sent just one reminder. A timeout is still untested. If no reply arrives, the first attempt may already have sent the reminder.",
+      "handoff": "Tell Alex what happened in both tests and why a timeout needs its own test.",
+      "writingRecipient": "the reviewer, Alex",
+      "writingPoints": [
+        "Report the reminder count after two clicks and after a retry.",
+        "Explain what is unknown when the first attempt times out."
+      ],
       "transfer": "A signup button sends two welcome emails when clicked twice. A genuine first-request failure should still let someone try again.",
-      "grammar": "At yesterday’s test, QA turned off the network just after the first click. The second click sent nothing even after the connection returned. The tester kept the same appointment throughout.",
+      "grammar": "In yesterday’s test QA turned off the network just after the first click and restored it before the second click. The tester used the same appointment both times. The second click still failed to send the reminder.",
       "grammarPrompts": [
         "Say when QA disconnected the network during yesterday’s test.",
-        "Ask why the second click did not send the reminder.",
+        "Ask why the reminder failed to go out on the second click.",
         "As the tester, report what you kept the same across both clicks yesterday.",
         "Say what the second click did not do after the connection returned."
+      ],
+      "listeningQuestions": [
+        "What did the slow response reveal about double clicks, and what retry will the team test?",
+        "What screen state did each click reach?",
+        "Why must the app allow another attempt after some timeouts?",
+        "In what order will the team test failure and retry?"
+      ],
+      "transferPrompt": "Yesterday Jo clicked twice in a row. Report when this happened and how many emails arrived.",
+      "wordIdeas": [
+        "Propose testing a double click.",
+        "Raise a worry about two welcome emails.",
+        "Report an extra copy of a message.",
+        "Suggest a check to prevent a second send.",
+        "Say that an email address is necessary.",
+        "Ask the team to try signing up twice."
       ]
     }
   },
@@ -727,7 +1030,7 @@
         "detail": "The replacement field contains the same information under a new name."
       },
       {
-        "sentence": "She adds a note to her pull request explaining how to run a search with the new field.",
+        "sentence": "Nika adds a note to her pull request explaining how to run a search with the replacement field.",
         "question": "What does Nika explain for the reviewer?",
         "points": [
           "How to run a search using the replacement field."
@@ -747,16 +1050,40 @@
       "clue": "A second reviewer found that the clear button still uses the old field in its request.",
       "implication": "Search returns the right clinic, but clearing the filter leaves it on the results list.",
       "plan": "We will update the clear action and add a short test for resetting the filter.",
-      "decision": "The new field is used by the mobile view too. Decide which two screen states you would test together.",
-      "result": "After a reset, both screens show the full list. The reviewer still wants a check for a search with zero results.",
-      "handoff": "Write the review update with the reset behavior and a concrete request for the empty-list check.",
+      "decision": "A clinic filter now searches with a new field. Clear still sends the old field, so the clinic stays selected. Phones use the same filter.",
+      "speakingQuestions": [
+        "Which two actions would you test together on a phone after the fix?",
+        "What should happen to the results and the selected clinic after Clear?"
+      ],
+      "result": "Clearing a clinic search now restores the full list on desktop and phone. The team has not tried a search with no matches yet. Even then, Clear should bring back all clinics.",
+      "handoff": "Tell the reviewer what Clear does on both screens. Ask them to try it after a search with no matches.",
+      "writingRecipient": "the search reviewer",
+      "writingPoints": [
+        "Give the reset result on phone and desktop.",
+        "Ask the reviewer to clear an empty result list and check that all clinics return."
+      ],
       "transfer": "A partner tool replaces a status field. Its table filters correctly, but opening a saved filter still uses the old name.",
-      "grammar": "Last Monday the team changed the name of a date field. It checked a new search, then found an existing filter still used the old name. The team left the saved filters unchanged.",
+      "grammar": "Last Monday the team renamed a date field but left the saved filters unchanged. The tester checked a new search. It worked, but a saved filter failed because it still used the old field name.",
       "grammarPrompts": [
         "Say what the team renamed last Monday.",
         "Ask why a saved filter failed after the field was renamed.",
         "As a tester, report what you checked after the rename last Monday.",
         "Say what the team did not update during the rename."
+      ],
+      "listeningQuestions": [
+        "Which action still sends the old field, and how will the team test the fix?",
+        "Which button sends a request with the old field?",
+        "What stays on the list after the user clears the filter?",
+        "Which action will the new test check?"
+      ],
+      "transferPrompt": "On Tuesday the team opened a saved filter. Say when they checked it and which field name appeared.",
+      "wordIdeas": [
+        "Say where to find a partner tool’s code.",
+        "Look for the day a field was renamed.",
+        "Describe how to follow edits to saved filters.",
+        "Request a code change for old filters.",
+        "Invite someone to check the rename.",
+        "Explain how to report the effect on existing users."
       ]
     }
   },
@@ -806,16 +1133,40 @@
       "clue": "A reviewer opened the sample in a spreadsheet and found that one field contains a comma.",
       "implication": "Both rows look right in plain text, but the spreadsheet splits that field into a new column.",
       "plan": "We will add a sample with a comma and verify it opens as one field.",
-      "decision": "A clinic uses two spreadsheet applications. We can check only one before today's release window.",
-      "result": "Both programs now show the comma inside the correct cell. One of them still displays the date in its own region's format.",
-      "handoff": "Write a release note that describes the verified CSV behavior and explains the remaining date display difference.",
+      "decision": "A clinic name in an exported file contains a comma. One spreadsheet splits the name into two cells. The clinic uses one app daily and a second app for monthly reports. Only one can be tested today.",
+      "speakingQuestions": [
+        "Which spreadsheet app would you test first, and why?",
+        "What should the clinic name look like when the export works?"
+      ],
+      "result": "Both spreadsheet apps now keep a clinic name containing a comma in one cell. They read the same date from the CSV file. One app shows the day first and the other shows the month first because their regional settings differ.",
+      "handoff": "Write a release note for clinic staff. Explain what was fixed in the CSV file and why dates can still look different.",
+      "writingRecipient": "the clinic staff",
+      "writingPoints": [
+        "Describe how both apps display a name with a comma.",
+        "Explain the date display using the apps’ regional settings."
+      ],
       "transfer": "An export adds a column for addresses. A street name with a comma moves the city into the wrong spreadsheet cell.",
-      "grammar": "Yesterday a tester opened the export in the clinic’s spreadsheet program. She noticed the street name occupied two cells. The other columns had stayed in their original positions.",
+      "grammar": "Yesterday a tester opened an address export in the clinic’s spreadsheet program. The street name filled two cells instead of one. The city and postcode stayed in their usual columns. The tester sent a screenshot to the export team.",
       "grammarPrompts": [
         "Say what the tester opened yesterday.",
         "Ask why the street name took up two spreadsheet cells.",
-        "As the tester, report what you noticed about the street field yesterday.",
+        "As the tester, report what evidence you sent to the export team yesterday.",
         "Say what did not move in the spreadsheet."
+      ],
+      "listeningQuestions": [
+        "What did the reviewer find in the spreadsheet sample, and what will the team verify?",
+        "What character was inside one field?",
+        "How does the spreadsheet show that field compared with plain text?",
+        "How should the field open in the new sample?"
+      ],
+      "transferPrompt": "This morning a tester exported an address containing a comma. Report when they ran the test and where the city appeared.",
+      "wordIdeas": [
+        "Say where you will fix a spreadsheet export.",
+        "Keep formatting work apart from the bug fix.",
+        "Say when to bring the fix into the main code.",
+        "Propose testing a street name with a comma.",
+        "Raise a worry about data moving to the wrong column.",
+        "Report that a retry created a second copy of a row."
       ]
     }
   },
@@ -859,16 +1210,40 @@
       "clue": "The newest operator missed the rollback step because it was under a separate heading.",
       "implication": "They could find the normal release steps, but the recovery link was easy to miss.",
       "plan": "We will put a link to rollback next to the first live check.",
-      "decision": "A new hire is covering the next release. Decide what part of the updated checklist should be practiced together.",
-      "result": "In the drill, the new hire found rollback and restored the old version in four minutes.",
-      "handoff": "Update the release guide with the drill result and say who owns the next rehearsal.",
+      "decision": "A first-time operator missed the rollback instructions on a separate page. A new hire handles the next deployment. The checklist now puts recovery steps beside the release steps.",
+      "speakingQuestions": [
+        "Which part of the checklist would you practise with the new hire before deployment?",
+        "How would you check whether the operator can recover from a failed release?"
+      ],
+      "result": "The release checklist now links to the rollback steps beside the first check after deployment. In a drill, the new operator followed that link and restored the previous version in four minutes. The shift lead will run the next drill.",
+      "handoff": "Add a short note to the release guide. Tell operators where to find the recovery steps, how the drill went and who will lead the next one.",
+      "writingRecipient": "the release operators",
+      "writingPoints": [
+        "Identify the new location of the rollback link.",
+        "Report the recovery time and name the person responsible for the next drill."
+      ],
       "transfer": "Two teams share a checklist for importing reports. A new teammate follows it but cannot find what to do when an import stops.",
-      "grammar": "The team added a rollback link yesterday. A new operator can now find it during a practice release. The lead asks if the operator has tried it yet.",
+      "grammar": "Yesterday the team added a link to the rollback instructions. The operator can now find the steps for restoring the previous release. At 9 a.m. today, the operator opened the release checklist. Nobody knows yet whether the operator has tried the new link.",
       "grammarPrompts": [
         "Report what the team added yesterday.",
         "Tell the operator what the team has added and why it matters now.",
         "Ask the operator whether they have tried the rollback link yet.",
-        "Report the day on which the new link was added."
+        "Report when the operator opened the release checklist."
+      ],
+      "listeningQuestions": [
+        "Which recovery step was hard to find, and where will the team put the link?",
+        "Why did the new operator overlook rollback?",
+        "Which instructions could the operator find easily?",
+        "Where will the rollback link go?"
+      ],
+      "transferPrompt": "Yesterday a new teammate used the checklist. Say which instruction they could not find and when.",
+      "wordIdeas": [
+        "Ask the team that runs the service for help.",
+        "Say who can read a release checklist.",
+        "Propose letting a script run the tests.",
+        "Announce a new version of an app.",
+        "Name a check a person still does by hand.",
+        "Explain why two people should get the same result."
       ]
     }
   },
@@ -904,7 +1279,7 @@
         "detail": "The lockfile records which versions the project used in a successful build."
       },
       {
-        "sentence": "He changes the build job so it installs the library versions recorded in that file.",
+        "sentence": "Amir changes the build job so it installs the library versions recorded in the project’s lockfile.",
         "question": "What decides the library versions after Amir’s change?",
         "points": [
           "The versions recorded in the lockfile."
@@ -924,16 +1299,40 @@
       "clue": "A clean build works, but one runner still uses an older Node version.",
       "implication": "The packages now match, while the runtime is still different across the two runners.",
       "plan": "We will record the Node version in the build output and update the older runner.",
-      "decision": "Two other projects share that runner. Decide how to test the upgrade without affecting their builds.",
-      "result": "The booking app built on the updated runner and on a fresh laptop. One older project still needs the earlier runtime.",
-      "handoff": "Write a handover explaining which runner the booking project should use and what the older project needs.",
+      "decision": "The project builds with the new Node version. A shared runner still uses the old one and builds two other projects. Neither project has tested the upgrade.",
+      "speakingQuestions": [
+        "How would you try the new Node version without changing the shared runner yet?",
+        "Which builds would you check before changing the runner for everyone?"
+      ],
+      "result": "The booking app built successfully on the upgraded runner and on a clean laptop. Both use the newer Node version. An older project still requires the earlier version, so the team has kept a separate runner for it.",
+      "handoff": "Tell the build team where to run each project and give the evidence for using the upgraded runner for bookings.",
+      "writingRecipient": "the build team",
+      "writingPoints": [
+        "Mention the two successful booking builds.",
+        "Assign each project to the runner with the Node version it needs."
+      ],
       "transfer": "A data tool locks its Python dependencies, but its shared build runner is still on an older Python version.",
-      "grammar": "On Monday a build finished on the updated runner. The build output now includes the Node version, and one project has already confirmed it can use that runner.",
+      "grammar": "On Monday the first build finished on the updated runner. The team has added the Node version to the build output. One project has confirmed that it can use this runner. On Tuesday the team sent the build log to another project.",
       "grammarPrompts": [
         "Report what finished on the new runner on Monday.",
         "Tell the team what one project has confirmed about the runner.",
         "Ask your teammate whether they have checked the Node version in the output yet.",
-        "Say when the first observed build finished on the updated runner."
+        "Report when the team sent the build log to the other project."
+      ],
+      "listeningQuestions": [
+        "What still differs after a clean build, and how will the team handle it?",
+        "What is out of date on one runner?",
+        "What matches between the runners, and what is still different?",
+        "What information will the build output include?"
+      ],
+      "transferPrompt": "Last week a developer checked the runner. Report when they checked it and what they discovered about Python.",
+      "wordIdeas": [
+        "Say which step turns source code into a runnable app.",
+        "Say that the app needs a date library.",
+        "Name a file produced by the build.",
+        "Say where a developer edits the original code.",
+        "Ask which Python release the runner uses.",
+        "Predict what could happen if a library is missing."
       ]
     }
   },
@@ -983,16 +1382,40 @@
       "clue": "The checks run for shared changes, but a merge can still proceed while a check is red.",
       "implication": "The team wants a failed date test to prevent a release candidate from reaching main.",
       "plan": "We will require the date check before a pull request can be merged.",
-      "decision": "An urgent documentation fix is waiting. Decide whether it should need the same check and why.",
-      "result": "A test change with yesterday's date is now blocked. A documentation-only change merges after its shorter check.",
-      "handoff": "Tell the team which jobs are required and who should investigate a failed date test.",
+      "decision": "A failing test currently warns the team but does not block a merge. The team wants to require a passing check. An urgent change edits only the documentation.",
+      "speakingQuestions": [
+        "Should the documentation change need the same check as a code change? Give a reason.",
+        "What would you verify before letting a change skip that check?"
+      ],
+      "result": "A change that allowed yesterday’s date failed the date test and could not merge. A change to the documentation needed only the documentation check and passed. The author of a code change is responsible for investigating a failed date test.",
+      "handoff": "Explain the merge rules for code and documentation. Tell the team who handles a failed date test.",
+      "writingRecipient": "the development team",
+      "writingPoints": [
+        "Use the past-date example to explain which check blocks a code change.",
+        "Describe the documentation check and say who investigates a failed date test."
+      ],
       "transfer": "A team runs unit tests automatically, but a download bug is merged because the test job is still only advisory.",
-      "grammar": "The team enabled the merge requirement yesterday. A test pull request now remains open after a failed date check. A teammate is waiting to find out whether the documentation check has run yet.",
+      "grammar": "Yesterday the team made a passing date check a requirement for merging code. A test pull request has stayed open since the date check failed. This morning the reviewer opened the test report. The team still needs to run a separate documentation check.",
       "grammarPrompts": [
-        "Report what requirement the team enabled yesterday.",
+        "Say which check the team made mandatory for merging yesterday.",
         "Tell your team what has happened to the pull request since the date check failed.",
-        "Ask whether the documentation check has run yet.",
-        "Report when the merge restriction was introduced."
+        "Ask the reviewer whether they have run the documentation check yet.",
+        "Say when the reviewer opened the test report."
+      ],
+      "listeningQuestions": [
+        "What can happen when a check fails, and what will block a merge in future?",
+        "Can a change still be merged when a check is red?",
+        "Which failed test should stop a release from reaching main?",
+        "What must pass before the team merges a pull request?"
+      ],
+      "transferPrompt": "Yesterday the team merged the change despite the failed download test. Tell the release lead what happened and when.",
+      "wordIdeas": [
+        "Describe the steps from a commit to a test result.",
+        "Ask whether the file downloads correctly.",
+        "Say when to combine the fix with the main code.",
+        "Ask a colleague to verify the change automatically.",
+        "Report that a required test did not pass.",
+        "Say how a test helps find a broken download."
       ]
     }
   },
@@ -1042,16 +1465,40 @@
       "clue": "The service sends mail on time, but the deployment log does not show which time zone it picked.",
       "implication": "A typo can still pass a check that only looks for a value.",
       "plan": "We will make the check validate the time-zone name and record it during startup.",
-      "decision": "Another clinic uses a different time zone. Decide which two settings deserve a release test.",
-      "result": "A wrong name is now rejected before deployment. Both clinics sent a test at their expected local time.",
-      "handoff": "Close the recovery note with those two results and the check to repeat on the next rollout.",
+      "decision": "The service sends reminders on time at the first clinic. Its deployment log does not name the selected time zone. A second clinic uses a different local time zone.",
+      "speakingQuestions": [
+        "How would you test both clinic time zones before release?",
+        "What detail should the deployment log show so the next operator can confirm the setting?"
+      ],
+      "result": "The deployment check now rejects an invalid time zone name before the service starts. With valid settings, two clinics received reminders at the expected local time. The next rollout is for a clinic in a different time zone.",
+      "handoff": "Close the incident note. Report the two checks and tell the deployment team how to verify the next clinic’s local reminder time.",
+      "writingRecipient": "the deployment team",
+      "writingPoints": [
+        "Describe the invalid setting check and the two clinic results.",
+        "Ask the team to compare a test reminder’s arrival time with the new clinic’s expected local time."
+      ],
       "transfer": "A report job stops after a release because its region is missing. Restoring the previous version keeps the job running.",
-      "grammar": "A test restart failed on Friday after loading the time zone. The team has added the active time zone to the startup message. Another station still needs a restart check.",
+      "grammar": "On Friday the test station failed to restart after it loaded the time zone. The team has added the active time zone to the startup message so operators can see which setting was loaded. On Monday QA sent the update to a second station that still needs a restart test.",
       "grammarPrompts": [
         "Report what happened during Friday’s restart.",
         "Tell the team what it has added to the startup message and why it matters.",
         "Ask whether your colleague has restarted the other station yet.",
-        "Report when the test restart failed."
+        "Report when QA sent the update to the second station."
+      ],
+      "listeningQuestions": [
+        "What information is missing from deployment logs, and how will the team improve startup checks?",
+        "What does the log leave out even though mail arrives on time?",
+        "Why can a misspelled time zone pass the current check?",
+        "What will the service validate and record at startup?"
+      ],
+      "transferPrompt": "This morning the team restored the previous release. Report when they did it and what happened to the job.",
+      "wordIdeas": [
+        "Describe putting a report service online.",
+        "Suggest returning to a working release.",
+        "Name a value that tells the job which region to use.",
+        "Suggest checking a region before starting a job.",
+        "Say which release ran without errors.",
+        "Describe a check that runs without a click."
       ]
     }
   },
@@ -1101,16 +1548,40 @@
       "clue": "The normal staging job uses the test inbox, but a manually started job asks for a recipient field.",
       "implication": "Someone could still choose a real recipient during a practice run.",
       "plan": "We will make the staging gateway redirect every recipient to the test inbox, including manual jobs.",
-      "decision": "Support needs to see the original sample address for debugging. Decide how to show it without sending any message there.",
-      "result": "A manual run now appears in the test inbox with the intended sample address in its log. The live count did not change.",
-      "handoff": "Record the test evidence and tell operators how to confirm they are using staging.",
+      "decision": "Automatic staging jobs send sample messages to a test inbox. A manual job can still send to the original address. Support needs to see that address to diagnose the issue.",
+      "speakingQuestions": [
+        "How would you let Support inspect the address without delivering mail to it?",
+        "What would you check in the test inbox and the delivery log after a manual run?"
+      ],
+      "result": "The job screen shows the environment name above the Run button. In a manual staging test, the message went to the test inbox. The log kept the sample recipient address and the live delivery count stayed unchanged.",
+      "handoff": "Tell operators how to check the environment before starting a practice job. Include the evidence that the manual test was safe.",
+      "writingRecipient": "the operators running practice jobs",
+      "writingPoints": [
+        "Say where to look for the staging label before pressing Run.",
+        "Report the test inbox result, the logged address and the live delivery count."
+      ],
       "transfer": "A test system produces invoices for sample orders, but a manual run can send them to a real address.",
-      "grammar": "At noon yesterday, a scheduled staging job used the sample clinic address. The redirect has since been extended to manual jobs, but QA has not repeated the manual send yet.",
+      "grammar": "At noon yesterday a scheduled staging job sent mail to a sample clinic address. The team has extended the same redirect to manual sends. At 3 p.m. yesterday QA prepared a manual test but has not run it yet.",
       "grammarPrompts": [
         "Report which address the staging job used at noon yesterday.",
         "Tell the team what it has changed so manual sends should behave like scheduled sends.",
-        "Ask whether QA has repeated the manual send yet.",
-        "Report when the job sent mail to the sample address."
+        "Ask the QA tester whether they have run the manual send yet.",
+        "Report when QA prepared the manual test."
+      ],
+      "listeningQuestions": [
+        "How can a manual test email go to the wrong person, and how will the team prevent this?",
+        "How does a manually started job choose the recipient?",
+        "Who could get a message by mistake during practice?",
+        "Where will the gateway send mail from all staging jobs?"
+      ],
+      "transferPrompt": "On Monday a tester stopped a manual run before it sent an invoice. Describe what the tester prevented and when.",
+      "wordIdeas": [
+        "Name a safe place to try a payment.",
+        "Say where to check a release before it goes live.",
+        "Say where real customers use the website.",
+        "Ask which settings control email delivery.",
+        "Ask for a login that uses sample orders.",
+        "Describe visits from real customers."
       ]
     }
   },
@@ -1166,16 +1637,40 @@
       "clue": "The practice booking works on both locales, but a date in the confirmation email uses the server default.",
       "implication": "The form and the mail worker have separate locale settings.",
       "plan": "We will add the confirmation email to the locale test before moving the build on.",
-      "decision": "The test inbox is shared between clinics. Decide how to tell which clinic sent which test message.",
-      "result": "Each test email now shows the expected date, and the result includes the originating clinic.",
-      "handoff": "Tell the release team which evidence is ready and what to check if a third locale joins.",
+      "decision": "The two clinics display dates differently. Booking pages follow each clinic’s format, but email still uses the server format. Both clinics share one test inbox.",
+      "speakingQuestions": [
+        "How would you tell which clinic each test email belongs to?",
+        "What would you compare in the email and on the booking page after the fix?"
+      ],
+      "result": "Two clinics use different date formats. In both tests, the date in the confirmation email now matches the date on that clinic’s booking form. Each test result names the clinic that sent the email. A third clinic may join the trial.",
+      "handoff": "Summarize the evidence for the two date formats. Tell the team how to check the email if a third clinic joins.",
+      "writingRecipient": "the release team",
+      "writingPoints": [
+        "Report what matched in each clinic’s test and how to identify the sender.",
+        "Ask the team to compare the third clinic’s form and email using its own date format."
+      ],
       "transfer": "A booking site displays dates correctly in two countries, but a background report formats them using only one locale.",
-      "grammar": "Yesterday the phone displayed the right local date. The team has added email to the same check, and a second tester wants to know whether the shared inbox has received both messages.",
+      "grammar": "Yesterday the phone displayed the correct local date. The testing team has added an email check for both time zones. At 10 a.m. today a tester sent the two messages. The team has not checked the shared inbox yet.",
       "grammarPrompts": [
         "Report what the phone displayed yesterday.",
         "Tell the tester what you have now added to the date check.",
-        "Ask if the shared inbox has received both messages yet.",
-        "Report when the phone test displayed the correct local date."
+        "Ask a teammate whether they have checked the shared inbox yet.",
+        "Say when the tester sent the two messages."
+      ],
+      "listeningQuestions": [
+        "Where does a date still use the wrong locale, and how will the team test it?",
+        "Where is the server default used instead of the chosen locale?",
+        "Why can the email and the form use different locales?",
+        "What will be added to the locale test?"
+      ],
+      "transferPrompt": "Yesterday a tester compared the background report with the site in both countries. Say what difference they found and when.",
+      "wordIdeas": [
+        "Say who handles problems after a release.",
+        "Describe a calendar both teams can edit.",
+        "Suggest checking time zones with a script.",
+        "Say when a date format change goes live.",
+        "Propose undoing a release with incorrect dates.",
+        "Ask which option controls the report language."
       ]
     }
   },
@@ -1219,16 +1714,40 @@
       "clue": "The trial covers routine reminders, but no sample appointment happens on a public holiday.",
       "implication": "Holiday hours change the date the reminder should use.",
       "plan": "We will add a fictional holiday booking to the next staging test.",
-      "decision": "The scheduler gets its holiday calendar from another team. Decide how to test with a fixed date while waiting for their update.",
-      "result": "The practice job sent the test reminder for the special opening hours and recorded the date it used.",
-      "handoff": "Write the staging checklist addition and ask who will update the calendar before the next holiday.",
+      "decision": "Routine reminders passed their tests. No sample visit falls on a public holiday. Another team maintains the holiday list, and its update is late.",
+      "speakingQuestions": [
+        "How would you test one known holiday without waiting for the list update?",
+        "What would you compare with a normal working day?"
+      ],
+      "result": "The practice job used a sample holiday with special opening hours. The reminder reached the test inbox, and the date in the log matched the sample holiday. The real calendar still needs an update before the next holiday. Nobody has been assigned to it.",
+      "handoff": "Add the holiday test to the staging checklist. Include its result and ask who will update the real calendar.",
+      "writingRecipient": "the staging team",
+      "writingPoints": [
+        "Describe what to compare in the test inbox and job log for the sample holiday.",
+        "Report the successful test and ask who will update the calendar before the next holiday."
+      ],
       "transfer": "A test subscription tool has sample payments but lacks an end-of-month invoice.",
-      "grammar": "On Tuesday QA added a sample account for a holiday booking. The team has asked for a fixed holiday date, and the calendar owner has not replied yet.",
+      "grammar": "On Tuesday QA added a sample account for a holiday booking. The team has requested a fixed holiday date for the test. On Wednesday the calendar owner received the request. The team is still waiting for a reply.",
       "grammarPrompts": [
         "Report what QA added on Tuesday.",
         "Tell your teammate what the team has requested for the test date.",
-        "Ask whether the calendar owner has replied yet.",
-        "Report when the holiday booking account was added."
+        "Ask the calendar owner whether they have replied to QA yet.",
+        "Report when the calendar owner received the request."
+      ],
+      "listeningQuestions": [
+        "Which appointment is missing from the trial, and how will the team cover it?",
+        "What kind of day is missing from the sample bookings?",
+        "How can holiday hours affect a reminder?",
+        "Which fictional booking will the team add in staging?"
+      ],
+      "transferPrompt": "Last Friday the team inspected the sample payments. Report which invoice was missing and when they checked.",
+      "wordIdeas": [
+        "Say which app package is ready to test.",
+        "Name a library an invoice tool needs.",
+        "Tell a colleague where to find the packaged app.",
+        "Describe a place with fake payments.",
+        "Invite a teammate to try a subscription before launch.",
+        "Warn against using a real card on the live system."
       ]
     }
   },
@@ -1258,7 +1777,7 @@
         "detail": "The list is data, while the status says that the request succeeded."
       },
       {
-        "sentence": "If that date is fully booked, the server can still send status 200 with an empty list.",
+        "sentence": "If a patient searches for a fully booked date, the server can still send status 200 with an empty list of appointments.",
         "question": "What can a status 200 response mean on a fully booked date?",
         "points": [
           "The request succeeded, but no appointment slots are available."
@@ -1278,16 +1797,40 @@
       "clue": "The empty-day message works, but users on slow connections see it before the server replies.",
       "implication": "The page has not kept an independent loading state.",
       "plan": "We will show a loading label until the response arrives and then decide between slots and the empty-day message.",
-      "decision": "The receptionist needs a clear next action when there are no slots. Choose where to put it without making the loading state look like an error.",
-      "result": "A slow test shows Loading first. A fully booked test then shows the empty-day message and a link to the next date.",
-      "handoff": "Write a QA update that names both states and asks for a network-failure test.",
+      "decision": "While a request is loading, reception sees “No appointments” before the server has checked the day. When a day really is full, reception needs a way to try another date.",
+      "speakingQuestions": [
+        "What should the screen show while the request is running?",
+        "When should the option to try another date appear?"
+      ],
+      "result": "During a slow request, the booking page showed “Loading” until the server replied. When the server returned no slots, the page showed “No times available” and a link to the next date. QA has yet to try a lost connection, which should show a retry option.",
+      "handoff": "Report what QA saw while waiting and after the empty reply. Ask the team to test a lost connection and describe the expected screen.",
+      "writingRecipient": "the QA team",
+      "writingPoints": [
+        "Distinguish a request in progress from a completed request with no slots.",
+        "Ask QA to disconnect during loading and check for a retry option."
+      ],
       "transfer": "An events page shows No results while a slow request for tickets is still running.",
-      "grammar": "The API response contains an array of slots that can be empty. A slow test yesterday showed the empty-day label too early. The designer needs to ask when the label should appear.",
+      "grammar": "The booking API returns a list of available appointment times. The list may be empty. Yesterday a slow request was still running when the page showed “No slots today”. The designer wants to ask the API team about the reply for a fully booked day.",
       "grammarPrompts": [
         "Politely ask what the endpoint returns on a day with no available slots.",
         "Ask directly what the empty-day label means.",
         "Ask why yesterday’s slow test showed the label early.",
         "Politely ask for an example of a successful response with zero slots."
+      ],
+      "listeningQuestions": [
+        "What do users see too early, and how will the team change the page while it waits?",
+        "When do users on slow connections see the empty-day message?",
+        "Which page state is missing?",
+        "What will the page display until the server replies?"
+      ],
+      "transferPrompt": "Politely ask what the message “No results” means while the ticket request is running.",
+      "wordIdeas": [
+        "Say what the browser sends for a list of events.",
+        "Say what the API sends back.",
+        "Name the app that asks for tickets.",
+        "Say where the ticket list is stored and served.",
+        "Ask someone to check that the list has loaded.",
+        "Draw attention to the difference between loading and no results."
       ]
     }
   },
@@ -1325,7 +1868,7 @@
         "detail": "Both versions have time to work while users update their app."
       },
       {
-        "sentence": "Before removing startTime, the team checks that the app release in use can read the new field.",
+        "sentence": "Before removing startTime, the team checks that the mobile app release in use can read the new field, beginsAt.",
         "question": "What does the team verify before removing the older field?",
         "points": [
           "The mobile app release in use supports beginsAt."
@@ -1337,16 +1880,40 @@
       "clue": "The updated phone app reads beginsAt, but an appointment widget is shipped on a different schedule.",
       "implication": "The widget still reads startTime on several clinics' websites.",
       "plan": "We will keep both names until the widget team deploys its change.",
-      "decision": "The old field makes the payload larger. Decide how you would track remaining use before setting a removal date.",
-      "result": "The widget team released its update, and a week of logs found no requests from the old widget version.",
-      "handoff": "Write a note for the API owner with the evidence and the rollback condition for removing the field.",
+      "decision": "The phone app reads the new beginsAt field. An older booking widget may still use the original field. Sending both fields makes every response larger.",
+      "speakingQuestions": [
+        "How would you find out whether anyone still needs the old field?",
+        "What evidence would make it reasonable to set a removal date?"
+      ],
+      "result": "The updated appointment widget reads beginsAt. Seven days of logs showed no requests from the old widget, which reads startTime. The release plan says to restore startTime if an older widget stops showing appointment times after the field is removed.",
+      "handoff": "Give the API owner the evidence for removing startTime and explain exactly when to restore it.",
+      "writingRecipient": "the API owner",
+      "writingPoints": [
+        "Name the replacement field and the period with no old widget requests.",
+        "Describe the visible failure that would trigger a rollback and which field to restore."
+      ],
       "transfer": "A partner API adds a new name for the delivery date, but a store's old tracking widget is still in use.",
-      "grammar": "The first response now contains two fields for the same date. An older widget failed when one field was removed. The API developer needs to ask which field the widget reads.",
+      "grammar": "The partner’s old calendar widget expects a field called date. The API now sends the same value in date and bookingDate. In yesterday’s test the old widget stopped working when the team removed date.",
       "grammarPrompts": [
-        "Politely ask what the contact’s date widget reads from the response.",
-        "Ask directly what one of the two date fields means.",
+        "Politely ask what the older calendar widget reads from the API reply.",
+        "Ask directly what the field bookingDate means.",
         "Ask why the old widget failed when a field was removed.",
         "Politely ask for an example response containing both fields."
+      ],
+      "listeningQuestions": [
+        "What has changed in the phone app, and how will the team handle the widget update?",
+        "Which field name does the updated phone app read?",
+        "Which name do the older clinic widgets still use?",
+        "How long will the API keep both names?"
+      ],
+      "transferPrompt": "Ask the API team which delivery date field the old tracking widget should read.",
+      "wordIdeas": [
+        "Describe the agreement about delivery data.",
+        "Name the part of a reply that holds the date.",
+        "Say how a date should be written.",
+        "Explain whether an old widget can read a new reply.",
+        "Ask a colleague to check the old widget.",
+        "Mention a field that has been renamed."
       ]
     }
   },
@@ -1396,16 +1963,40 @@
       "clue": "Reception can still view the schedule, but the edit button is visible to them on the phone screen.",
       "implication": "The server correctly refuses the edit. The visible button makes the page confusing.",
       "plan": "We will hide the edit button from reception and keep the server check.",
-      "decision": "A manager can change roles without signing out. Decide when the phone should refresh the permissions it displays.",
-      "result": "The next refresh removes the button from reception. A direct attempt to edit as reception is still refused.",
-      "handoff": "Write a review note that distinguishes the screen change from the server check.",
+      "decision": "Reception has read-only access to the schedule, yet the phone still shows Edit. A manager can change an employee’s role while the employee stays signed in.",
+      "speakingQuestions": [
+        "When should the phone check whether the employee can still edit?",
+        "How would you test the screen after a manager removes edit permission?"
+      ],
+      "result": "After a manager switched to the reception role and refreshed the phone screen, the Edit button disappeared. A direct edit request from that account was still refused by the server. Reception could read the schedule throughout the test.",
+      "handoff": "Explain to the reviewer what changed on the phone and how the team checked that the server still protects the schedule.",
+      "writingRecipient": "the mobile app reviewer",
+      "writingPoints": [
+        "Describe the button and viewing access after the role change.",
+        "Report how the server handled a direct attempt to edit as reception."
+      ],
       "transfer": "A staff tool hides refund controls from one role, but its app can keep displaying the button after a role changes.",
-      "grammar": "The phone displays an Edit button based on the role it read at sign-in. An edited account failed its first server check. A tester asks which event should refresh the role on the phone.",
+      "grammar": "The phone reads the user’s role at sign-in to decide whether to show Edit. Yesterday the user lost permission to edit while still signed in. The button stayed visible, but the server refused the first attempt to save a change.",
       "grammarPrompts": [
         "Politely ask what the sign-in response tells the phone about a user’s role.",
         "Ask directly what the Edit button indicates.",
-        "Ask why the edited account failed the first server check.",
+        "Ask why the server refused the first attempt to save a change.",
         "Politely ask to see an example of a role change while the phone is signed in."
+      ],
+      "listeningQuestions": [
+        "What looks wrong on the phone schedule, and which protection will remain?",
+        "Which button can reception staff still see on phones?",
+        "What happens if reception tries to edit the schedule?",
+        "What will change on the screen, and what check will stay?"
+      ],
+      "transferPrompt": "Politely ask when the app updates the refund button after someone changes roles.",
+      "wordIdeas": [
+        "Explain how to enter the app with a password.",
+        "Say what the service confirms at login.",
+        "Say when the logged-in period ends.",
+        "Mention the value sent to prove a login is valid.",
+        "Ask someone to check the role after login.",
+        "Draw attention to a button still visible after logout."
       ]
     }
   },
@@ -1449,16 +2040,40 @@
       "clue": "A patient using a screen reader hears the error but cannot tell where the date field is.",
       "implication": "Visual placement helps sighted users, but the message needs an accessible link to the input.",
       "plan": "We will connect the error message to its field and move focus to the first invalid entry.",
-      "decision": "The same form can have two errors. Decide which information the patient should hear first.",
-      "result": "A keyboard-only test reached the date field and kept the filled-in answers. The phone screen reader test remains to be done.",
-      "handoff": "Tell QA which path worked and ask for one phone check.",
+      "decision": "The booking form reports a past date and a missing name. A screen reader announces an error but gives no field name. The date field comes first in the form.",
+      "speakingQuestions": [
+        "What should the screen reader announce first so a patient can find the problem?",
+        "How should the patient reach the second error once the date is fixed?"
+      ],
+      "result": "With a keyboard, submitting an invalid date moved focus to the date field and kept the patient’s other answers. The team has not tried a phone screen reader yet. It should announce the date field and the error together.",
+      "handoff": "Tell QA how the keyboard test went. Request a phone screen reader test and describe what the patient should hear.",
+      "writingRecipient": "the QA team",
+      "writingPoints": [
+        "Report where focus moved and what happened to the other answers.",
+        "Ask QA to submit an invalid date on a phone and listen for the field name and error."
+      ],
       "transfer": "A shipping address form gives a useful postcode error, but keyboard users stay at the Submit button after it appears.",
-      "grammar": "The form now sends focus back to a missing postcode. The error message did not play in the first keyboard test. The tester needs to ask what the screen reader should announce.",
+      "grammar": "When a postcode is missing, the form moves the keyboard focus back to the postcode field and shows “Enter your postcode”. In the first keyboard test the screen reader said nothing about the error.",
       "grammarPrompts": [
         "Politely ask what the screen reader should say when focus returns to the postcode field.",
         "Ask directly what the postcode message means.",
         "Ask why the first keyboard test did not announce the error.",
         "Politely ask for an example of the expected spoken error."
+      ],
+      "listeningQuestions": [
+        "What is hard for the screen reader user, and what will the team do about it?",
+        "What can the patient hear, and what can they not locate?",
+        "What connection does the error message need?",
+        "Where will focus move when the form has an error?"
+      ],
+      "transferPrompt": "Ask where the keyboard focus goes after a postcode error appears.",
+      "wordIdeas": [
+        "Describe a date that is in the past.",
+        "Say what the form shows for a wrong postcode.",
+        "Ask the shopper to submit the corrected address again.",
+        "Ask what the user should type instead.",
+        "Ask a tester to check where the cursor moves.",
+        "Mention a missing example of a valid postcode."
       ]
     }
   },
@@ -1488,7 +2103,7 @@
         "detail": "The queue keeps a reminder to send after the booking request has finished."
       },
       {
-        "sentence": "A separate worker sends each queued reminder and limits how long it waits for the company to reply.",
+        "sentence": "A separate worker sends each queued reminder and limits how long it waits for the SMS provider to reply.",
         "question": "What limit does the reminder worker apply?",
         "points": [
           "How long it waits for the external SMS service to respond."
@@ -1509,16 +2124,40 @@
       "clue": "The pending message now retries, but the provider sometimes accepts it before the worker gets a reply.",
       "implication": "The worker could send it again if it treats a missed reply as proof that sending failed.",
       "plan": "We will store a reminder reference and check delivery state before repeating a send.",
-      "decision": "Support needs a simple way to explain Pending to a patient. Decide what they should say and what they can verify.",
-      "result": "In a delayed-reply test, the booking stayed saved and the worker recorded only one sent reminder.",
-      "handoff": "Update support on how to read Pending and ask QA to test a provider that never accepts the message.",
+      "decision": "The SMS company may accept a reminder before its reply reaches the worker. Support sees “Pending” and cannot yet confirm delivery. Sending again could create a duplicate.",
+      "speakingQuestions": [
+        "How would you explain “Pending” to the patient without promising delivery?",
+        "What would you check before sending the receipt again?"
+      ],
+      "result": "In the slow reply test, the booking stayed saved and the worker sent one reminder. “Pending” means the worker is waiting for confirmation from the SMS provider. QA still needs to try a provider that rejects the message every time.",
+      "handoff": "Explain Pending to Support using the test result. Ask QA to try repeated rejection by the SMS provider.",
+      "writingRecipient": "the support and QA teams",
+      "writingPoints": [
+        "Explain what is saved and what is still awaiting confirmation.",
+        "Report the number of reminders sent and request the provider rejection test."
+      ],
       "transfer": "An online shop saves an order before sending a receipt. The mail provider accepts the receipt but replies late.",
-      "grammar": "The mail service returns a message reference after accepting a send. In a test, the status request failed while the reference still existed. The support trainee has a question about what Pending means.",
+      "grammar": "The SMS provider returns a message reference when it accepts a reminder. A trainee sees the status Pending next to a valid reference. Yesterday a request for an updated status failed even though the reference was still valid.",
       "grammarPrompts": [
-        "Politely ask what the mail service returns after it accepts a send.",
+        "Politely ask what the SMS provider returns when it accepts a reminder.",
         "Ask directly what Pending means while a message reference exists.",
         "Ask why the status request failed even though the reference was still valid.",
         "Politely ask for an example of a message status response."
+      ],
+      "listeningQuestions": [
+        "What can happen before the worker gets a reply, and how will it check before sending again?",
+        "What can the provider do before the worker receives a reply?",
+        "Why could a missed reply cause a duplicate reminder?",
+        "What will the worker record and check before a retry?"
+      ],
+      "transferPrompt": "Ask what a late reply from the mail provider means for the saved order.",
+      "wordIdeas": [
+        "Name a payment service run by another company.",
+        "Report that the app stopped waiting after five seconds.",
+        "Say which service sends appointment reminders.",
+        "Say whether the SMS provider is working now.",
+        "Ask someone to confirm the booking exists before retrying.",
+        "Highlight the risk of sending two reminders."
       ]
     }
   },
@@ -1568,16 +2207,40 @@
       "clue": "A second partner enters times in a different time zone, and the error names the right field but shows the wrong local time.",
       "implication": "Both partners send an offset with the timestamp, so the API can preserve that context in the message.",
       "plan": "We will test the same invalid order with two time zones before changing the text.",
-      "decision": "The API team must keep the current error field name for existing partners. Decide what information could be added safely.",
-      "result": "The error shows the local times for both partner samples and still names the end-time field.",
-      "handoff": "Write a partner update with the response behavior and one example they can check on their side.",
+      "decision": "A partner in another time zone sees the correct field name in a time validation error but the wrong local hour. Existing apps depend on that field name.",
+      "speakingQuestions": [
+        "What information would you add to the error while keeping its current field name?",
+        "How would you check the time shown to a partner in the second zone?"
+      ],
+      "result": "Both partners now receive an error that names the end time and displays the times in their own time zone. To reproduce the error, send a booking that starts at 10:00 and ends at 09:30 on the same date, with the same offset for both times.",
+      "handoff": "Tell partners what the error now shows. Give the sample times and ask them to check the field and local times in the reply.",
+      "writingRecipient": "the integration partners",
+      "writingPoints": [
+        "Describe which field the error names and whose local times appear.",
+        "Give the invalid start and end times and ask partners to compare them with the reply."
+      ],
       "transfer": "A meeting service rejects an end time before the start time. A partner in another time zone receives an unclear time in the error.",
-      "grammar": "The API returns both the order time and an error code. A partner’s first test failed because it showed local times without labels. Ask which value the partner should display to customers.",
+      "grammar": "The order API returns an order time, a time zone and an error code. In a partner’s first test the app displayed local times without zone names, so customers could not tell which time applied to them.",
       "grammarPrompts": [
         "Politely ask what value the API partner should show as the order time.",
         "Ask directly what the returned error code means.",
         "Ask why the partner’s first test failed with unlabelled local times.",
         "Politely ask for an example of a displayed time that includes its zone."
+      ],
+      "listeningQuestions": [
+        "What time is wrong in the partner’s error, and how will the team repeat the test?",
+        "What does the error identify correctly, and what does it display incorrectly?",
+        "What information do both partners include with their timestamps?",
+        "How many time zones will the team use for the same invalid order?"
+      ],
+      "transferPrompt": "Ask which time zone the error message uses for the rejected meeting.",
+      "wordIdeas": [
+        "Describe a message sent to book a meeting.",
+        "Describe the reply when the time is wrong.",
+        "Say which app displays the meeting time.",
+        "Explain that a meeting cannot end before it starts.",
+        "Suggest showing the time zone in the warning.",
+        "Ask the organiser to try again with the correct time."
       ]
     }
   },
@@ -1627,16 +2290,40 @@
       "clue": "A patient now gets the correct list after the conflict, but their selected doctor is reset.",
       "implication": "The page refresh is requesting the clinic's full list rather than the current doctor's slots.",
       "plan": "We will refresh using the same doctor and date as the original request.",
-      "decision": "An appointment may have filled while the user is choosing a new one. Decide what should happen if the new list has no options.",
-      "result": "The test keeps the doctor and shows the remaining slot. On a full day it asks the patient to choose another date.",
-      "handoff": "Write a QA update with both paths and the result you expect before confirmation.",
+      "decision": "A patient chooses a doctor, but another patient takes the selected time. The refreshed list clears the doctor selection. Sometimes the chosen doctor has no slots left.",
+      "speakingQuestions": [
+        "What should the form remember when it reloads the available times?",
+        "What choice would you offer if that doctor has no times left?"
+      ],
+      "result": "A patient tried to book a slot another person had just taken. The refreshed list kept the same doctor and showed one later slot. In a second test, no slots were left and the page offered another date. A confirmation should appear only after the server saves a booking.",
+      "handoff": "Write a QA note about the two outcomes after a booking conflict. State when it is safe to show confirmation.",
+      "writingRecipient": "the QA team",
+      "writingPoints": [
+        "Contrast the remaining-slot and full-day screens, including what happened to the doctor selection.",
+        "Explain what must happen on the server before the patient sees confirmation."
+      ],
       "transfer": "An event app returns a conflict for a reserved seat, but refreshing the list clears the user's chosen section.",
-      "grammar": "The refresh endpoint takes the original doctor and date. An earlier test failed after the refresh lost one of those values. A teammate needs to ask for an example conflict response.",
+      "grammar": "If another patient books the chosen slot first, the API sends a conflict response with a field called nextSlot. A refresh needs the original doctor and date. Yesterday the app kept the date but lost the doctor, and the refresh failed.",
       "grammarPrompts": [
         "Politely ask what the endpoint returns if another patient already took the slot.",
-        "Ask directly what one field in a conflict response means.",
-        "Ask why the earlier refresh failed after losing the doctor or date.",
+        "Ask directly what nextSlot means in the conflict response.",
+        "Ask why the refresh failed after the form lost the doctor.",
         "Politely ask for an example conflict response for a booking that was just taken."
+      ],
+      "listeningQuestions": [
+        "What selection gets lost after a conflict, and how will the team preserve it?",
+        "What is reset when the patient receives the updated list?",
+        "Which slots is the page requesting by mistake?",
+        "Which two choices will the refresh reuse?"
+      ],
+      "transferPrompt": "Ask why refreshing the seats clears the section the user chose.",
+      "wordIdeas": [
+        "State what the seat service promises to return.",
+        "Name the value that tells the user which seat was taken.",
+        "Say how the app represents a seat number.",
+        "Mention a ticket seller run by another company.",
+        "Report that the seat service did not answer in time.",
+        "Explain where the app checks seat availability."
       ]
     }
   },
@@ -1666,12 +2353,12 @@
         "detail": "The doctor's ID is available before the query runs."
       },
       {
-        "sentence": "She selects the start time and patient name because those are the only fields this view displays.",
+        "sentence": "The developer asks the database for just the start time and patient name, the only fields the dashboard displays.",
         "question": "Which fields does the revised dashboard query ask for?",
         "points": [
           "The start time and patient name."
         ],
-        "detail": "The query uses the ID to select the right rows without having to display it."
+        "detail": "The query still uses the doctor’s ID to select rows, but the dashboard does not need to display that ID."
       },
       {
         "sentence": "The dashboard still shows the same doctor’s appointments, but the server receives fourteen rows instead of six hundred.",
@@ -1686,16 +2373,40 @@
       "clue": "The new query shrank most responses, but a doctor with a full schedule still has a long list.",
       "implication": "Reception needs the earliest ones first during the morning rush.",
       "plan": "We will keep the doctor filter and add an explicit order by appointment time.",
-      "decision": "Two appointments can start at the same time. Decide what other value could make their order stable.",
-      "result": "The list now starts with the earliest appointment. The patient list stayed the same in the comparison.",
-      "handoff": "Tell the reviewer what was reduced and how to verify the order.",
+      "decision": "A doctor’s appointments are sorted by time. Two visits can start at the same time but each has its own appointment ID. Staff see the visits swap places when they reload the list.",
+      "speakingQuestions": [
+        "How would you order two visits with identical start times?",
+        "How would you check that the order stays the same across page loads?"
+      ],
+      "result": "The old query returned 600 appointments and the dashboard filtered them for one doctor. The new query returns only that doctor’s 14 appointments, with the same patients as before. The earliest appointment appears first. The team still needs to check the order of the whole list.",
+      "handoff": "Tell the reviewer how many rows the change saved and what stayed the same. Ask them to verify the appointment order on the dashboard.",
+      "writingRecipient": "the database reviewer",
+      "writingPoints": [
+        "Compare the old and new row counts and say whether the doctor’s patient list changed.",
+        "Ask the reviewer to check that appointment times run from earliest to latest."
+      ],
       "transfer": "A teacher's dashboard loads every student before it filters down to a single class.",
-      "grammar": "A dry run reads 60 appointment rows from the old endpoint and 8 from the new one. The filtered request is faster, but ordering adds work for the database.",
+      "grammar": "The original endpoint reads 60 appointment rows in 300 milliseconds. The new endpoint filters the results and reads 8 rows in 80 milliseconds. Sorting the filtered rows adds an extra step for the database.",
       "grammarPrompts": [
         "Compare how many rows the old and new endpoints read.",
-        "Compare the time the two requests need in this dry run.",
-        "Say which request is faster than the other.",
+        "Say which endpoint needs less time for the same appointment search.",
+        "Say which endpoint is faster than the other in this test.",
         "Explain how adding an ordering step makes the database work more demanding."
+      ],
+      "listeningQuestions": [
+        "What problem remains for a busy doctor, and how will the team order the results?",
+        "Which doctor still has a long list after the query change?",
+        "Which appointments does reception need first in the morning?",
+        "Which filter will stay, and what will determine the order?"
+      ],
+      "transferPrompt": "Loading one class needs 25 records instead of 500. Compare the records needed using “fewer”.",
+      "wordIdeas": [
+        "Ask for a list of students in one class.",
+        "Say what one student record represents.",
+        "Name the part of the table that stores class names.",
+        "Say how to exclude students from other classes.",
+        "Mention class size when choosing how much to load.",
+        "Compare two dashboards by the amount of data loaded."
       ]
     }
   },
@@ -1751,16 +2462,40 @@
       "clue": "Exact lookups are faster, but a second test that searches by part of an email still scans the table.",
       "implication": "The two screens ask different questions of the database.",
       "plan": "We will keep the exact-match index and collect timings for partial searches separately.",
-      "decision": "The search team can improve either exact search on a busy table or the partial search this week. Pick a priority and explain how you would measure it.",
-      "result": "The exact search stayed fast on a larger copy. Partial search remains slower and gets its own ticket.",
-      "handoff": "Write a handover that states where the index helps and what evidence is needed for the other search.",
+      "decision": "An email index speeds up exact searches. Searching for only part of an address still scans the full table. The team can optimise either exact search under load or partial search this week.",
+      "speakingQuestions": [
+        "Pick a priority for the search team. What assumption are you making about how people search?",
+        "How would you compare the search speed before and after that change?"
+      ],
+      "result": "An exact email lookup fell from 500 ms to 50 ms after the team added an index. Exact matches also stayed fast on a larger test table. Looking up only part of an address still scans the table. The team has no timings for that search on the larger table.",
+      "handoff": "Write a handover for the new partial-search ticket. Explain which lookup improved and ask for the missing performance measurement.",
+      "writingRecipient": "the search team",
+      "writingPoints": [
+        "Report the exact lookup times before and after the index.",
+        "Explain how partial search differs and request its timing on the larger table."
+      ],
       "transfer": "An order lookup speeds up when users enter the full number. Searches by a fragment still take longer.",
-      "grammar": "An exact search finishes in 50 milliseconds with the new index. Partial search still reads more rows and uses more CPU. The index also needs extra storage.",
+      "grammar": "With the index, an exact search reads 1 row in 50 milliseconds and uses 2 seconds of CPU time per 100 searches. A partial search reads 40 rows in 120 milliseconds and uses 5 seconds of CPU time per 100 searches. The index also takes up space and needs regular updates.",
       "grammarPrompts": [
         "Compare how many rows exact and partial searches read.",
         "Say which search uses less CPU after the index was added.",
         "Compare the speed of the exact search with the partial search.",
-        "Describe how the index makes storage management more demanding."
+        "Describe why storing and updating the new index makes storage management more demanding."
+      ],
+      "listeningQuestions": [
+        "Which search still scans the table, and how will the team measure it?",
+        "What happens when the second test uses only part of an email address?",
+        "Why should the team treat the two screens as different searches?",
+        "Which index will stay, and which timings will the team collect separately?"
+      ],
+      "transferPrompt": "A full number search examines one row and a fragment search examines 80. Compare them using “fewer”.",
+      "wordIdeas": [
+        "Suggest speeding up an order search.",
+        "Explain why looking at every row takes time.",
+        "Describe finding an order by its number.",
+        "Mention the space an extra index needs.",
+        "Consider the cost of updating an index.",
+        "Compare two searches by speed."
       ]
     }
   },
@@ -1810,16 +2545,40 @@
       "clue": "The concurrent test works, but a failed payment can leave the reservation waiting for a timeout.",
       "implication": "The booking team has to decide when that slot should become available again.",
       "plan": "We will keep the locking test and add a test in which a payment fails after reservation.",
-      "decision": "A payment may still confirm after a delay. Decide what evidence the server should check before releasing the slot.",
-      "result": "A canceled payment now releases the slot. A delayed confirmation still keeps it reserved until the payment service answers.",
-      "handoff": "Write the test result for QA and identify the case that needs a separate timeout rule.",
+      "decision": "An unpaid reservation holds a slot. A delayed confirmation can arrive even after the payment screen reports a timeout. Two patients must never get the same slot.",
+      "speakingQuestions": [
+        "What would you check before making that slot available again?",
+        "How would you test a payment confirmation arriving just as the hold expires?"
+      ],
+      "result": "In the first test, the payment service confirmed a cancellation and the slot became available again. In the second, the reply was late and the slot stayed reserved until it arrived. The team has not set a time limit for a payment service that never replies.",
+      "handoff": "Summarize the cancellation and delayed reply tests for QA. Identify the situation that still needs a timeout rule.",
+      "writingRecipient": "the QA team",
+      "writingPoints": [
+        "Compare when each test released or kept the slot.",
+        "Explain which missing reply leaves the team without a rule for releasing the reservation."
+      ],
       "transfer": "Two users try to reserve one rental bike. A failed card payment should eventually free the bike without allowing a double booking.",
-      "grammar": "The new transaction checks a single slot instead of scanning the whole list. It reads fewer rows and is quicker when there is one request, but it may wait longer when a second request holds the lock.",
+      "grammar": "With one request, a full scan reads 50 rows in 100 milliseconds. A single-slot check reads 1 row in 10 milliseconds. If another request holds the lock, the single-slot check takes between 10 and 200 milliseconds.",
       "grammarPrompts": [
         "Compare the row count for a single-slot check and a full scan.",
         "Say which approach takes less time with one request.",
         "Say which check is faster when there is no other request.",
-        "Explain how a second request holding the lock can make timing more variable."
+        "Use “more variable” to compare waiting times with and without a competing request."
+      ],
+      "listeningQuestions": [
+        "What happens to a reservation after a payment failure, and what test will the team add?",
+        "What can the reservation end up waiting for?",
+        "What decision must the booking team make about the slot?",
+        "At what point will the new test make the payment fail?"
+      ],
+      "transferPrompt": "One bike reservation check takes two requests and a combined check takes one. Compare the counts using “fewer”.",
+      "wordIdeas": [
+        "Group payment and reservation updates together.",
+        "Explain how to stop another user changing a booking.",
+        "Describe a rule against double bookings.",
+        "Ask to book a rental bike.",
+        "Consider a failed card payment.",
+        "Compare two booking methods by waiting time."
       ]
     }
   },
@@ -1869,16 +2628,40 @@
       "clue": "The two-query version works, but a patient with no appointments now disappears from the response.",
       "implication": "The application builds the response from the appointment groups and misses people with no group.",
       "plan": "We will keep the patient list as the starting point and test the empty case.",
-      "decision": "The dashboard also needs to show people with a canceled appointment. Pick data for a test that separates those cases.",
-      "result": "The new test keeps all fifty patients. Patients with no appointments get an empty list, and the query count remains two.",
-      "handoff": "Tell the reviewer which edge case changed and what was measured on the original page.",
+      "decision": "The new dashboard loads all visits in one batch. It drops patients with no visits. People with only cancelled visits must also remain visible.",
+      "speakingQuestions": [
+        "Which two patient records would you create to test the difference?",
+        "How should the dashboard distinguish those patients?"
+      ],
+      "result": "The first version of the dashboard with two database requests left out people without appointments. The revised page uses the same two requests. It shows all 50 patients and gives those without appointments an empty list.",
+      "handoff": "Explain the missing-patient fix to the reviewer. Compare the patient results and the number of database requests before and after the fix.",
+      "writingRecipient": "the dashboard reviewer",
+      "writingPoints": [
+        "Describe how the revised dashboard represents a patient with no appointments.",
+        "Report the total patient count and compare the request counts."
+      ],
       "transfer": "A list of courses loads teachers in one batch. Courses without a teacher disappear from the new response.",
-      "grammar": "The older dashboard made a request for every patient. The revised dashboard sends one request for a page of patients and appointments. It uses more memory while building the response.",
+      "grammar": "For a page of ten patients, the old dashboard sends ten requests and uses 8 MB of memory. The new one sends one request but needs 16 MB to hold the whole page while building its reply. The team has not tested a slow network yet.",
       "grammarPrompts": [
         "Compare how many requests the old and new dashboards send.",
         "Say which dashboard uses less memory while its response is being built.",
         "Compare how quickly the two versions might load on a slow network, and mark your prediction.",
-        "Say how gathering a page of appointments makes memory use more demanding."
+        "Compare the memory demands of gathering a whole page with loading one patient at a time."
+      ],
+      "listeningQuestions": [
+        "Who is missing from the new response, and how will the team change the way it is built?",
+        "Which patients disappeared after the switch to two queries?",
+        "Why do patients with no group get left out?",
+        "Which list will the team use as its starting point?"
+      ],
+      "transferPrompt": "Loading teachers separately takes 20 requests and a batch takes one. Compare them using “fewer”.",
+      "wordIdeas": [
+        "Group several teacher lookups together.",
+        "Explain how courses and teachers are linked.",
+        "Mention the cost of contacting the database again.",
+        "Say where to get the teachers for a class.",
+        "Consider courses with no teacher.",
+        "Compare the two approaches by request count."
       ]
     }
   },
@@ -1929,16 +2712,40 @@
       "clue": "The cursor works when an appointment is added, but the export rules do not say what happens to edits made during export.",
       "implication": "A changed timestamp could move a record to a new position.",
       "plan": "We will treat the current export as a live list and ask product whether the finance export needs a snapshot.",
-      "decision": "Finance expects a fixed report, while reception prefers the newest records. Explain which guarantee each user should see.",
-      "result": "Reception accepted the live list, and finance asked for a separate export based on fixed data.",
-      "handoff": "Write an API note describing the live cursor guarantee and the decision about finance exports.",
+      "decision": "During a long appointment export, reception can still change records. Finance expects a fixed report for a specific moment, while reception prefers the newest records.",
+      "speakingQuestions": [
+        "Which version of an edited record should each team see?",
+        "How would you explain to Finance when the report stopped accepting changes?"
+      ],
+      "result": "Reception accepted a live list. The cursor continues after the last appointment time and ID, so two appointments at the same time appear once each in the test. Records can still move if their times change. Finance requested a separate export that freezes the data at the start. It is not available yet.",
+      "handoff": "Write an API note describing what reception can rely on, what an edit can change and what finance has requested.",
+      "writingRecipient": "the API users in reception and finance",
+      "writingPoints": [
+        "Explain how the live cursor handles equal times and why an edit can move a record.",
+        "Describe the fixed export finance needs and make its current status clear."
+      ],
       "transfer": "An inventory export reads records page by page. A product changes its sort position during the export.",
-      "grammar": "The live export reads one page at a time. A fixed snapshot starts with extra preparation, but it can finish with fewer duplicate reads when records change.",
+      "grammar": "During yesterday’s edits the live export repeated 12 reads and spent 6 seconds on them. A fixed snapshot repeated 2 reads in 1 second but took 2 seconds to prepare a copy of the data. The live export required no preparation. All other steps took the same time.",
       "grammarPrompts": [
         "Compare how many repeated reads a live export and a fixed snapshot may need.",
         "Say which export can spend less time rereading changed records.",
-        "Say which export you expect to finish faster when appointments keep changing.",
+        "Compare the total speed of the two exports in this test. Include preparation time in your comparison.",
         "Describe how taking a snapshot makes startup more involved."
+      ],
+      "listeningQuestions": [
+        "Which change during an export is still unclear, and what question will the team take to product?",
+        "What change works with the cursor, and what sort of change has no rule yet?",
+        "How could a new timestamp affect a record’s position?",
+        "Which export may need a snapshot instead of a live list?"
+      ],
+      "transferPrompt": "An export reads 100 records per page and another reads 20. Compare page sizes using “fewer”.",
+      "wordIdeas": [
+        "Explain how to split a product list into pages.",
+        "Mention a marker for where to continue reading.",
+        "Say how many records to skip for the next page.",
+        "Explain why the order of products should stay the same.",
+        "Consider changes during the export.",
+        "Compare two page sizes by memory use."
       ]
     }
   },
@@ -1982,16 +2789,40 @@
       "clue": "The new page order is stable, but a truncated cursor pasted by support returns an empty file.",
       "implication": "The service treats an unreadable cursor like a valid position with no later records.",
       "plan": "We will return a clear invalid-cursor message and give support a clean way to start again.",
-      "decision": "A long export is running in a scheduled job. Decide when the job should retry a cursor and when it should stop.",
-      "result": "A corrupted cursor now stops the job with a clear message. A valid final cursor still finishes the export normally.",
-      "handoff": "Document how operators can tell the two outcomes apart.",
+      "decision": "The export job saves a cursor after each page. A broken cursor returns an empty file, while a temporary network failure interrupts a valid download. Staff need to know if a file is complete.",
+      "speakingQuestions": [
+        "Which failure would you retry and which would you report immediately? Why?",
+        "How would the operator recognise a complete but genuinely empty export?"
+      ],
+      "result": "A damaged cursor now stops the export with the message “Invalid cursor”. Operators should restart the export without the damaged cursor. With a valid cursor at the end of the data, the job returns no more rows and marks the export complete.",
+      "handoff": "Write a troubleshooting note. Tell operators how to recognize an invalid cursor, how to recover and when an empty result means the export is complete.",
+      "writingRecipient": "the export operators",
+      "writingPoints": [
+        "Give the error message and the restart step for a damaged cursor.",
+        "Describe the normal final result and whether a restart is needed."
+      ],
       "transfer": "A document export resumes from a saved token. An unreadable token currently looks like a successful empty export.",
-      "grammar": "Restarting after an invalid token reads pages the job already collected. Resuming with a valid token reads fewer pages and takes less time, while token validation needs more bookkeeping.",
+      "grammar": "After an interrupted export, starting over reads 12 pages in 60 seconds. A valid token lets the job resume and read just 3 pages in 15 seconds. To validate tokens, the team now records each token’s expiry date.",
       "grammarPrompts": [
         "Compare how many pages the job reads by restarting or resuming.",
-        "Say which route takes less time.",
-        "Say whether resuming is faster than starting over in this case.",
+        "Say which approach spends less time on the export.",
+        "Compare the speed of resuming with a valid token and restarting after the interruption.",
         "Describe how token validation makes bookkeeping more involved."
+      ],
+      "listeningQuestions": [
+        "What happens with a damaged cursor, and how will the service help support recover?",
+        "What did support paste to get an empty file?",
+        "How does the service interpret a cursor it cannot read?",
+        "What will support see and be able to do after the change?"
+      ],
+      "transferPrompt": "Starting over reads 50 pages and resuming with a valid token reads five. Compare them using “fewer”.",
+      "wordIdeas": [
+        "Ask the database for the next documents.",
+        "Explain what one record in the export contains.",
+        "Name the part of the table that stores a document ID.",
+        "Group documents before sending them.",
+        "Explain which documents belong to the same folder.",
+        "Mention the extra request needed to resume a download."
       ]
     }
   },
@@ -2016,7 +2847,7 @@
         "detail": "The order of those fields matters for how this particular query searches."
       },
       {
-        "sentence": "She compares the query plan for a busy doctor with the plan for a doctor who has only one appointment.",
+        "sentence": "The engineer compares the query plan for a busy doctor with the plan for a doctor who has only one appointment.",
         "question": "What two cases does the engineer examine?",
         "points": [
           "A busy doctor and a doctor with one appointment."
@@ -2036,16 +2867,40 @@
       "clue": "The extra index improved the read, but a batch import took longer after it was added.",
       "implication": "During the import, every new appointment also updates the extra index.",
       "plan": "We will compare peak import time with the clinic's morning search delay before deciding whether to keep it.",
-      "decision": "The slow import overlaps with morning reception work. Explain which measurements would tell you whether the trade-off is acceptable.",
-      "result": "The team moved the import out of opening hours. Searches stayed fast and the nightly batch still finished before morning.",
-      "handoff": "Write the recommendation with the two timings the team should keep watching.",
+      "decision": "A new index makes schedule searches faster but slows the import that runs while reception opens. Both tasks use the same database.",
+      "speakingQuestions": [
+        "What would you measure during the overlap to decide whether to keep the index?",
+        "What result would make you move the import to a different time?"
+      ],
+      "result": "The extra index made morning searches faster but slowed the appointment import. The team moved the import to the night shift. Searches are still quick when reception opens, and the import now finishes before then. Both results need monitoring as the clinic grows.",
+      "handoff": "Recommend whether to keep the current schedule. Support your choice with the results and name the two timings to monitor.",
+      "writingRecipient": "the database team",
+      "writingPoints": [
+        "Explain the effect of moving the slower import to the night shift.",
+        "Name the morning search time and the import finish time as measures to track."
+      ],
       "transfer": "A store adds an index to speed up order searches. Its nightly order import is now slower.",
-      "grammar": "One test environment has the new index and one does not. Searches read fewer rows with the index, but bulk imports take longer and use more storage.",
+      "grammar": "With the new index a search reads 4 rows in 20 milliseconds. Without it the same search reads 80 rows in 90 milliseconds. The index uses extra storage. Bulk imports take longer because each new row also requires an index update.",
       "grammarPrompts": [
-        "Compare how many rows search reads with and without the index.",
+        "Compare the number of rows the search reads with and without the index.",
         "Say which environment uses less storage.",
         "Say where search is faster.",
         "Say why maintaining the index makes bulk imports more demanding."
+      ],
+      "listeningQuestions": [
+        "What became slower after the index was added, and how will the team decide whether to keep it?",
+        "Which operation improved, and which one took longer?",
+        "What extra work happens each time the import adds an appointment?",
+        "Which two delays will the team compare?"
+      ],
+      "transferPrompt": "A search reads eight rows with the index and 800 without it. Compare them using “fewer”.",
+      "wordIdeas": [
+        "Suggest a faster search by order number.",
+        "Describe reading all the orders in a table.",
+        "Ask how long it takes to find an order.",
+        "Describe splitting search results into pages.",
+        "Mention a marker for the last order shown.",
+        "Explain how to skip the first ten results."
       ]
     }
   },
@@ -2096,16 +2951,40 @@
       "clue": "The slot is cleared when the day changes, but the Confirm button stays enabled during loading.",
       "implication": "A patient could submit before the new day has a selected time.",
       "plan": "We will require a valid selection before enabling Confirm.",
-      "decision": "The slowest phone may show the loading state for several seconds. Decide what the patient should see while they wait.",
-      "result": "The button stays disabled during loading and works after the patient selects a slot on Wednesday.",
-      "handoff": "Send QA the expected sequence of states and one error case to try next.",
+      "decision": "Changing the day clears the selected time. While new times load on a slow phone, patients can still press Confirm without a valid selection.",
+      "speakingQuestions": [
+        "What should the button and the list show while the patient waits?",
+        "When should the form let the patient confirm again?"
+      ],
+      "result": "Switching from Tuesday to Wednesday removed the old selection. Confirm stayed disabled while Wednesday’s slots loaded and became available after the patient chose a new slot. The team has yet to test a failed load. In that case, Confirm should stay disabled.",
+      "handoff": "Send QA the sequence of events after a date change. Ask for a failed-load test and say how Confirm should behave.",
+      "writingRecipient": "the booking QA team",
+      "writingPoints": [
+        "Describe the old selection and button state during loading and after a new selection.",
+        "Ask QA to simulate a failed load and say whether Confirm should be available."
+      ],
       "transfer": "A travel form clears the seat when a traveler changes trains, but the purchase button remains active during loading.",
-      "grammar": "The selection panel is loading a new list right now. It normally enables Confirm after a valid slot is selected. QA is checking what happens on a slow phone.",
+      "grammar": "The selection panel is loading a list of appointment times right now. Confirm stays disabled until a valid slot is selected. QA is checking that the button stays disabled during loading on a slow phone. Choosing a valid slot also shows the appointment time under the button.",
       "grammarPrompts": [
         "Tell your teammate what the selection panel is loading right now.",
         "Say when the panel normally enables Confirm.",
         "As QA, say what you are checking on a slow phone.",
-        "Say what happens after somebody chooses a valid slot."
+        "Say where the panel normally shows the time after a valid slot is chosen."
+      ],
+      "listeningQuestions": [
+        "What can still go wrong when a patient changes days, and what rule will control Confirm?",
+        "What happens to the slot and the button while the new day loads?",
+        "What could the patient submit too early?",
+        "When should the Confirm button become available?"
+      ],
+      "transferPrompt": "Imagine you are testing the purchase button now. Say what you are checking while the seats load.",
+      "wordIdeas": [
+        "Describe how a form remembers a seat.",
+        "Name the part that draws the seat map.",
+        "Say where to show the new train number.",
+        "Describe the seat the passenger chose.",
+        "Explain how to remember the current train.",
+        "Say what to do about missing seats."
       ]
     }
   },
@@ -2155,16 +3034,40 @@
       "clue": "The resize count is right, but a notification listener keeps changing the dashboard after it closes.",
       "implication": "That listener belongs to a separate panel that does not use the dashboard's cleanup.",
       "plan": "We will give the panel its own cleanup and verify it stops after closing.",
-      "decision": "The main dashboard still needs notifications while the panel is closed. Decide how to test the two lifetimes.",
-      "result": "Closing the panel now stops its updates. The dashboard still receives its own notification once.",
-      "handoff": "Explain the two listener lifetimes in a PR note and state how to test them.",
+      "decision": "A notification panel still updates after closing. The dashboard behind it needs to keep receiving notifications even when that panel is closed.",
+      "speakingQuestions": [
+        "What would you do to test the panel and the dashboard separately?",
+        "What should update if a message arrives after you close the panel?"
+      ],
+      "result": "The dashboard and its side panel each listen for notifications. In a test, the reviewer closed only the panel and sent one notification. The dashboard updated once and the closed panel did nothing. Closing a panel should end only its own subscription.",
+      "handoff": "Explain which listener stops when the panel closes. Give the reviewer the steps and expected results for repeating the test.",
+      "writingRecipient": "the pull request reviewer",
+      "writingPoints": [
+        "Tell the reviewer which part to close and when to send a notification.",
+        "Compare how many updates the panel and dashboard should receive."
+      ],
       "transfer": "A chart page removes its mouse listener on close, but a side panel still updates after it has been dismissed.",
-      "grammar": "A tester is closing the panel while the dashboard is still receiving notifications. The panel normally unsubscribes when it closes. The dashboard uses a separate subscription.",
+      "grammar": "A tester is closing the appointment panel while notifications arrive. The panel normally cancels its own subscription when it closes. The dashboard has a separate subscription and still receives notifications. QA is checking that only the dashboard gets the next notification.",
       "grammarPrompts": [
         "Say what the tester is doing while notifications are still arriving.",
         "Describe what the panel normally does when it closes.",
         "As the testers, say what you are checking about the two subscriptions.",
         "Say what happens to the dashboard’s separate subscription when the panel closes."
+      ],
+      "listeningQuestions": [
+        "What still changes after the dashboard closes, and how will the team stop it?",
+        "Which listener still updates the closed dashboard?",
+        "Why does the dashboard’s cleanup miss that listener?",
+        "Which part needs its own cleanup, and when will the team check it?"
+      ],
+      "transferPrompt": "Imagine a teammate is investigating the closed panel now. Say what they are looking for.",
+      "wordIdeas": [
+        "Mention what happens when a user moves a mouse.",
+        "Say what receives a click on the chart.",
+        "Describe a function that runs after a click.",
+        "Explain what to remove when a panel closes.",
+        "Say how to remember open panels.",
+        "Suggest handling an update to a closed panel."
       ]
     }
   },
@@ -2214,16 +3117,40 @@
       "clue": "The request count is lower, but pressing Enter still waits for the timer.",
       "implication": "Some users expect an explicit submit to search immediately.",
       "plan": "We will execute the search on Enter and cancel the pending timer.",
-      "decision": "A user may press Enter just as the timer fires. Decide which request count to check for that case.",
-      "result": "Enter now sends the request immediately. In the near-simultaneous test, only one request appeared in the log.",
-      "handoff": "Write a release note with what changed for typing, pausing and pressing Enter.",
+      "decision": "The search box sends a request after a short pause. Pressing Enter should search immediately. A user presses Enter just as the delay ends.",
+      "speakingQuestions": [
+        "How many requests should the app send for that final search, and why?",
+        "How would you reproduce the timing and check the number of requests?"
+      ],
+      "result": "Fast typing no longer sends a search for every letter. A short pause runs one search for whatever is in the field. Pressing Enter sends the search immediately and cancels the timer. In a test, pressing Enter just as the timer ran out produced a single request.",
+      "handoff": "Write a release note explaining when a search starts as users type, pause or press Enter. Include the result of the timing test.",
+      "writingRecipient": "the search page users",
+      "writingPoints": [
+        "Explain how a pause differs from pressing Enter while typing.",
+        "Report the number of searches when the tester pressed Enter just as the timer ran out."
+      ],
       "transfer": "A search form waits after typing. A user presses Search and still has to wait for the timer.",
-      "grammar": "The browser is waiting on its search timer. The form normally delays typing requests, but each deliberate submit runs immediately. A tester is counting requests while pressing Enter.",
+      "grammar": "The browser is waiting for the search timer. Normally the form waits half a second after the last keystroke before sending a request. Pressing Enter cancels the timer and starts the search immediately. QA is counting the requests sent after each press of Enter.",
       "grammarPrompts": [
         "Say what the browser is waiting for now.",
         "Describe how the form usually handles typing before it sends a request.",
         "As QA, say what you are counting while pressing Enter.",
         "Say what normally happens when somebody submits the search deliberately."
+      ],
+      "listeningQuestions": [
+        "What delay remains when someone presses Enter, and how will the team remove it?",
+        "Which action still has to wait for the timer?",
+        "What do users expect when they submit a search themselves?",
+        "What will happen to the search and the pending timer on Enter?"
+      ],
+      "transferPrompt": "A tester is pressing Search during the delay now. Say what they are checking.",
+      "wordIdeas": [
+        "Propose waiting until typing stops.",
+        "Explain what happens after one key press.",
+        "Ask for results for a product name.",
+        "Describe a request the app can skip.",
+        "Mention remembering the last search term.",
+        "Explain how to handle an early click."
       ]
     }
   },
@@ -2267,16 +3194,40 @@
       "clue": "A late response no longer overwrites the results, but an old error can still replace them.",
       "implication": "The success handler checks request numbers. The error handler updates the screen without the same check.",
       "plan": "We will ignore errors from old requests and keep showing errors for the active search.",
-      "decision": "Sometimes the current search really fails. Decide how to prove the fix does not hide that error.",
-      "result": "The old failure leaves Anna's results visible. A network failure for the latest request still shows the retry message.",
-      "handoff": "Write a QA note for both failure paths and their expected screen state.",
+      "decision": "A user types Ann and then Anna. The results for Anna appear first. A delayed error for Ann can still replace them. Genuine errors for the current search must stay visible.",
+      "speakingQuestions": [
+        "What should the screen do with the late error for Ann?",
+        "How would you check that a failure of the Anna search still reaches the user?"
+      ],
+      "result": "A tester searched for Ann and then Anna. Anna’s results appeared first. When the older request for Ann failed, the screen kept showing Anna’s results. In a separate test, the latest request failed and the page offered a retry.",
+      "handoff": "Give QA two search tests. Specify which request fails in each test and what should remain visible or appear on screen.",
+      "writingRecipient": "the search QA team",
+      "writingPoints": [
+        "Describe the order of the Ann and Anna searches and the result of the older failure.",
+        "Explain what the user should see when the latest search fails."
+      ],
       "transfer": "A product search ignores old successful replies, but a late failed request still wipes the current results.",
-      "grammar": "QA is making the server answer two searches in reverse order. The search page normally displays an error only for its active request.",
+      "grammar": "QA is forcing the server to answer two searches in reverse order. The team is comparing the first search’s late error with the current request ID. The page normally ignores errors from older requests and displays a warning when the active request fails.",
       "grammarPrompts": [
         "Say what QA is making the server do right now.",
-        "Say when the page normally displays a search error.",
+        "Say what the page normally does with an older search error.",
         "As QA, say which search response you are comparing with the active request.",
         "Say what the page normally does when the active search fails."
+      ],
+      "listeningQuestions": [
+        "Which late reply can still hide current results, and what rule will the team apply?",
+        "What can replace the results even after the team fixed late successes?",
+        "Which handler checks request numbers, and which one skips that check?",
+        "Which errors should be ignored, and which should stay visible?"
+      ],
+      "transferPrompt": "You are comparing the old failure and the latest results. Say what you are investigating now.",
+      "wordIdeas": [
+        "Describe search results that are out of date.",
+        "Ask which request was sent last.",
+        "Say what a fresh reply should do to the old list.",
+        "Tell the app to skip an old error.",
+        "Suggest recording the current request ID.",
+        "Explain how to handle a slow reply."
       ]
     }
   },
@@ -2312,7 +3263,7 @@
         "detail": "The snapshot shows which chain of objects still reaches the old screen."
       },
       {
-        "sentence": "She adds cleanup when the dashboard closes so the application releases the listener and the objects that only it could reach.",
+        "sentence": "The developer adds cleanup when the dashboard closes so the app releases the event listener and the objects that only it could reach.",
         "question": "What does closing the dashboard now release?",
         "points": [
           "The event listener and the objects reachable only through it."
@@ -2332,16 +3283,40 @@
       "clue": "The listener is gone, but a timer keeps one dashboard in memory when it closes during a refresh.",
       "implication": "The timer was added in a different part of the screen, so listener cleanup does not cancel it.",
       "plan": "We will cancel the timer on close and inspect another snapshot after opening and closing the screen rapidly.",
-      "decision": "A refresh may already be running when the page closes. Decide which observable update should stop.",
-      "result": "Closing during a refresh leaves no retained dashboard in the snapshot. A different widget still needs a memory check.",
-      "handoff": "Summarize the confirmed cleanup and give the team a concrete check for that widget.",
+      "decision": "The dashboard removes its listener on close, but a refresh timer can keep the old screen in memory. A request may already be running when the user leaves.",
+      "speakingQuestions": [
+        "What should happen to the timer when the dashboard closes?",
+        "How would you verify that a delayed response cannot update the closed screen?"
+      ],
+      "result": "The team now cancels the dashboard timer when the page closes. A memory snapshot taken after closing the dashboard during a refresh showed no copy of the closed dashboard. The appointment widget uses a separate timer and has not had this test.",
+      "handoff": "Report the dashboard result and ask the team to repeat the memory check on the appointment widget. Explain what to look for in the snapshot.",
+      "writingRecipient": "the dashboard team",
+      "writingPoints": [
+        "Name the timer change and the evidence from the dashboard snapshot.",
+        "Ask the team to close the widget during refresh and check for a retained copy."
+      ],
       "transfer": "A messaging view removes its listener, but a pending timer still holds the closed screen in memory.",
-      "grammar": "The profiler is recording snapshots as the tester opens and closes the screen. A timer normally starts when the screen opens. Cleanup should cancel it when the screen closes.",
+      "grammar": "The profiler is recording memory snapshots as a tester opens and closes the screen. Opening the screen normally starts a timer. Closing it cancels that timer. The testers are checking whether the closed screen still takes up memory.",
       "grammarPrompts": [
         "Say what the profiler is recording during the test.",
         "Say when the timer normally starts.",
         "As the testing team, say what you are investigating while opening and closing the screen.",
         "Describe what cleanup normally does as the screen closes."
+      ],
+      "listeningQuestions": [
+        "What keeps a closed dashboard in memory, and how will the team check its fix?",
+        "When does closing the dashboard leave it in memory?",
+        "Why does removing the listener leave the timer running?",
+        "What will the team cancel, and when will it inspect another snapshot?"
+      ],
+      "transferPrompt": "Your team is examining the timer now. Describe what the team is checking about the closed screen.",
+      "wordIdeas": [
+        "Report a rise in usage after closing a chat.",
+        "Say why a timer might keep an old screen alive.",
+        "Explain when an app can free unused data.",
+        "Describe where unused objects can build up.",
+        "Mention a way to count active timers.",
+        "Suggest handling a timer after closing the view."
       ]
     }
   },
@@ -2386,16 +3361,40 @@
       "clue": "A fast switch from pediatrics to physiotherapy and back sometimes shows the physiotherapy list last.",
       "implication": "The response for the middle choice can arrive after the response for the final one.",
       "plan": "We will tie the returned list to the department that was requested and test out-of-order replies.",
-      "decision": "Opening the form with a saved department must still load the right list. Pick a refresh case to test with the fast switches.",
-      "result": "The last selection now determines the list. A saved department also shows its own specialists after reload.",
-      "handoff": "Tell the clinic how to reproduce the previous problem and what now stays consistent.",
+      "decision": "Users quickly switch from paediatrics to physiotherapy and back. A late reply can show the wrong doctors. Reopening the form should also load the saved department.",
+      "speakingQuestions": [
+        "Which doctors should be visible after those switches, and why?",
+        "What would you expect after saving that department and reopening the form?"
+      ],
+      "result": "The old form could show physiotherapists after a quick switch from pediatrics to physiotherapy and back. In the new test, the form kept showing pediatricians even when the physiotherapy reply arrived last. Reloading with a saved department also showed that department’s specialists.",
+      "handoff": "Tell reception how to repeat the quick switch. Describe the correct specialist list after the switch and after reloading a saved department.",
+      "writingRecipient": "the clinic reception team",
+      "writingPoints": [
+        "Give the sequence of department choices and the expected list after a late reply.",
+        "State which specialists should appear after the saved department reloads."
+      ],
       "transfer": "A shop form changes its product list when a user switches category. A late response can still show the previous category.",
-      "grammar": "The tester is changing the selected department twice in one second. The form normally requests a new list after each change.",
+      "grammar": "The tester is changing the selected department twice in one second. After each change the form normally requests a list of specialists for that department. It also clears the old specialist selection. QA is checking whether a late reply can bring back the first list.",
       "grammarPrompts": [
         "Say what the tester is changing twice in one second.",
         "Say what the form usually requests when the department changes.",
         "As QA, describe the behaviour you are checking during quick department changes.",
-        "Say what the form normally does after a single department change."
+        "Say what normally happens to the previous specialist selection after a department change."
+      ],
+      "listeningQuestions": [
+        "Which list can appear after a quick switch between departments, and how will the team test the fix?",
+        "Which department can show up after the user has returned to pediatrics?",
+        "How can the order of the replies cause the wrong list to appear?",
+        "What will the returned list be matched to, and what reply order will the team test?"
+      ],
+      "transferPrompt": "A teammate is switching categories quickly. Tell the team what they are testing now.",
+      "wordIdeas": [
+        "Describe the current product category.",
+        "Name the part that shows the product list.",
+        "Say what to show while products load.",
+        "Explain why the earlier list is out of date.",
+        "Tell the team which response to trust.",
+        "Say what to do with old product details."
       ]
     }
   },
@@ -2447,16 +3446,40 @@
       "clue": "The two fixes work while typing, but clearing the field leaves the previous list visible.",
       "implication": "An empty search starts no new request, so the old list is never replaced.",
       "plan": "We will clear the list immediately and invalidate pending searches when the field is empty.",
-      "decision": "The nurse may clear the field while a request is running. Decide how to check both the empty list and the delayed response.",
-      "result": "The results clear immediately and a delayed reply does not bring them back.",
-      "handoff": "Write the directory update with expected behavior while typing, waiting and clearing the field.",
+      "decision": "A nurse clears a search while its request is still running. The field becomes empty but the old results remain visible. A late response may arrive a moment later.",
+      "speakingQuestions": [
+        "What should the list show as soon as the nurse clears the field?",
+        "How would you check that the old results stay out after the reply arrives?"
+      ],
+      "result": "Typing several letters quickly now starts one search after a pause. The directory shows results for the latest name even if an older search finishes later. Clearing the field immediately removes the list. In the test, a reply that arrived after the field was cleared left the list empty.",
+      "handoff": "Write a directory update for nurses. Explain what happens while they type, when results arrive out of order and when they clear the field before a reply arrives.",
+      "writingRecipient": "the nurses using the directory",
+      "writingPoints": [
+        "Explain when a search starts and which name the results should match.",
+        "Describe the list immediately after clearing the field and after a late reply."
+      ],
       "transfer": "A search box reduces requests as users type. Clearing it displays the last search again when an old request finishes.",
-      "grammar": "The network panel is still showing a request for the old search. The search box normally clears its results when the user erases the last character.",
+      "grammar": "The network panel is showing a request for the previous search. Erasing the last character normally clears the results. The page ignores a reply if the search box is empty. QA is checking whether a slow reply can bring back the old results.",
       "grammarPrompts": [
         "Say what the network panel is showing at this moment.",
         "Say what the search box normally does when all text is erased.",
         "As QA, say what you are checking about the old request and the cleared field.",
-        "Say what normally happens to the results after the last character is erased."
+        "Say what the page normally does with a reply that reaches an empty search box."
+      ],
+      "listeningQuestions": [
+        "What still appears after the search field is cleared, and how will the team change that?",
+        "Which action leaves the previous list on screen?",
+        "Why does the app get no new reply to replace that list?",
+        "What will the app do with both visible results and pending searches?"
+      ],
+      "transferPrompt": "You are clearing the box during a request. Say what you are checking now.",
+      "wordIdeas": [
+        "Describe a click on the clear button.",
+        "Say what receives changes to the search box.",
+        "Explain when the search function runs.",
+        "Mention how old results occupy space.",
+        "Say why keeping every reply is costly.",
+        "Explain when to free the old list."
       ]
     }
   }

@@ -1,7 +1,9 @@
+import {recallIcon} from '../../../../shared/recall-design.mjs';
 import type {LunaOptions} from '../../../../shared/luna-chat';
 import {installContextTranslator,renderTranslatorTools} from './translator-view';
 import {enhanceEnglishAnswers} from './answer-enhancements';
 import {EnglishLunaChat} from './luna-chat';
+import {enterEnglish,showTaskChange,showResults,dismissToast} from '../../motion';
 import type {EnglishView,EnglishChoice,EnglishSpeechRequest,EnglishSpeechAudio,EnglishLanguageReport} from './types';
 import {waitForEnglishVoice} from './speech-voices';
 import {renderSharedAISettings,getListeningRate,providerSwitchMessage} from './ai-view';
@@ -9,14 +11,33 @@ import {renderEnglishScreen,reviewGroups} from './lesson-view';
 import type {LearningAction} from '../../core/learning';
 import type {Bootstrap} from '../../core/contracts';
 import './view.css';
+import {renderEnglishInsights} from './insights';
+import './insights.css';
+import './check-results.css';
 const esc=(value:unknown)=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
 const duration=(ms:number)=>`${Math.floor(ms/60000)}:${String(Math.floor(ms/1000)%60).padStart(2,'0')}`;
 const btn=(action:string,label:string,extra='',primary=false)=>`<button class="button ${primary?'primary':'secondary'}" data-en-action="${action}" ${extra}>${label}</button>`;
+type CheckNotice={kind:string;text:string};
+type CheckOutcome={result:{view:EnglishView;assessment?:{answers?:{passed:boolean}[];cache?:{checked:number};snapshot?:string};archiveWarning?:string}}|{error:unknown};
+type CheckJob={area:string;key:string;done:Promise<CheckOutcome>};
+const checks=new Map<string,CheckJob>();
+function draftChanged(report:{snapshot?:string},answers?:Record<string,string>){
+  if(!report.snapshot||!answers)return false;
+  try{return (JSON.parse(report.snapshot) as [string,string][]).some(([key,text])=>answers[key]!==text)}catch{return true}
+}
+function checkError(error:unknown){
+  const message=String(error).replace(/^(?:Error: )?Error invoking remote method '[^']+': (?:Error: )?/,'').replace(/^Error: /,'');
+  return /changed during assessment|changed.*current draft|changed.*submit/i.test(message)
+    ? 'Your draft changed during the check. Check again to grade the new version.'
+    :message;
+}
 export class EnglishScreen {
   private aiPending=false;
-  private grading=new Set<string>();
+  private observed=new WeakSet<CheckJob>();
+  private checkNotices=new Map<string,CheckNotice>();
+  private toastTimer?:ReturnType<typeof setTimeout>;
   private disposed=false;
-  private pending=new Map<string,string>();private timer:ReturnType<typeof setTimeout>|null=null;private queue:Promise<unknown>=Promise.resolve();
+  private pending=new Map<string,string>();private queue:Promise<unknown>=Promise.resolve();
   private recorder:MediaRecorder|null=null;private recordingKey='';private recordingDone:Promise<void>|null=null;private stopRecordingResolve:(()=>void)|null=null;
   private audioUrls=new Map<string,string>();private speechToken:object|null=null;private mediaTimer:ReturnType<typeof setInterval>|null=null;private lastClock=Date.now();private recordingTimeout:ReturnType<typeof setTimeout>|null=null;
   private inspectedReports=new Map<string,EnglishLanguageReport>();
@@ -41,16 +62,36 @@ export class EnglishScreen {
   private message(text:string){const n=this.root.querySelector<HTMLElement>('#en-notice');if(n){n.textContent=text;n.hidden=false;}}
   render(){const shortBreak=this.state.run?.status==='active'&&this.state.run.payload.pauseUntil!==undefined;this.root.innerHTML=renderEnglishScreen({...this.state,speakingModel:this.chatModels.speaking},this.recordingKey,this.inspectedReports,this.selectedWork)+(shortBreak?'':renderSharedAISettings());if(this.state.readonly)for(const element of this.root.querySelectorAll<HTMLInputElement|HTMLTextAreaElement|HTMLButtonElement>('input,textarea,button'))if(!['open-browser','import','home','check-saved','view-saved','open-review','review-groups','review-group-ai','shared-ai-settings'].includes(element.dataset.enAction||''))element.disabled=true;if(!shortBreak)this.root.querySelector('.en-screen')?.insertAdjacentHTML('afterbegin',renderTranslatorTools());if(this.state.attempt?.lessonAdaptations?.length&&this.state.run?.status==='active'&&this.state.run.payload.phase==='lesson'&&!shortBreak){
       const card=document.createElement('aside');card.className='en-notice';
-      const note=document.createElement('p');note.textContent=this.state.attempt.lessonAdaptations.at(-1)?.explanation??'';
+      const change=this.state.attempt.lessonAdaptations.at(-1)!;
+      const note=document.createElement('p');
+      note.textContent=change.area==='writing'?'Умову оновлено. Чернетку збережено.':change.explanation;
       card.append(note);
       card.insertAdjacentHTML('beforeend',btn('rollback-task','Скасувати зміни · Restore previous task'));
-      this.root.querySelector('.en-route')?.after(card);
+      const task=this.root.querySelector('#task-'+CSS.escape(change.key));
+      if(task) (task.closest('.en-writing-card header')??task).after(card);
+      else this.root.querySelector('.en-route')?.after(card);
     }
-    this.bind();this.updateGradeButtons();enhanceEnglishAnswers(this.root);installContextTranslator(this.root,request=>window.recall.englishTranslate(request));this.luna.sync(this.state);const log=this.root.querySelector('.en-dialogue-log');if(log)log.scrollTop=log.scrollHeight;void this.restoreAudio();}
+    this.bind();this.updateGradeButtons();enhanceEnglishAnswers(this.root);installContextTranslator(this.root,request=>window.recall.englishTranslate(request));this.luna.sync(this.state);
+    const attempt=this.state.attempt;
+    const block=this.state.run?.status==='active'&&!shortBreak?attempt?.blockIndex??-1:-1;
+    const step=this.state.lesson.reading.steps?.findIndex(s=>s.id===attempt?.readingStepId)??-1;
+    enterEnglish(this.root,block,step);
+    const log=this.root.querySelector('.en-dialogue-log');if(log)log.scrollTop=log.scrollHeight;void this.restoreAudio();}
   private bind(){
     const speed=this.root.querySelector<HTMLSelectElement>('[data-en-listening-rate]');if(speed)speed.onchange=()=>{const rate=Number(speed.value);if(![0.75,0.85,1].includes(rate))return;try{localStorage.setItem('english-listening-rate',String(rate));}catch{}if(this.nativeSpeechAudio){this.nativeSpeechAudio.preservesPitch=true;this.nativeSpeechAudio.playbackRate=rate;}};
-    for(const field of this.root.querySelectorAll<HTMLInputElement|HTMLTextAreaElement>('[data-en-answer]'))field.addEventListener(field instanceof HTMLInputElement?'change':'input',()=>{this.pending.set(field.dataset.enAnswer!,field.value);const row=this.root.querySelector('[data-en-report-key="'+CSS.escape(field.dataset.enAnswer!)+'"]');if(row){const status=row.querySelector('.en-answer-status');if(status){status.className='en-answer-status needs-work';status.textContent='Edited — previous feedback kept; resubmit this answer';}const title=this.root.querySelector('.en-ai-report>h3');if(title)title.textContent='Draft changed — check the edited answer';for(const b of this.root.querySelectorAll<HTMLButtonElement>('[data-en-action=advance],[data-en-action=complete-lesson]'))b.disabled=true;}void window.recall.activity('interaction');void this.run(()=>this.flush());});
-    for(const button of this.root.querySelectorAll<HTMLButtonElement>('[data-en-action]'))button.addEventListener('click',()=>{if(button.dataset.enAction==='ai-grade'){void this.run(()=>this.startGrade(button.dataset.area));return;}if(button.dataset.enAction==='grade-second-review'||button.dataset.enAction==='grade-fair'||button.dataset.enAction==='grade-unfair'){void this.run(()=>this.reviewGrade(button));return;}if(this.aiPending&&button.dataset.enAction?.startsWith('ai-'))return;if(this.aiPending&&button.dataset.enAction==='surrender'){void this.dispatch('surrender',button).catch(e=>this.message(String(e)));return;}if(button.dataset.enAction==='stop-speech'){this.stopSpeech();return;}void this.run(()=>this.dispatch(button.dataset.enAction!,button));});
+    for(const field of this.root.querySelectorAll<HTMLInputElement|HTMLTextAreaElement>('[data-en-answer]'))field.addEventListener(field instanceof HTMLInputElement?'change':'input',()=>{this.pending.set(field.dataset.enAnswer!,field.value);
+      const area=this.gradeArea();
+      if(area&&this.checkNotices.delete(this.gradeKey(area))){
+        this.updateGradeButtons();
+        this.root.querySelector('.en-check-toast')?.remove();
+      }
+      const jump=this.root.querySelector('.en-jump[data-key="'+CSS.escape(field.dataset.enAnswer!)+'"]');
+      if(jump){
+        jump.className='en-jump edited';
+        jump.querySelector('small')!.textContent='Edited';
+      }
+      const row=this.root.querySelector('[data-en-report-key="'+CSS.escape(field.dataset.enAnswer!)+'"]');if(row){const status=row.querySelector('.en-answer-status');if(status){status.className='en-answer-status needs-work';status.textContent='Edited — previous feedback kept; resubmit this answer';}const title=this.root.querySelector('.en-ai-report>h3');if(title)title.textContent='Draft changed — check the edited answer';for(const b of this.root.querySelectorAll<HTMLButtonElement>('[data-en-action=advance],[data-en-action=complete-lesson]'))b.disabled=true;}void window.recall.activity('interaction');void this.run(()=>this.flush());});
+    for(const button of this.root.querySelectorAll<HTMLButtonElement>('[data-en-action]'))button.addEventListener('click',()=>{if(button.dataset.enAction==='clarify-writing'){void this.clarifyWriting(button);return;}if(button.dataset.enAction==='ai-grade'){void this.run(()=>this.startGrade(button.dataset.area));return;}if(button.dataset.enAction==='grade-second-review'||button.dataset.enAction==='grade-fair'||button.dataset.enAction==='grade-unfair'){void this.run(()=>this.reviewGrade(button));return;}if(this.aiPending&&button.dataset.enAction?.startsWith('ai-'))return;if(this.aiPending&&button.dataset.enAction==='surrender'){void this.dispatch('surrender',button).catch(e=>this.message(String(e)));return;}if(button.dataset.enAction==='stop-speech'){this.stopSpeech();return;}void this.run(()=>this.dispatch(button.dataset.enAction!,button));});
     void this.loadGradeAudits();
   }
   private async loadGradeAudits(){
@@ -91,7 +132,16 @@ export class EnglishScreen {
       }
     }finally{button.disabled=false;}
   }
-  private async flush(){if(this.timer)clearTimeout(this.timer);this.timer=null;const entries=[...this.pending];this.pending.clear();for(const [key,value]of entries){const next=await window.recall.englishAction({type:'answer',key,value});this.state=next;this.onUpdate(next);} }
+  private async flush(){
+    // Keep each draft until its write succeeds, including any edits made during IPC.
+    while(this.pending.size){
+      const [key,value]=this.pending.entries().next().value!;
+      const next=await window.recall.englishAction({type:'answer',key,value});
+      if(this.pending.get(key)===value)this.pending.delete(key);
+      this.state=next;
+      if(!this.disposed)this.onUpdate(next);
+    }
+  }
   private run(work:()=>Promise<void>){
     this.queue=this.queue.then(work).catch(error=>{
       const message=error instanceof Error?error.message:String(error);
@@ -99,7 +149,22 @@ export class EnglishScreen {
     });
     return this.queue;
   }
-  private askLuna(area:string,key:string,question:string,luna:LunaOptions,selection?:string){
+  private async clarifyWriting(button:HTMLButtonElement){
+    button.disabled=true;
+    button.textContent='Updating…';
+    try{
+      const reply=await this.askLuna('writing','writing','Поміняй промпт');
+      if(button.isConnected)this.message(reply.text);
+    }catch(error){this.message(checkError(error));}
+    finally{button.disabled=false;button.textContent='Clarify task';}
+  }
+  private renderChange(area:string,key:string){
+    this.checkNotices.delete(this.gradeKey(area));
+    this.render();
+    this.root.querySelector('#task-'+CSS.escape(key))?.scrollIntoView({block:'nearest'});
+    showTaskChange(this.root,key);
+  }
+  private askLuna(area:string,key:string,question:string,luna?:LunaOptions,selection?:string){
     const work=this.queue.then(async()=>{
       await this.flush();
       const activeArea=this.state.run?.payload.phase==='reinforcement'?'practice':this.state.lesson.blocks[this.state.attempt?.blockIndex??-1]?.id;
@@ -108,7 +173,7 @@ export class EnglishScreen {
       try{
         const result=await window.recall.englishAI({action:'hint',area,targetKey:key,question,luna,selection});
         this.state=result.view;this.onUpdate(this.state);await this.flush();
-        if(result.adaptation)this.render();
+        if(result.adaptation)this.renderChange(area,key);
         return {text:[result.hint.clarification,result.hint.hint,result.hint.nextStep].filter(Boolean).join('\n\n'),
           model:result.hint.model,local:result.hint.provider==='local'};
       }finally{this.stopHeartbeat();}
@@ -122,44 +187,174 @@ export class EnglishScreen {
     try{const result=await window.recall.englishCheckLanguage({key,attemptId});this.state=result.view;this.onUpdate(this.state);this.inspectedReports.set((attemptId||this.state.attempt?.id)+':'+key,result.report);await this.flush();this.render();}
     finally{this.stopHeartbeat();}
   }
-  private gradeKey(area:string){return (this.state.run?.id??'')+':'+area;}
+  private gradeKey(area:string){
+    const {run,attempt}=this.state;
+    return [run?.id,attempt?.id,area,area==='practice'?run?.payload.practiceIndex:''].join(':');
+  }
+  private gradeArea(){
+    return this.state.run?.payload.phase==='reinforcement'?'practice':this.state.lesson.blocks[this.state.attempt?.blockIndex??-1]?.id;
+  }
   private updateGradeButtons(){
+    // A timer boundary or settings refresh can replace the whole EnglishScreen mid-request.
+    for(const job of checks.values()){
+      if(job.key!==this.gradeKey(job.area)||this.observed.has(job))continue;
+      this.observed.add(job);
+      void job.done.then(outcome=>this.run(()=>this.finishGrade(job,outcome)));
+    }
     for(const button of this.root.querySelectorAll<HTMLButtonElement>('[data-en-action="ai-grade"]')){
-      if(!this.grading.has(this.gradeKey(button.dataset.area??'')))continue;
-      button.disabled=true;button.textContent='Checking in the background…';
+      const area=button.dataset.area??'',key=this.gradeKey(area),busy=checks.has(key);
+      if(!button.dataset.idleLabel){
+        button.dataset.idleLabel=button.textContent||'Check answers';
+        button.dataset.initialDisabled=String(button.disabled);
+      }
+      button.disabled=busy||this.aiPending||button.dataset.initialDisabled==='true';
+      button.textContent=busy?'Checking in the background…':button.dataset.idleLabel;
+      button.setAttribute('aria-busy',String(busy));
+      let line=button.parentElement?.querySelector<HTMLElement>('[data-check-status]');
+      if(!line){
+        line=document.createElement('div');
+        line.dataset.checkStatus='';
+        line.setAttribute('role','status');
+        button.after(line);
+      }
+      const notice=this.checkNotices.get(key);
+      line.hidden=!busy&&!notice;
+      line.className='en-check-status '+(busy?'checking':notice?.kind??'');
+      line.textContent=busy?'Keep working. We’ll let you know when your feedback is ready.':notice?.text??'';
+    }
+    for(const tab of this.root.querySelectorAll<HTMLElement>('[data-en-action=select-block]')){
+      const area=this.state.lesson.blocks[Number(tab.dataset.index)]?.id;
+      if(area)tab.classList.toggle('en-checking-tab',checks.has(this.gradeKey(area)));
     }
   }
-  private async startGrade(area?:string){
-    await this.flush();
-    area??=this.state.run?.payload.phase==='reinforcement'?'practice':this.state.lesson.blocks[this.state.attempt?.blockIndex??-1]?.id;
-    const run=this.state.run?.id;
-    if(!area||!run)return;
+  private async startGrade(area=this.gradeArea()){
+    if(!area||!this.state.run||this.disposed||this.aiPending)return;
     const key=this.gradeKey(area);
-    if(this.grading.has(key))return;
-    this.grading.add(key);
+    if(checks.has(key))return;
+    try{await this.flush()}catch(error){
+      this.checkNotices.set(key,{kind:'error',text:checkError(error)});
+      this.updateGradeButtons();return;
+    }
+    if(this.disposed||key!==this.gradeKey(area))return;
+    this.checkNotices.delete(key);
+    this.root.querySelector('.en-check-toast')?.remove();
+    const done=Promise.resolve().then(()=>window.recall.englishAI({action:'grade',area}))
+      .then((result):CheckOutcome=>({result}),(error):CheckOutcome=>({error}));
+    const job={key,area,done};
+    checks.set(key,job);
     this.updateGradeButtons();
-    void window.recall.englishAI({action:'grade',area}).then(result=>this.run(async()=>{
-      this.grading.delete(key);
-      if(this.disposed||!this.root.isConnected||this.state.run?.id!==run)return;
-      if(result.view.revision>=this.state.revision){this.state=result.view;this.onUpdate(this.state);}
+  }
+  private async finishGrade(job:CheckJob,outcome:CheckOutcome){
+    const {area,key}=job;
+    if(checks.get(key)===job)checks.delete(key);
+    if(this.disposed||!this.root.isConnected||this.gradeKey(area)!==key)return;
+    try{
+      // Use the run counter. The document counter is rebased by each debounced disk save.
+      if('result' in outcome){
+        const view:EnglishView=outcome.result.view;
+        if(view.run?.id===this.state.run?.id&&view.run&&view.run.revision>=(this.state.run?.revision??0)){
+          this.state=view;
+          this.onUpdate(view);
+        }
+      }
       await this.flush();
-      const focused=this.root.querySelector<HTMLTextAreaElement>('textarea:focus');
-      if(focused?.dataset.enAnswer){
-        const answerKey=focused.dataset.enAnswer,start=focused.selectionStart,end=focused.selectionEnd,top=focused.scrollTop;
-        this.render();
-        const next=this.root.querySelector<HTMLTextAreaElement>('[data-en-answer="'+CSS.escape(answerKey)+'"]');
-        if(next){next.focus({preventScroll:true});next.setSelectionRange(start,end);next.scrollTop=top;}
-      }else this.render();
-    })).catch(error=>this.run(async()=>{
-      this.grading.delete(key);
-      if(this.disposed||!this.root.isConnected||this.state.run?.id!==run)return;
-      this.render();
-      this.message(String(error).replace(/^(?:Error: )?Error invoking remote method '[^']+': (?:Error: )?/,''));
-    }));
+      if(this.disposed||this.gradeKey(area)!==key)return;
+      if('error' in outcome)throw outcome.error;
+      const report=outcome.result.assessment;
+      const count=report?.cache?.checked;
+      const edited=area!=='practice'&&report&&draftChanged(report,this.state.attempt?.answers);
+      const text=edited?'Your draft changed. Check the new version to update feedback.':
+        count===0?'All answers matched saved feedback. No new API check was needed.':
+        report?.answers?.length?('Checked '+(count??report.answers.length)+' · '+report.answers.filter((a:{passed:boolean})=>a.passed).length+' of '+report.answers.length+' passed'):'Feedback is ready.';
+      const notice={kind:'done',text:text+(outcome.result.archiveWarning?' '+outcome.result.archiveWarning:'')};
+      this.checkNotices.set(key,notice);
+      if(this.gradeArea()===area||this.gradeArea()==='summary'){
+        this.renderAfterCheck(area);
+        if(count!==0&&!edited)showResults(this.root);
+      }else this.refreshProgress();
+      this.showCheckToast(area,notice);
+    }catch(error){
+      const notice={kind:'error',text:checkError(error)};
+      this.checkNotices.set(key,notice);
+      this.showCheckToast(area,notice);
+    }finally{
+      if(!this.disposed)this.updateGradeButtons();
+    }
+  }
+  private refreshProgress(){
+    // Keep typing, media playback and the open chat in the other block intact.
+    const progress=this.root.querySelector<HTMLDetailsElement>('details.en-insights');
+    if(progress){
+      const template=document.createElement('template');
+      template.innerHTML=renderEnglishInsights(this.state,true);
+      const next=template.content.querySelector('details');
+      if(next){next.open=progress.open;progress.replaceWith(next);}
+    }
+    const count=this.root.querySelector('[data-block-count]');
+    if(count)count.textContent=String(this.state.blockStatus?.filter(b=>b.done).length??0);
+    for(const tab of this.root.querySelectorAll<HTMLElement>('[data-en-action=select-block]')){
+      const done=!!this.state.blockStatus?.[Number(tab.dataset.index)]?.done;
+      if(done&&!tab.parentElement?.classList.contains('done')){
+        const icon=tab.querySelector('svg');
+        if(icon)icon.outerHTML=recallIcon('check');
+      }
+      tab.parentElement?.classList.toggle('done',done);
+    }
+  }
+  private renderAfterCheck(area:string){
+    const focused=this.root.querySelector<HTMLTextAreaElement>('textarea[data-en-answer]:focus');
+    const caret=focused&&{key:focused.dataset.enAnswer,start:focused.selectionStart,end:focused.selectionEnd,dir:focused.selectionDirection,top:focused.scrollTop};
+    const details=this.root.querySelector<HTMLDetailsElement>('details.en-insights')?.open;
+    const target=()=>caret?this.root.querySelector<HTMLTextAreaElement>('textarea[data-en-answer="'+CSS.escape(caret.key!)+'"]'):
+      this.root.querySelector<HTMLElement>('[data-en-action=ai-grade][data-area="'+CSS.escape(area)+'"]');
+    const before=target()?.getBoundingClientRect();
+    this.render();
+    const insights=this.root.querySelector<HTMLDetailsElement>('details.en-insights');
+    if(insights&&details!==undefined)insights.open=details;
+    const next=target();
+    if(next instanceof HTMLTextAreaElement&&caret){
+      next.focus({preventScroll:true});
+      next.setSelectionRange(caret.start,caret.end,caret.dir);
+      next.scrollTop=caret.top;
+    }
+    if(next&&before&&before.bottom>=0&&before.top<innerHeight){
+      const offset=next.getBoundingClientRect().top-before.top;
+      if(Math.abs(offset)>1)window.scrollBy({top:offset,behavior:'instant'});
+    }
+  }
+  private showCheckToast(area:string,notice:CheckNotice){
+    if(this.state.run?.payload.pauseUntil!==undefined||this.state.run?.status!=='active')return;
+    this.root.querySelector('.en-check-toast')?.remove();
+    const toast=document.createElement('aside'),name=this.state.lesson.blocks.find(b=>b.id===area)?.title??'Practice';
+    toast.className='en-check-toast '+notice.kind;
+    toast.setAttribute('role','status');
+    toast.innerHTML='<div><strong>'+esc(name)+(notice.kind==='error'?' · Check failed':' · Check complete')+'</strong><span>'+esc(notice.text)+'</span></div><button type="button" aria-label="Dismiss notification">×</button>';
+    toast.querySelector('button')!.onclick=()=>{clearTimeout(this.toastTimer);dismissToast(toast);};
+    this.root.append(toast);
+    clearTimeout(this.toastTimer);
+    this.toastTimer=setTimeout(()=>{if(toast.isConnected)dismissToast(toast);},8000);
   }
   private selectedWork='';
   private async dispatch(type:string,button:HTMLButtonElement){
     await this.flush();
+    if(type==='jump-feedback'){
+      const key=button.dataset.key;
+      if(!key)return;
+      const row=()=>this.root.querySelector<HTMLElement>('[data-en-report-key="'+CSS.escape(key)+'"]');
+      if(!row()&&this.gradeArea()==='reading'&&this.state.lesson.reading.version===2){
+        await this.send({type:'reading-feedback',key});
+      }
+      const target=row()??this.root.querySelector<HTMLElement>('[data-en-answer="'+CSS.escape(key)+'"]');
+      if(target){
+        for(let parent=target.parentElement;parent&&parent!==this.root;parent=parent.parentElement){
+          if(parent instanceof HTMLDetailsElement)parent.open=true;
+        }
+        target.tabIndex=-1;
+        target.focus({preventScroll:true});
+        target.scrollIntoView({block:'start'});
+      }
+      return;
+    }
     if(type==='dialogue'||type==='dialogue-transcribe'){
       if(button.disabled)return;
       button.disabled=true;
@@ -189,7 +384,7 @@ export class EnglishScreen {
     if(type==='shared-ai-settings'){this.onAiSettings();return;}
     if(type.startsWith('ai-')){this.aiPending=true;for(const b of this.root.querySelectorAll<HTMLButtonElement>('[data-en-action^="ai-"]'))b.disabled=true;this.message('Working with your configured providers… Your draft is saved.');try{await this.stopRecording();this.stopSpeech();this.heartbeat('waiting');
       {const area=button.dataset.area,result=await window.recall.englishAI({action:type==='ai-grade'?'grade':type==='ai-conclusion'?'conclusion':'transcribe',area});this.state=result.view;this.onUpdate(this.state);await this.flush();this.render();const notice=providerSwitchMessage(result,type==='ai-transcribe'?'transcribe':undefined);if(notice)this.message(notice);}
-    }finally{this.aiPending=false;for(const b of this.root.querySelectorAll<HTMLButtonElement>('[data-en-action^="ai-"]'))b.disabled=false;this.stopHeartbeat();}return;}
+    }finally{this.aiPending=false;for(const b of this.root.querySelectorAll<HTMLButtonElement>('[data-en-action^="ai-"]'))b.disabled=false;this.updateGradeButtons();this.stopHeartbeat();}return;}
     if(type==='copy-coaching'){const field=button.closest('.en-coaching-tools')?.querySelector<HTMLTextAreaElement>('[data-en-coaching-prompt]');if(!field)throw new Error('The review prompt is not ready yet.');try{await navigator.clipboard.writeText(field.value);this.message('Review prompt copied. It includes your lesson answers.');}catch{field.focus();field.select();this.message('Prompt selected. Press Ctrl+C to copy it.');}return;}
     if(type==='import-personal-review'){const value=this.root.querySelector<HTMLTextAreaElement>('[data-en-personal-review]')?.value||'';await this.send({type:'import-personal-review',value});this.message('Practice added to the next learning day.');return;}
     if(type==='select-block'){await this.stopRecording();this.stopSpeech();await this.send({type:'select-block',value:button.dataset.index});return;}
@@ -203,8 +398,9 @@ export class EnglishScreen {
     }
     if(type==='rollback-task'){
       const area=this.state.lesson.blocks[this.state.attempt?.blockIndex??-1]?.id;
+      const change=this.state.attempt?.lessonAdaptations?.at(-1);
       const result=await window.recall.englishAI({action:'rollback-task',area});
-      this.state=result.view;this.onUpdate(this.state);this.render();return;
+      this.state=result.view;this.onUpdate(this.state);this.renderChange(change?.area??area,change?.key??'');return;
     }
     if(type==='start'||type==='extend'||type==='resume-topic'){this.state=await window.recall.englishStart(type==='extend',type==='resume-topic'?button.dataset.key:undefined);this.onUpdate(this.state);this.render();const run=this.state.run;if(run?.status==='active'&&!run.endedAt)await window.recall.sessionReady(run.id);return;}
     if(type==='pause-extension'){await this.stopRecording();this.stopSpeech();this.state=await window.recall.englishPauseExtension();this.onUpdate(this.state);this.render();return;}
@@ -256,15 +452,34 @@ export class EnglishScreen {
   private async record(key:string){
     if(this.recorder){await this.stopRecording();return;}
     if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)throw new Error('The microphone is unavailable. You can type your reply.');
-    let stream:MediaStream;try{stream=await navigator.mediaDevices.getUserMedia({audio:true,video:false});}catch{throw new Error('Microphone access was not granted. You can type your reply.');}
-    const attempt=this.state.attempt;if(!attempt){stream.getTracks().forEach(t=>t.stop());return;}
-    this.stopSpeech();const mime=['audio/webm;codecs=opus','audio/ogg;codecs=opus','audio/mp4'].find(m=>MediaRecorder.isTypeSupported(m));const recorder=new MediaRecorder(stream,mime?{mimeType:mime}:undefined),chunks:Blob[]=[];
+    const attempt=this.state.attempt;
+    const current=()=>!this.disposed&&this.state.attempt?.id===attempt?.id&&this.state.run?.status==='active'&&this.state.run.payload.pauseUntil===undefined;
+    if(!attempt||!current())return;
+    if(!await window.recall.englishRequestRecording(attempt.id)){
+      if(current())this.message('Microphone off. Type your reply or reset the permission in Settings → Мікрофон English.');
+      return;
+    }
+    if(!current())return;
+    let stream:MediaStream;
+    try{stream=await navigator.mediaDevices.getUserMedia({audio:true,video:false});}
+    catch{throw new Error('Microphone unavailable. Check your system microphone settings or type your reply.');}
+    if(!current()){stream.getTracks().forEach(t=>t.stop());return;}
+    this.stopSpeech();
+    const mime=['audio/webm;codecs=opus','audio/ogg;codecs=opus','audio/mp4'].find(m=>MediaRecorder.isTypeSupported(m)),chunks:Blob[]=[];
+    let recorder:MediaRecorder;
+    try{
+      recorder=new MediaRecorder(stream,mime?{mimeType:mime}:undefined);
+      recorder.start(250);
+    }catch{
+      stream.getTracks().forEach(t=>t.stop());
+      throw new Error('Recording could not start. You can type your reply.');
+    }
     this.recorder=recorder;this.recordingKey=key;this.recordingDone=new Promise(resolve=>{this.stopRecordingResolve=resolve;});
     recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
     recorder.onstop=()=>{void (async()=>{let notice=key.startsWith("live-speaking-")?"Recording saved locally. Select “Transcribe recording” to review it.":"Recording saved locally. Add a typed transcript to check its wording.";try{const blob=new Blob(chunks,{type:recorder.mimeType||mime||'audio/webm'}),id=attempt.id+':'+key;await window.recall.englishSaveAudio(id,Array.from(new Uint8Array(await blob.arrayBuffer())),blob.type);const old=this.audioUrls.get(id);if(old)URL.revokeObjectURL(old);this.audioUrls.set(id,URL.createObjectURL(blob));if(this.state.attempt?.id===attempt.id&&!this.state.attempt.answers[key]){this.state=await window.recall.englishAction({type:'answer',key,value:'[Local audio recording — add a typed transcript to check wording]',flag:true});this.onUpdate(this.state);}}catch(error){notice='The recording could not be saved: '+String(error);}finally{stream.getTracks().forEach(t=>t.stop());this.recorder=null;this.recordingKey='';this.stopHeartbeat();this.stopRecordingResolve?.();this.stopRecordingResolve=null;this.render();this.message(notice);}})();};
-    recorder.onerror=()=>{void this.stopRecording();this.message('Recording stopped. You can type your reply.');};recorder.start(250);this.recordingTimeout=setTimeout(()=>void this.stopRecording(),180000);this.heartbeat('recording');this.render();
+    recorder.onerror=()=>{void this.stopRecording();this.message('Recording stopped. You can type your reply.');};this.recordingTimeout=setTimeout(()=>void this.stopRecording(),180000);this.heartbeat('recording');this.render();
   }
   private async stopRecording(){if(this.recordingTimeout)clearTimeout(this.recordingTimeout);this.recordingTimeout=null;if(this.recorder&&this.recorder.state!=='inactive')this.recorder.stop();if(this.recordingDone){await this.recordingDone;this.recordingDone=null;}}
   private async restoreAudio(){const attempt=this.state.attempt;if(!attempt)return;for(const box of this.root.querySelectorAll<HTMLElement>('[data-en-audio]')){const id=attempt.id+':'+box.dataset.enAudio;let url=this.audioUrls.get(id);if(!url)try{const saved=await window.recall.englishLoadAudio(id);if(saved){url=URL.createObjectURL(new Blob([new Uint8Array(saved.bytes)],{type:saved.mime}));this.audioUrls.set(id,url);}}catch{}if(url&&box.isConnected){const audio=document.createElement('audio');audio.controls=true;audio.preload='metadata';audio.src=url;audio.onplay=()=>this.heartbeat('playback');audio.onpause=audio.onended=()=>this.stopHeartbeat();box.replaceChildren(audio);if(box.dataset.enAudio?.startsWith('live-speaking-')){const transcribe=this.root.querySelector<HTMLButtonElement>('[data-en-action=dialogue-transcribe]');if(transcribe)transcribe.hidden=false;}}}}
-  dispose(){this.disposed=true;this.luna.dispose();if(this.timer)clearTimeout(this.timer);this.stopSpeech();void this.stopRecording();for(const url of this.audioUrls.values())URL.revokeObjectURL(url);this.audioUrls.clear();}
+  dispose(){this.disposed=true;clearTimeout(this.toastTimer);this.luna.dispose();this.stopSpeech();void this.stopRecording();for(const url of this.audioUrls.values())URL.revokeObjectURL(url);this.audioUrls.clear();}
 }

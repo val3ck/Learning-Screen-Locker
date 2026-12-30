@@ -1,3 +1,4 @@
+import {motionEnabled} from '../../motion';
 import {clearCorrectionHighlights,mountCorrectionHighlights,showAnswerCorrection} from './correction-highlights';
 
 const escape=(v:unknown)=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
@@ -25,7 +26,7 @@ const celebrationStorage='recall-score-celebrations-v2';
 
 function showCelebrations(root:HTMLElement){
  celebrationObservers.get(root)?.disconnect();
- if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ if(!motionEnabled())return;
  if(!restored){restored=true;try{for(const id of JSON.parse(sessionStorage.getItem(celebrationStorage)||'[]').slice(-300))if(typeof id==='string')celebrated.add(id);}catch{}}
  const pending=[...root.querySelectorAll<HTMLElement>('[data-en-celebration-id]')]
   .filter(score=>!celebrated.has(score.dataset.enCelebrationId!)&&!score.classList.contains('en-celebrate'));
@@ -54,7 +55,7 @@ function showCelebrations(root:HTMLElement){
 function sizeField(field:HTMLTextAreaElement){const long=field.dataset.enAutosize==='long',min=long?164:98,max=long?420:250;field.style.height='auto';field.style.height=Math.max(min,Math.min(field.scrollHeight+2,max))+'px';field.style.overflowY=field.scrollHeight>max?'auto':'hidden';}
 export function markAnswerEdited(root:HTMLElement,key:string){const card=root.querySelector<HTMLElement>('[data-en-report-key="'+CSS.escape(key)+'"]');card?.classList.add('is-stale');card?.querySelector('.en-celebrate')?.classList.remove('en-celebrate');const caption=card?.querySelector('.en-score-label');if(caption)caption.textContent='Previous estimate';const conclusion=root.querySelector<HTMLElement>('[data-en-section-conclusion]');if(conclusion){conclusion.classList.add('is-stale');const state=conclusion.querySelector<HTMLElement>('[data-en-conclusion-state]');if(state)state.textContent='An answer has changed. Check it again to update this summary.';}}
 function tutorPreview(root:HTMLElement){const select=root.querySelector<HTMLSelectElement>('[data-en-hint-target]'),preview=root.querySelector<HTMLElement>('[data-en-tutor-context]');if(!select||!preview)return;const key=select.value;if(key==='__block__'){preview.textContent='The assistant has the tasks from this section and can guide you through them.';return;}const field=key?root.querySelector<HTMLTextAreaElement>('[data-en-answer="'+CSS.escape(key)+'"]'):null;const text=field?.value?.trim();preview.textContent=text?'Your current answer: “'+text.slice(0,280)+(text.length>280?'…':'')+'”. Recall will save this answer and send its latest score and feedback with your question.':'The assistant uses the last saved answer and score for this section. You can choose a specific task.';}
-export function focusTutorAnswer(root:HTMLElement,key:string,question?:string){const details=root.querySelector<HTMLDetailsElement>('.en-ai-tutor'),select=root.querySelector<HTMLSelectElement>('[data-en-hint-target]');if(!details||!select)return;details.open=true;if(question){const field=root.querySelector<HTMLTextAreaElement>('[data-en-hint-question]');if(field){field.value=question;sizeField(field);}}select.value=[...select.options].some(o=>o.value===key)?key:'';tutorPreview(root);details.scrollIntoView({block:'center',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});root.querySelector<HTMLTextAreaElement>('[data-en-hint-question]')?.focus({preventScroll:true});}
+export function focusTutorAnswer(root:HTMLElement,key:string,question?:string){const details=root.querySelector<HTMLDetailsElement>('.en-ai-tutor'),select=root.querySelector<HTMLSelectElement>('[data-en-hint-target]');if(!details||!select)return;details.open=true;if(question){const field=root.querySelector<HTMLTextAreaElement>('[data-en-hint-question]');if(field){field.value=question;sizeField(field);}}select.value=[...select.options].some(o=>o.value===key)?key:'';tutorPreview(root);details.scrollIntoView({block:'center',behavior:motionEnabled()?'smooth':'instant'});root.querySelector<HTMLTextAreaElement>('[data-en-hint-question]')?.focus({preventScroll:true});}
 export function enhanceEnglishAnswers(root:HTMLElement){
  for(const field of root.querySelectorAll<HTMLTextAreaElement>('textarea[data-en-autosize]'))sizeField(field);
  mountCorrectionHighlights(root);

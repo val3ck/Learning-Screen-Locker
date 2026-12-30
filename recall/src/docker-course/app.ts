@@ -1,4 +1,4 @@
-import {recallIcon,setRecallMotion} from '../../../shared/recall-design.mjs';
+import {recallIcon,bindRecallAppearance} from '../../../shared/recall-design.mjs';
 import {tutorChat} from '../../../shared/tutor-luna.js';
 import '../../../shared/recall-design.css';
 import '../../../shared/tutor-luna.css';
@@ -236,9 +236,7 @@ root.addEventListener('click',async event=>{
 });
 
 setInterval(()=>void showTerminal(),1000);
-let motionSeen = false;
-window.recallAppearance?.onMotion(enabled=>{motionSeen = true; setRecallMotion(enabled);});
-void window.recallAppearance?.motion().then(value=>{if (!motionSeen) setRecallMotion(value.enabled);}).catch(()=>{});
+bindRecallAppearance();
 
 render();
 async function start() {

@@ -33,7 +33,7 @@ export class DailyTicketsWindow {
   private assistPauseUntil=0;
 
   constructor(private options:{
-    store:Store;studyTime:StudyTimeLog;preloadRoot:string;enabled:()=>boolean;
+    store:Store;studyTime:StudyTimeLog;preloadRoot:string;enabled:()=>boolean;motion:()=>boolean;
     minutes:()=>number|null;start:()=>ClockTime|null;canInvite:()=>boolean;
     updated:()=>void;chat:(value:unknown)=>Promise<unknown>;preferences:(value?:unknown)=>Promise<unknown>;assistContext?:(context:ExerciseContext)=>void;assistContextEnabled?:()=>boolean;
   }){
@@ -67,6 +67,7 @@ export class DailyTicketsWindow {
       if(event.sender!==this.win?.webContents||event.senderFrame!==event.sender.mainFrame||!this.options.enabled())
         throw Error('Відкрий щоденні тікети в Recall.');
       if(action==='assist-context'&&!this.options.assistContextEnabled?.())return {saved:false};
+      if(action==='motion')return {enabled:this.options.motion()};
       if(action==='view') return this.view();
       if(action==='assist-context'){
         const c=value as any,{project,ticket}=this.current();if(!c||typeof c!=='object'||!ticket||typeof c.lessonId!=='string'||c.lessonId!==project.id||typeof c.taskId!=='string'||c.taskId!==ticket.id||

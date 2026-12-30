@@ -529,6 +529,57 @@ Circuit breakers|A circuit breaker temporarily stops calls to a failing dependen
   }
 
   function buildListeningLesson(id,card,choice,episode) {
+    const focusWords=[
+      ['reminder button','кнопка нагадування','A control that lets staff send a reminder.'],
+      ['empty file','порожній файл','A file with no data in it.'],
+      ['confirmation screen','екран підтвердження','The page that tells you whether a booking was saved.'],
+      ['appointment time','час прийому','The time set for a visit.'],
+      ['date field','поле дати','A box where a person enters a date.'],
+      ['by a different route','іншим шляхом','Through a different part of the app.'],
+      ['exit notes','коментарі при виході','Comments from people who stopped before finishing the form.'],
+      ['label','підпис','A short piece of text that explains what a field is for.'],
+      ['trial','пробний запуск','A small experiment to see whether a change works.'],
+      ['clocks change','годинники переводять','The time moves forward or back for a seasonal time change.'],
+      ['permission','дозвіл','The right to do something, such as booking an appointment.'],
+      ['late pickups','пізнє отримання замовлень','Orders that shoppers collect late in the day.'],
+      ['delayed','затримується','Happening later than planned.'],
+      ['unlabeled entry','запис без підпису','An item with no text to name or describe it.'],
+      ['filtered results','відфільтровані результати','Only the records that match the selected conditions.'],
+      ['spreadsheet','електронна таблиця','A document arranged in rows and columns.'],
+      ['comma','кома','The punctuation mark that can also separate values in a data file.'],
+      ['locale settings','регіональні налаштування','Settings that control how dates and other values are displayed.'],
+      ['public holiday','офіційний вихідний','A day when businesses may close or work shorter hours.'],
+      ['widget','віджет','A small tool on a website, such as a booking form.'],
+      ['deploys','впроваджує','Makes an update available to users.'],
+      ['reception','працівники реєстратури','The people at the clinic desk who manage visits.'],
+      ['refuses','відхиляє','Does not allow a requested action.'],
+      ['partial searches','пошук за частиною значення','Searches using only part of an email or other value.'],
+      ['truncated cursor','обрізаний курсор','A saved position with some characters missing from the end.'],
+      ['independently','незалежно','Without waiting for the other result.'],
+      ['host','хост','The machine that runs the services.'],
+      ['progress signal','показник перебігу роботи','A number that shows whether a job is still moving forward.'],
+      ['current list','поточний список','The list as it is now, including the latest changes.'],
+      ['validation','перевірка даних','Checking whether the input meets the rules.'],
+      ['empty schedule','порожній розклад','A schedule with no appointments in it.'],
+      ['invalidation','скасування чинності кешованих даних','Marking a cached value as no longer usable.'],
+      ['overnight import','нічний імпорт','A job that loads data at night.'],
+      ['expiry','завершення строку дії','The time when an entry or access permission stops being valid.'],
+      ['spread out','розподілено в часі','Happening at different times instead of all at once.'],
+      ['warm-up','попереднє заповнення кешу','Loading data in advance so it is ready for the first visitors.'],
+      ['import','імпорт','A process that loads records from another source.'],
+      ['scheduling spans','відрізки трасування планувальника','Measurements of the scheduling part of each request.'],
+      ['billing access','доступ до платежів','Permission to work with billing information.'],
+      ['surname','прізвище','A family name.'],
+      ['letter case','регістр літер','Whether letters are capital or lowercase.'],
+      ['shift change','зміна чергування','The time when one group finishes work and the next takes over.'],
+      ['ownership','відповідальність','Taking responsibility for an issue or action.'],
+      ['temporary','тимчасовий','Needed only for a limited time.'],
+      ['exhausted retries','вичерпані повторні спроби','Cases where no further automatic attempts are allowed.'],
+      ['simultaneous deliveries','одночасні доставки','Copies of an event that arrive at the same time.'],
+      ['outage','перебій у роботі','A period when a service is unavailable.'],
+      ['expired reminders','неактуальні нагадування','Messages about appointments that have already passed.'],
+      ['drill','навчальна перевірка','A planned exercise that tests how a team handles a problem.'],
+    ].map(([word,uk,meaning])=>({word,uk,meaning,pos:word.includes(' ')?'phrase':'word'}));
     const extraWords=[
       ['cancellation','скасування','The act of stopping something that was booked or planned.'],
       ['connection wait','очікування з’єднання','Time spent waiting for a database connection to become available.'],
@@ -561,29 +612,32 @@ Circuit breakers|A circuit breaker temporarily stops calls to a failing dependen
       {speaker:'Colleague',text:episode.implication},
       {speaker:'Engineer',text:episode.plan},
     ];
-    const questions=[
-      {question:'What does the engineer report from the latest check?',answer:episode.clue,turn:1},
-      {question:'What detail does the colleague add to explain why it matters?',answer:episode.implication,turn:2},
-      {question:'What does the engineer propose doing next?',answer:episode.plan,turn:3},
-    ];
+    const prompts=episode.listeningQuestions;
+    if(!Array.isArray(prompts)||prompts.length!==4||new Set(prompts).size!==4||
+      prompts.some(q=>typeof q!=='string'||!q.trim().endsWith('?'))||dialogue.some(turn=>!turn.text?.trim())){
+      throw Error('Missing Listening questions or evidence for '+id);
+    }
+    // The gist uses turns 1 and 3. Each detail points at one complete source turn.
+    const questions=dialogue.map(({text},i)=>({question:prompts[i+1],answer:text,turn:i+1}));
     const gist=episode.clue+' '+episode.plan;
-    if(!dialogue||!gist||questions?.length!==3)throw Error('Missing authored Listening for '+id);
     const words=[...LISTENING_WORDS,...card.vocabulary.flatMap(({en,uk,pos})=>learning.DEFINITIONS[en]?[{word:en,uk,pos,meaning:learning.DEFINITIONS[en]}]:[])];
     const matches=[];
-    for(const word of [...words.sort((a,b)=>b.word.length-a.word.length),...extraWords]){
+    for(const word of [...focusWords,...words.sort((a,b)=>b.word.length-a.word.length),...extraWords]){
       const term=word.word.toLowerCase();
-      if(matches.some(item=>item.word.toLowerCase().includes(term)))continue;
+      if(matches.some(item=>item.word.toLowerCase()===term))continue;
       const index=dialogue.findIndex(turn=>{
         const text=' '+turn.text.toLowerCase().replace(/[^a-z0-9]+/g,' ')+' ';
         return text.includes(' '+term.replace(/[^a-z0-9]+/g,' ')+' ');
       });
-      if(index>=0)matches.push({...word,index});
+      if(index>=0&&!matches.some(item=>item.index===index&&item.word.toLowerCase().includes(term)))matches.push({...word,index});
     }
-    const catchWords=matches.slice(0,6).sort((a,b)=>a.index-b.index).map(({word,pos,uk,meaning,index})=>({word,pos:pos||'phrase',uk,meaning,quote:dialogue[index].text}));
-    const prompt='In one or two sentences, say what the speakers are discussing and what they decide or plan.';
-    const items=[{question:prompt,answer:gist},...questions];
+    // Use basic function words only as a fallback for very short dialogues.
+    const generic=new Set(['still','only','while','failing','failed','keep','separate','before','shows','without','can','will','needs','new','test','check']);
+    const useful=matches.filter(entry=>!generic.has(entry.word));
+    const catchWords=(useful.length>=2?useful:matches).slice(0,6).sort((a,b)=>a.index-b.index).map(({word,pos,uk,meaning,index})=>({word,pos:pos||'phrase',uk,meaning,quote:dialogue[index].text}));
+    const items=[{question:prompts[0],answer:gist},...questions];
     return {
-      version:2,gistHelpTurns:[1,3],context:'The team has an update. Listen for what they found and what they plan to do.',dialogue,catchWords,
+      version:2,caseVersion:2,gistHelpTurns:[1,3],context:'Listen for the finding in the first turn and the next step in the last turn.',dialogue,catchWords,
       questions:items.map(({question,answer,turn},index)=>{
         const options=card.contrast.filter(other=>other!==answer).slice(index%3,index%3+2);
         const clue=turn?('Listen to '+dialogue[turn-1].speaker+' in turn '+turn+'.'):'Focus on the new finding and what the speakers decide to do.';
@@ -676,31 +730,15 @@ Circuit breakers|A circuit breaker temporarily stops calls to a failing dependen
     return {title,explanation,scene,problem,action,caveat,vocabulary,contrast:contrast.slice(1),scenarioId:SCENARIOS[title]||null,code:CODE[title]||null};
   }
 
-  const STORY_SPEAKING_GOALS = {
-    'daily-001':'You have a tablet for ten minutes. What would you ask a patient to do, and how would you tell whether the confirmation is clear?',
-    'daily-002':'Rosa can change the wording now. What should Ilya fix and test later on the phone form?',
-    'daily-003':'Which small change would you try next, and what result would make you change your plan?',
-    'daily-004':'You have one tester before the sprint ends. Which reminder would they check and what time should it arrive?',
-    'daily-005':'The template cannot be approved today. What can you verify now, and what should reception approve tomorrow?',
-    'daily-007':'Which shoppers should the new form ask for a phone number? Explain your choice and what the store should check during the trial.',
-    'daily-010':'The form and email show different times. Would you release the form change today? Explain which check affects your decision.',
-    'daily-012':'Would you first simulate a clear failure or a reply that never arrives? Explain what the Retry button should do in that situation.',
-    'daily-014':'Which spreadsheet would you use to check the comma in the export first? Describe what you expect to see in one row.',
-  };
   function applyConnectedStory(lesson,episode,story){
     const {clue,grammar,decision,result,handoff,transfer}=episode;
-    const [constraint,assignment]=decision.split(/(?<=\.)\s+(?=(?:Choose|Decide|Explain|Pick|Say)\b)/);
-    const goal=assignment||STORY_SPEAKING_GOALS[lesson.id]||'Recommend a next step for this situation and explain your choice.';
-    const evidence=lesson.id==='daily-003'
-      ?'Desktop users who left the form said an insurance label was confusing.'
-      :lesson.id==='daily-007'
-        ?'For late pickups, staff need a contact number in case the order is delayed. The team does not know why those shoppers stopped.'
-        :'';
-    const facts=[clue,evidence,constraint].filter(Boolean).join(' ');
+    const facts=decision;
+    const [goal,followUp]=episode.speakingQuestions||[];
+    if(!facts?.trim()||!goal?.trim()||!followUp?.trim()||goal===followUp)throw Error('Incomplete Speaking brief for '+lesson.id);
     const frames=[
-      {label:'Recommend an action',phrase:'I’d start by…',uk:'Я б почав із…',example:'I’d start by checking the printed receipt.'},
-      {label:'Explain a reason',phrase:'That would help because…',uk:'Це допоможе, бо…',example:'That would help because the visitor could see where to go.'},
-      {label:'Name a check',phrase:'I’d know it worked if…',uk:'Я б зрозумів, що це спрацювало, якби…',example:'I’d know it worked if the second scan showed the same ticket.'},
+      {label:'Recommend an action',phrase:'I’d start by…',uk:'Я б почав із…',example:'I’d start by [action].'},
+      {label:'Explain a reason',phrase:'That would help because…',uk:'Це допоможе, бо…',example:'That would help because [reason from the situation].'},
+      {label:'Name a check',phrase:'I’d know it worked if…',uk:'Я б зрозумів, що це спрацювало, якби…',example:'I’d know it worked if [observable result].'},
     ];
     const isHandover=lesson.id==='daily-006';
     if(isHandover){
@@ -710,38 +748,28 @@ Circuit breakers|A circuit breaker temporarily stops calls to a failing dependen
       lesson.grammar.exercises=[{
         id:lesson.id+'-g0',prompt:'A role change ___ explain the different results.',
         options:['might','does','was'],correct:0,explanation:'Might presents an explanation as possible.',
-        openPrompt:'Suggest what might explain why two accounts see different booking results.',
         targetForm:'Subject + might, may or could + base verb',example:'A wrong date might explain the missing report.',
         responseKind:'sentence',instruction:'Write one sentence that makes the uncertainty clear.',
       }];
     }
-    lesson.mission='Follow a workplace case from the first report through the team’s decision and its outcome.';
+    lesson.mission=story[0].sentence;
     lesson.reading.title=isHandover?'Booking ticket':'Read the situation';
+    if(!grammar?.trim())throw Error('Missing grammar case for '+lesson.id);
     lesson.grammar.context=grammar;
-    for(const exercise of lesson.grammar.exercises){
-      exercise.instruction=(exercise.responseKind==='question'?'Write one complete question.':'Write one complete sentence.')+' Use the case above.';
-    }
-    if(episode.grammarPrompts){
-      if(episode.grammarPrompts.length!==lesson.grammar.exercises.length)throw Error('Missing grammar prompts for '+lesson.id);
-      lesson.grammar.exercises.forEach((exercise,i)=>{
-        exercise.openPrompt=episode.grammarPrompts[i];
-      });
-    }
-    if(isHandover)lesson.grammar.exercises[0].instruction='Write one complete sentence. Make the uncertainty clear.';
-    if(lesson.id==='daily-003'){
-      lesson.grammar.context='The team runs a short test after each small release. It counts finished bookings on phones and computers. Then it uses the results to choose the next change. The test does not ask for real insurance numbers.';
-      const goals=[
-        'What does the team count after each small release?',
-        'Ask a teammate how the test counts a finished booking.',
-        'You are on the team. Use “We” to say what the team does with the test results.',
-        'State which private information the test does not collect.',
-      ];
-      lesson.grammar.exercises=lesson.grammar.exercises.map((exercise,i)=>({...exercise,openPrompt:goals[i],instruction:exercise.instruction.replace('Use the case above.','Use the test described above.')}));
-    }
+    lesson.grammar.caseVersion=2;
+    if(lesson.week===7)lesson.grammar.explanation='Use the Present Simple after if or when. Use can for an option, must for a requirement and will for a future result.';
+    if(lesson.week===8)lesson.grammar.explanation='Use because with a full reason and because of with a noun phrase. Although introduces a contrast. However can connect two complete ideas.';
+    const prompts=episode.grammarPrompts;
+    if(!Array.isArray(prompts)||prompts.length!==lesson.grammar.exercises.length)throw Error('Missing grammar prompts for '+lesson.id);
+    lesson.grammar.exercises.forEach((exercise,i)=>{
+      if(!prompts[i]?.trim())throw Error('Missing grammar prompt for '+lesson.id+' #'+(i+1));
+      exercise.openPrompt=prompts[i];
+      exercise.instruction=(exercise.responseKind==='question'?'Write one complete question.':'Write one complete sentence.')+
+        (isHandover?' Make the uncertainty clear.':' Use the case above.');
+    });
     if(lesson.id==='daily-007'){
       lesson.grammar.exercises=lesson.grammar.exercises.map((exercise,i)=>i===0?{
         ...exercise,prompt:'The form ___ the phone field for daytime pickups.',
-        openPrompt:'What does the form do when a shopper chooses daytime pickup?',
         options:['skips','skip','is skip'],correct:0,explanation:'The subject “the form” takes “skips” in the Present Simple.',
         targetForm:'The form + verb ending in -s',example:'The app sends a receipt after payment.',
         responseKind:'sentence',instruction:'Write one complete sentence. Use the Present Simple to describe daytime pickup.',
@@ -749,65 +777,65 @@ Circuit breakers|A circuit breaker temporarily stops calls to a failing dependen
         ...exercise,
         targetForm:exercise.responseKind==='question'?'Does + subject + base verb?':i===3?'The form + does not + base verb':'The form + verb ending in -s',
         example:exercise.responseKind==='question'?'Does the app send a receipt?':i===3?'The app does not send a paper receipt.':'The app sends a receipt.',
-        openPrompt:exercise.responseKind==='question'?'Ask whether the form asks for a phone number for a late pickup.':i===3
-          ?'State which contact detail the daytime form leaves out.'
-          :'Name the contact detail the form collects for a late pickup.',
         instruction:exercise.responseKind==='question'?'Write one complete question. Use the Present Simple.':'Write one complete sentence. Use the Present Simple.',
       });
     }
     const practice=lesson.grammar.exercises[0];
-    const transferPrompts=[
-      'Describe one thing the new system normally does.',
-      'Describe one action a teammate took during a completed test of this system. Give a finished time.',
-      'Imagine the team checked the issue yesterday. Describe what happened then.',
-      'Politely ask what one field, result or message in this situation tells the user.',
-      'Compare two ways to address this issue. Say which uses fewer requests, records or manual steps.',
-      'Describe an investigation that someone on this team is doing right now.',
-      'State a real condition and what the team can do if that condition is met.',
-      'Choose one action to take in this case and give a reason.',
-      'Suggest one unconfirmed cause for the issue in this situation.',
-      'Describe what routinely happens to one record or request. Start with the item being processed.',
-      'State one action that must be forbidden to protect this system or its users.',
-      'Imagine changing one thing about this system. Say how it would affect the outcome.',
-    ];
+    const transferForm=lesson.week===4?'Could you explain + question word + subject + verb?':practice.targetForm;
+    if(!episode.transferPrompt||episode.wordIdeas?.length!==lesson.vocabulary.length||episode.wordIdeas.some(idea=>!idea?.trim())){
+      throw Error('Incomplete Review or Vocabulary for '+lesson.id);
+    }
     lesson.connectedPilot={kind:'workplace-story',facts,opening:goal,goal,transfer:{
       context:transfer,
-      prompt:isHandover?'Suggest one reason the export might be refused and say what you would check.':transferPrompts[lesson.week-1],
-      answer:'A short response that uses the form and connects to the new situation.',
-      explanation:practice.targetForm,
-      instruction:practice.instruction.replace('Use the case above.','Use this new situation.')+' '+practice.targetForm,
+      prompt:episode.transferPrompt,
+      answer:transferForm,
+      explanation:transferForm,
+      instruction:(isHandover?'Write one or two sentences. ':lesson.week===4?'Write one polite question. ':'Write one sentence. ')+transferForm,
     }};
     lesson.communication={version:1,scene:story[0].sentence,problem:clue,allowOwnScenario:false};
-    lesson.vocabulary.forEach(word=>{
-      word.conceptPrompt='Use “'+word.en+'” in a sentence about this situation. '+story[0].sentence;
+    // The scene, examples and guidance must describe this edition's case.
+    lesson.caseVersion=2;
+    lesson.concept={
+      ...lesson.concept,
+      caseStudy:{scene:story[0].sentence,problem:clue},
+      summary:lesson.type==='lesson'?lesson.concept.explanation:story[0].sentence,
+      steps:story.map(step=>step.sentence),
+      realWorldWhy:story[3].detail,
+      ukBrief:'Ситуація уроку. '+story[0].sentence+' Поняття. '+lesson.vocabulary.map(w=>w.en+' — '+w.uk).join(', '),
+    };
+    lesson.vocabulary.forEach((word,i)=>{
+      word.example=word.example.replace(/^In this handover: /,'');
+      word.conceptPrompt='Write one sentence using “'+word.en+'”.';
+      word.idea=episode.wordIdeas[i];
     });
     lesson.speaking={
       ...lesson.speaking,role:'colleague',scenarioId:null,code:null,
       frames,phrases:frames.map(frame=>frame.phrase),
-      scenario:{layerTitle:'Decide what to do next',context:constraint,task:goal,pointsToCover:[goal]},
-      prompt:goal,outline:[goal],questions:[
-        'Which action fits the new constraint?',
-        'How would you check that your choice worked?',
-        'What result would change your decision?',
-      ],
-      optionalQuestion:'What result would change your decision?',
-      model:'I’d choose one test that covers the constraint we just heard about, and I’d use its result to decide what happens next.',
-      retry:'Explain your choice and one way to check it.',
+      scenario:{layerTitle:'Decide what to do next',context:facts,task:goal,pointsToCover:[goal,followUp]},
+      prompt:goal,outline:[goal,followUp],
+      // Older saved role-play attempts expect three questions. The live dialogue uses two turns.
+      questions:[followUp,'Which detail in the situation supports your choice?','What could make you reconsider?'],
+      optionalQuestion:followUp,
+      model:'I’d suggest [action] because [detail from the case].',
+      retry:goal,
     };
+    const {writingPoints,writingRecipient}=episode;
+    if(!writingRecipient?.trim()||!Array.isArray(writingPoints)||writingPoints.length<2||writingPoints.length>3||
+       writingPoints.some(point=>!point?.trim()))throw Error('Incomplete Writing brief for '+lesson.id);
     lesson.writing={
       ...lesson.writing,frames:[
-        {label:'Record a result',phrase:'The check showed that…',uk:'Перевірка показала, що…',example:'The check showed that the receipt includes the right total.'},
-        {label:'State a remaining question',phrase:'We still need to find out whether…',uk:'Ще потрібно з’ясувати, чи…',example:'We still need to find out whether the printer can handle larger labels.'},
-        {label:'Hand over a next step',phrase:'Could you check…?',uk:'Чи можеш ти перевірити…?',example:'Could you check a payment in a second currency?'},
+        {label:'Report a finding',phrase:'We found that…',uk:'Ми з’ясували, що…',example:'We found that [confirmed result].'},
+        {label:'Request a check',phrase:'Could you check whether…?',uk:'Можеш перевірити, чи…?',example:'Could you check whether [expected result] happens?'},
+        {label:'Give a condition',phrase:'Before you…, please…',uk:'Перш ніж…, будь ласка…',example:'Before you [action], please [check].'},
       ],
       prompt:handoff,
       minWords:[10,20,30,40][lesson.progressionStage],
       targetWords:['15–35','25–50','40–70','55–90'][lesson.progressionStage],
-      checklist:['Report the confirmed result.','Include the requested next action or condition.','Make it clear what the next person should do.'],
-      model:'The evening check found one missing label. Could you check the second delivery before we update the schedule?',
-      brief:{layerTitle:'Share the result',format:'short work message',recipient:'the teammate taking over',
-        purpose:'Record what the team learned and give the next person enough information to continue.',
-        situation:result,requirements:['Include the relevant outcome from the situation.']},
+      checklist:[...writingPoints],
+      model:'[Confirmed result]. [What the recipient needs to know or do next].',
+      brief:{version:2,layerTitle:'What happened',format:'short work message',recipient:writingRecipient,
+        purpose:'Write a short message to '+writingRecipient+'.',
+        situation:result,requirements:[...writingPoints]},
     };
   }
 
@@ -835,7 +863,7 @@ Circuit breakers|A circuit breaker temporarily stops calls to a failing dependen
     const readingQuestions=story.map(({question,points},index)=>{
       const answer=points.join(' '),options=card.contrast.filter(text=>text!==answer).slice(index%3,index%3+2);
       return choice(question,answer,options,'Use the visible excerpt.',{
-        id:id+'-reading-question-'+(index+1),openPrompt:'Explain what happens in this excerpt. Focus on this question. '+question,
+        id:id+'-reading-question-'+(index+1),openPrompt:question,
         instruction:'Write a short explanation in your own words. Use the excerpt as your source.',
       });
     });
@@ -898,7 +926,7 @@ Circuit breakers|A circuit breaker temporarily stops calls to a failing dependen
         version:2,
         title:'Workplace Reading',
         guide:'Read each short excerpt and explain what you understood.',
-        format:'retell',
+        format:'retell',caseVersion:2,
         text:excerpts.join('\n\n'),
         questions:readingQuestions,
         retell:readingQuestions.at(-1).prompt,

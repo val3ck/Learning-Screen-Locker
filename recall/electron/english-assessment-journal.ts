@@ -23,16 +23,18 @@ export class EnglishAssessmentJournal {
   readonly reviewsFile:string;
   constructor(private readonly root:string){this.file=path.join(root,'assessment-journal.json');this.reviewsFile=path.join(root,'english-assessment-reviews.jsonl');}
 
-  publish(pending:EnglishGradeJournal):void{
-    if(!pending.entries.length)return;
-    let existing:EnglishGradeJournal;
-    try{existing=validGradeJournal(JSON.parse(readFileSync(this.file,'utf8'))) as EnglishGradeJournal;}
-    catch(error){if((error as NodeJS.ErrnoException).code!=='ENOENT')throw error;existing={version:1,entries:[],prompts:{},inputs:{}};}
+  readEntries():readonly EnglishGradeJournalEntry[]{return this.readJournal().entries;}
+
+  publish(pending:EnglishGradeJournal):readonly EnglishGradeJournalEntry[]{
+    if(!pending.entries.length)return [];
+    const existing=this.readJournal();
     const merged:EnglishGradeJournal=Bridge.mergeGradeJournal(existing,pending);
-    if(merged.entries.length===existing.entries.length)return;
+    if(merged.entries.length===existing.entries.length)return existing.entries;
     mkdirSync(this.root,{recursive:true});const temporary=path.join(this.root,'assessment-journal-'+randomUUID()+'.tmp');
     try{const handle=openSync(temporary,'wx',0o600);try{writeFileSync(handle,JSON.stringify(merged,null,2),'utf8');fsyncSync(handle);}finally{closeSync(handle);}renameSync(temporary,this.file);}
     finally{try{unlinkSync(temporary);}catch{}}
+    // Reuse the validated entries already in memory, avoiding a second disk read.
+    return merged.entries;
   }
 
   append(entry:EnglishGradeJournalEntry):Promise<void>{

@@ -325,7 +325,7 @@ probe|A limited check used to test whether a service has recovered.`.split('\n')
   function openReview(item){
     const sourceKind=item.reviewSourceKind||item.kind,sourcePrompt=item.reviewSourcePrompt||item.prompt;
     const base={...item,reviewSourceKind:sourceKind,reviewSourcePrompt:sourcePrompt,reviewTaskVersion:REVIEW_TASK_VERSION,kind:'open',chunks:undefined};
-    if(sourceKind==='coaching')return {...base,reviewIntent:'guided-practice',instruction:item.instruction||'Try the new example. Open the explanation if needed.',answerLabel:item.answerLabel||'Your short practice answer',contextLabel:'What to practise',responseLength:'1 short answer'};
+    if(sourceKind==='coaching')return {...base,reviewIntent:'guided-practice',instruction:item.instruction||'Try the new example. Open the explanation if needed.',answerLabel:item.answerLabel||'Your short practice answer',contextLabel:item.pilotTransfer?'New situation':'What to practise',responseLength:'1 short answer'};
     if(item.id==='diagnostic-intro')return {...base,reviewIntent:'introduction',
       prompt:'Introduce yourself to a new teammate in 2–3 sentences.',
       context:'Say what you study or do, what you are learning or working on, and what you want to practise. You can introduce yourself as a student; a company or job is not required.',
@@ -422,15 +422,15 @@ probe|A limited check used to test whether a service has recovered.`.split('\n')
         situation:'All shoppers used the same checkout form. Only shoppers who chose a late pickup (in the evening) had to enter a phone number. Staff could call them if an order was delayed. For daytime pickups, shoppers skipped only the phone number field. More shoppers finished checkout during the pilot. Every late pickup had a contact number.',
         purpose:'The next store wants to try the same checkout form.',requirements:['What changed for shoppers at the pilot store?','When should the next store ask for a phone number, and when can it skip this field?']};
     }
-    if(lesson.connectedPilot)return {...b,task:lesson.writing.prompt};return {...b,task:'Write a '+b.format+' to '+b.recipient+(lesson.communication?.allowOwnScenario?'. Use the practical workflow below, or keep your own coherent situation about this topic.':'. Use the practical workflow scenario below.')};}const c=lesson.communication;if(!c)return null;const format=lesson.writing.prompt.match(/Write a (.+?) about /)?.[1]||'short work message',purpose=format==='handover note'?'A handover note helps the teammate taking over this work.':format==='PR comment'?'A PR comment explains the change to its reviewer.':format==='incident update'?'An incident update tells the team what happened and what happens next.':'A Slack update helps the team understand the current work.';const advanced=lesson.progressionStage>=2;return {format,purpose,recipient:format==='PR comment'?'the reviewer':format==='handover note'?'the teammate taking over this work':'your team',situation:c.scene+' '+c.problem,proposal:c.proposal,alternative:c.alternative,task:'Write a '+format+' to '+(format==='PR comment'?'the reviewer':format==='handover note'?'the teammate taking over this work':'your team')+(c.allowOwnScenario?'. Use the situation below, or keep your own coherent situation about this topic.':'. Use the situation below.'),requirements:advanced?['Recommend an approach for this specific problem and explain why.','Compare it with the alternative and acknowledge one reasonable objection.','Say what evidence or result would make you reconsider.']:['Describe the current problem in this situation.','Say what should happen next and why; you may support the proposal or suggest another action.','Name ONE detail, question or result that still needs checking. You may propose a sensible check.']};}
-  function rawAreaItems(session,area){const l=session.lesson;if(area==='review')return session.reviews.map((r,i)=>({key:'review-'+i,task:r.prompt+' Instructions: '+(r.instruction||'')+' Context: '+(r.context||r.explanation),intent:r.reviewIntent,requiredWord:r.reviewIntent==='vocabulary'?r.answer:undefined,practiceAnswer:r.reviewIntent==='guided-practice'?r.answer:undefined,reference:r.sourceReference||undefined}));if(area==='vocabulary')return [...l.vocabulary.map((w,i)=>({key:'vocab-'+i,task:(w.conceptPrompt||'Write your own sentence using '+w.en+' naturally.')+' Meaning: '+w.definition})),...(session.answers['vocab-example']?.trim()?[{key:'vocab-example',task:'Explain your own situation using at least two of this lesson’s words.'}]:[])];if(area==='reading'){
+    if(lesson.connectedPilot||b.version===2)return {...b,task:lesson.writing.prompt};return {...b,task:'Write a '+b.format+' to '+b.recipient+(lesson.communication?.allowOwnScenario?'. Use the practical workflow below, or keep your own coherent situation about this topic.':'. Use the practical workflow scenario below.')};}const c=lesson.communication;if(!c)return null;const format=lesson.writing.prompt.match(/Write a (.+?) about /)?.[1]||'short work message',purpose=format==='handover note'?'A handover note helps the teammate taking over this work.':format==='PR comment'?'A PR comment explains the change to its reviewer.':format==='incident update'?'An incident update tells the team what happened and what happens next.':'A Slack update helps the team understand the current work.';const advanced=lesson.progressionStage>=2;return {format,purpose,recipient:format==='PR comment'?'the reviewer':format==='handover note'?'the teammate taking over this work':'your team',situation:c.scene+' '+c.problem,proposal:c.proposal,alternative:c.alternative,task:'Write a '+format+' to '+(format==='PR comment'?'the reviewer':format==='handover note'?'the teammate taking over this work':'your team')+(c.allowOwnScenario?'. Use the situation below, or keep your own coherent situation about this topic.':'. Use the situation below.'),requirements:advanced?['Recommend an approach for this specific problem and explain why.','Compare it with the alternative and acknowledge one reasonable objection.','Say what evidence or result would make you reconsider.']:['Describe the current problem in this situation.','Say what should happen next and why; you may support the proposal or suggest another action.','Name ONE detail, question or result that still needs checking. You may propose a sensible check.']};}
+  function rawAreaItems(session,area){const l=session.lesson;if(area==='review')return session.reviews.map((r,i)=>({key:'review-'+i,task:r.prompt+' Instructions: '+(r.instruction||'')+' Context: '+(r.context||r.explanation),intent:r.reviewIntent,requiredWord:r.reviewIntent==='vocabulary'?r.answer:undefined,practiceAnswer:r.reviewIntent==='guided-practice'&&!r.pilotTransfer?r.answer:undefined,reference:r.sourceReference||undefined}));if(area==='vocabulary')return [...l.vocabulary.map((w,i)=>({key:'vocab-'+i,task:(w.conceptPrompt||'Write your own sentence using '+w.en+' naturally.')+' Meaning: '+w.definition,requiredWord:w.en,intent:'vocabulary'})),...(session.answers['vocab-example']?.trim()?[{key:'vocab-example',task:'Explain your own situation using at least two of this lesson’s words.'}]:[])];if(area==='reading'){
     if(l.reading.version===2)return l.reading.steps.map(step=>{
       const question=l.reading.questions[step.questionIndex];
-      return {key:step.answerKey,taskId:step.id,task:question.openPrompt||question.prompt,
+      return {key:step.answerKey,taskId:step.id,task:question.openPrompt||question.prompt,instruction:question.instruction,
         context:step.text,requiredFacts:step.requiredFacts||[],intent:l.reading.format==='retell'?'reading-retell':'reading-comprehension'};
     });
     const legacyChoice=l.reading.questions.every((_,i)=>/^\d+$/.test(session.answers?.['reading-'+i]||'')&&session.results?.['reading-'+i]?.correct&&session.results?.['reading-'+i]?.scope!=='ai');const qItems=legacyChoice?[]:l.reading.questions.map((q,i)=>({key:'reading-'+i,task:(q.openPrompt||q.prompt)+(q.instruction?' Instructions: '+q.instruction:'')+(q.targetForm?' Target structure: '+q.targetForm:'')}));return [...qItems,{key:'retell',task:l.reading.retell}];}if(area==='speaking'){const sc=l.speaking.scenario,frames=(l.speaking.frames||[]).map(f=>f.phrase).join(' | '),mainTask=sc?sc.layerTitle+'. '+sc.context+' Task: '+sc.task+' Cover: '+sc.pointsToCover.join(' ')+(frames?' Recommended native speaking forms: '+frames:''):l.speaking.prompt;const reference={kind:'earlier-work',title:l.title,task:mainTask,answer:session.answers.monologue||''};return [{key:'monologue',task:mainTask,responseMode:session.sources?.monologue==='voice'?'speech-transcript':'typed'},...l.speaking.questions.map((q,i)=>({key:'turn-'+i,task:q,reference,responseMode:session.sources?.['turn-'+i]==='voice'?'speech-transcript':'typed'})),{key:'retry',task:'Give a shorter, clearer version of your main point in your own words.',reference,responseMode:session.sources?.retry==='voice'?'speech-transcript':'typed'}];}if(area==='writing'){const b=writingBrief(l),frames=(l.writing?.frames||[]).map(f=>f.phrase).join(' | ');return [{key:'writing',task:b?b.task+(l.communication?.allowOwnScenario?' Optional source situation: ':' Situation: ')+b.situation+(b.proposal?' Colleague proposes: '+b.proposal:'')+' Required: '+b.requirements.join(' ')+(l.progressionStage>=2&&b.alternative?' Alternative: '+b.alternative:'')+(frames?' Recommended native writing forms: '+frames:''):l.writing.prompt}];}if(area==='listening'&&(l.listening.version===2||l.listening.sourceBound))return l.listening.questions.map((q,i)=>({
-      key:'listening-'+i,taskId:q.id,task:q.openPrompt||q.prompt,
+      key:'listening-'+i,taskId:q.id,task:q.openPrompt||q.prompt,instruction:q.instruction,
       requiredFacts:q.requiredFacts,intent:l.listening.version===2&&i===0?'listening-gist':'listening-detail',
       context:l.listening.version===2&&i?l.listening.dialogue[q.evidenceTurn-1]?.text:undefined
     }));if(area==='grammar'||area==='listening')return (area==='grammar'?l.grammar.exercises:l.listening.questions).map((q,i)=>({key:area+'-'+i,task:(q.openPrompt||q.prompt)+(q.instruction?' Instructions: '+q.instruction:'')+(q.targetForm?' Target grammar/form: '+q.targetForm:'')+(area==='grammar'&&l.grammar.context?' Case for this block: '+l.grammar.context:''),targetForm:q.targetForm,intent:q.openPrompt?'open-response':'multiple-choice',options:area==='grammar'&&q.openPrompt?undefined:q.options}));throw Error('Unknown assessment area.');}
@@ -444,16 +444,16 @@ probe|A limited check used to test whether a service has recovered.`.split('\n')
      if(adapted&&session.taskRevisions?.[area]===adapted.id)return [item.context??(area==='grammar'?session.lesson.grammar.context:undefined),adapted.explanation].filter(Boolean).join(' ');
      if(item.context)return item.context;
      if(area==='review'){const row=session.reviews[index];return row?.context||row?.explanation||'';}
-     if(area==='vocabulary'){const word=lesson.vocabulary[index];return word?[word.definition,word.example].filter(Boolean).join('\n'):'';}
+     if(area==='vocabulary'){const word=lesson.vocabulary[index];return word?[word.definition,word.idea?'Optional idea: '+word.idea:''].filter(Boolean).join('\n'):'';}
      if(area==='reading'){const step=lesson.reading.steps?.find(step=>step.answerKey===key||step.questionIndex===index);return step?.text||lesson.reading.text;}
      if(area==='listening')return [lesson.listening.context,...lesson.listening.dialogue.map(turn=>turn.speaker+': '+turn.text)].filter(Boolean).join('\n');
      if(area==='grammar')return [lesson.grammar.context,lesson.grammar.explanation].filter(Boolean).join('\n');
      if(area==='speaking')return lesson.speaking.scenario?.context||lesson.communication?.scene||lesson.concept.explanation;
-     if(area==='writing')return lesson.writing.brief?.situation||lesson.communication?.scene||'';
+     if(area==='writing')return writingBrief(lesson)?.situation||lesson.communication?.scene||'';
      return '';
    }
    function areaItems(session,area){
-     const prior=session.aiAssessments?.[area],memory=[...(session.priorLearning||[]),...learningMemory(session)].slice(-8);
+     const report=session.aiAssessments?.[area],prior=report?.taskRevision===session.taskRevisions?.[area]?report:undefined,memory=[...(session.priorLearning||[]),...learningMemory(session)].slice(-8);
      const items=rawAreaItems(session,area);
      return items.map(item=>{
        const previous=prior?.answers?.find(r=>r.key===item.key),index=Number(item.key.split('-').at(-1));
@@ -697,10 +697,81 @@ probe|A limited check used to test whether a service has recovered.`.split('\n')
     englishLessonPrompts(lesson);
     return lesson;
   }
+  // Update the old generic card only. A completed task or a personal version
+  // retains its original contract. Never replace the learner's draft or grade.
+  function refreshWriting(session,current){
+    const brief=session?.lesson?.writing?.brief;
+    if(!current||session?.status!=='active'||session.lessonId!==current.id||
+       session.lesson?.connectedPilot?.kind!=='workplace-story'||current.writing?.brief?.version!==2||
+       brief?.requirements?.length!==1||brief.requirements[0]!=='Include the relevant outcome from the situation.'||
+       session.taskRevisions?.writing||session.lessonAdaptations?.some(change=>change.changedAreas?.includes('writing'))||
+       aiPassed(session,'writing'))return false;
+    session.lesson.writing=JSON.parse(JSON.stringify(current.writing));
+    if(session.aiAssessments?.writing)(session.taskRevisions??={}).writing='writing-brief-v2';
+    return true;
+  }
+  // Update only unfinished catalogue tasks. A personalised version or a
+  // completed task belongs to the learner, including its original evidence.
+  function refreshCases(session,current,catalogue){
+    if(!current||session?.status!=='active'||session.lessonId!==current.id||
+       session.lesson?.connectedPilot?.kind!=='workplace-story'||current.caseVersion!==2)return false;
+    let changed=refreshWriting(session,current);
+    const lesson=session.lesson;
+    if(lesson.caseVersion===2)return changed;
+    const copy=value=>JSON.parse(JSON.stringify(value));
+    const available=area=>!session.taskRevisions?.[area]&&
+      !session.lessonAdaptations?.some(change=>change.changedAreas?.includes(area))&&!aiPassed(session,area);
+    function invalidate(area){
+      if(session.aiAssessments?.[area])(session.taskRevisions??={})[area]='case-v2-'+area;
+      if(session.blockSummaries)delete session.blockSummaries[area];
+    }
+    lesson.concept=copy(current.concept);
+    lesson.mission=current.mission;
+    lesson.connectedPilot.transfer=copy(current.connectedPilot.transfer);
+    if(available('review')){
+      for(const item of session.reviews||[]){
+        if(!item.pilotTransfer||item.id!=='story-transfer-'+item.lessonId)continue;
+        const source=catalogue?.find(l=>l.id===item.lessonId)?.connectedPilot?.transfer;
+        if(source&&item.prompt!==source.prompt){
+          Object.assign(item,copy(source),{reviewSourcePrompt:source.prompt,contextLabel:'New situation'});
+          invalidate('review');
+        }
+      }
+    }
+    if(available('vocabulary')&&lesson.vocabulary.every((word,i)=>current.vocabulary[i]?.en===word.en)){
+      lesson.vocabulary=copy(current.vocabulary);
+      invalidate('vocabulary');
+    }
+    for(const area of ['grammar','reading','listening']){
+      if(!available(area)||area!=='grammar'&&lesson[area].version!==2)continue;
+      if(area==='listening'&&listeningGistPassed(session))continue;
+      const key=area==='grammar'?'exercises':'questions',updated=copy(current[area]);
+      const previous=lesson[area][key];
+      if(previous.length!==updated[key].length)continue;
+      updated[key].forEach((q,i)=>{
+        const old=previous[i];
+        if(old.options[old.correct]===q.options[q.correct]&&old.options.length===q.options.length&&
+           old.options.every(option=>q.options.includes(option))){
+          q.options=old.options;
+          q.correct=old.correct;
+        }
+      });
+      lesson[area]=updated;
+      invalidate(area);
+    }
+    if(available('speaking')&&!session.liveSpeaking&&!session.answers?.monologue){
+      lesson.speaking=copy(current.speaking);
+      for(const key of ['facts','opening','goal'])lesson.connectedPilot[key]=current.connectedPilot[key];
+      invalidate('speaking');
+    }
+    lesson.caseVersion=2;
+    return true;
+  }
   function refreshSession(session,history=[],catalogue=[]){
     if(!session)return false;
     let changed=false;
     const current=catalogue.find(l=>l.id===session.lessonId);
+    if(refreshCases(session,current,catalogue))changed=true;
     const sourceLesson=current?.connectedPilot?.kind==='workplace-story'&&current.version!==session.lesson.version?undefined:current;
     if(!session.lesson.communication&&sourceLesson?.communication){session.lesson.communication=JSON.parse(JSON.stringify(sourceLesson.communication));if(session.answers?.writing?.trim()||session.answers?.monologue?.trim())session.lesson.communication.allowOwnScenario=true;changed=true;}
     if(session.status==='active'&&sourceLesson?.listening.version===2&&!sourceLesson.connectedPilot&&session.lesson.listening.version!==2
@@ -752,4 +823,4 @@ probe|A limited check used to test whether a service has recovered.`.split('\n')
     const speaking=['monologue','turn-0','turn-1','turn-2','retry'];if(speaking.includes(key)&&speaking.every(k=>knownReport(session,k)&&session.results[k]?.wordingChecked))session.feedback.speaking={source:'local',summary:'The wording of all five replies has been checked. The recording, pronunciation and meaning are not automatically graded.',corrections:[]};else if(speaking.includes(key))delete session.feedback.speaking;
     return report;
   }
-  export {writingBrief,validBlockConclusion,validConclusion,learningMemory,coachingReviews,parsePersonalReview,handoffPrompt,validAssessment,answerArea,openReview,reviewReference,reviewIdentity,uniqueReviews,areaItems,assessmentBundle,aiPassed,listeningGistPassed,pilotGistHelp,acceptAssessment,prepareReview,validGuidedTasks,buildGuidedTasks,findGuidedTask,evaluateGuided,guidedPassed,DEFINITIONS,GRAMMAR,normalize,gap,wordTask,englishLesson,refreshSession,knownReport,validReport,acceptLanguageCheck};
+  export {writingBrief,refreshWriting,refreshCases,validBlockConclusion,validConclusion,learningMemory,coachingReviews,parsePersonalReview,handoffPrompt,validAssessment,answerArea,openReview,reviewReference,reviewIdentity,uniqueReviews,areaItems,assessmentBundle,aiPassed,listeningGistPassed,pilotGistHelp,acceptAssessment,prepareReview,validGuidedTasks,buildGuidedTasks,findGuidedTask,evaluateGuided,guidedPassed,DEFINITIONS,GRAMMAR,normalize,gap,wordTask,englishLesson,refreshSession,knownReport,validReport,acceptLanguageCheck};

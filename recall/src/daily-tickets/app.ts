@@ -1,4 +1,4 @@
-import {recallIcon} from '../../../shared/recall-design.mjs';
+import {bindRecallAppearance,recallIcon} from '../../../shared/recall-design.mjs';
 import {tutorChat} from '../../../shared/tutor-luna.js';
 import '../../../shared/recall-design.css';
 import '../../../shared/tutor-luna.css';
@@ -13,6 +13,7 @@ declare global {
     recallTickets:{invoke(action:string,value?:unknown):Promise<unknown>;clock(listener:(elapsed:number)=>void):void;onAssistHighlight(callback:(target:AssistTarget)=>void):()=>void};
   }
 }
+bindRecallAppearance();
 const api=window.recallTickets;
 api.onAssistHighlight(target=>{
   const result=showAssistHighlight(target);
@@ -116,7 +117,7 @@ test('${ticket.id}', async () => {
       ${suggestions?.length?suggestions.map(item=>`<div class="live-option"><strong>#${item.number} ${escape(item.title)}</strong>
       ${button('live-take','Взяти',String(item.number))}</div>`).join(''):suggestions?'Схожих доступних задач зараз немає.':''}
       </section>`:''}
-    ${state.live?`<section class="panel">
+    ${state.live?`<section class="panel ticket-live">
       <div class="meta">${escape(state.live.repo)} #${state.live.number}</div>
       <h2>${escape(state.live.title)}</h2>
       <p>${{available:'Локальна робота',published:'PR опубліковано',merged:'Зміни прийнято',closed:'Закрито на GitHub',claimed:'Хтось уже працює'}[state.live.status]}</p>
@@ -159,6 +160,18 @@ root.addEventListener('click',async event=>{
     error=(failure instanceof Error?failure.message:String(failure)).replace(/^Error invoking remote method .*?: Error: /s,'');
   }finally{
     pending='';render();
+    // Focus refreshes and clock ticks must not replay a ticket change or a submitted check.
+    if(!error&&document.documentElement.dataset.recallMotion==='on'){
+      if(action==='take'){
+        board.querySelector('li.selected')?.classList.add('ticket-selected-now');
+        work.querySelector('.ticket-task')?.classList.add('recall-enter');
+      }else if(action==='next-series')board.querySelector('.ticket-board')?.classList.add('recall-enter');
+      else if(action==='live-take')work.querySelector('.ticket-live')?.classList.add('recall-enter');
+      else if(action==='check'||action==='live-check'){
+        const area=action==='check'?'.ticket-task':'.ticket-live';
+        work.querySelector(area+' .ticket-report')?.classList.add('recall-result');
+      }
+    }
     ['fork','pr-no'].forEach((id,index)=>{
       const field=root.querySelector<HTMLInputElement>('#'+id);
       if(field&&fieldValues[index]&&(index===0||!view?.state.live?.pr))field.value=fieldValues[index]!;

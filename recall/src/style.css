@@ -105,7 +105,7 @@
   .ai-route label:has([data-ai-model]){grid-column:1 / span 2}
   .ai-route label:has([data-ai-effort]){grid-column:3 / span 2}
 }
-@media(max-width:440px){
+@media(max-width:540px){
   .ai-route{grid-template-columns:60px minmax(0,1fr)}
   .ai-route .ai-route-identity,.ai-route .button{grid-column:2;grid-row:auto}
   .ai-route label:has([data-ai-model]),.ai-route label:has([data-ai-effort]){grid-column:1 / -1}

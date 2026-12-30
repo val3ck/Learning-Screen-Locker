@@ -19,11 +19,16 @@ export function liveReserve(config:{keys?:Record<string,string>;models?:Record<s
   return result;
 }
 
+export function mentionsCriteria(q:string){
+  return /критері|критери|вимог[иуа]|требовани|\b(?:criteria|criterion|rubric|requirements?|checklist)\b/iu.test(q);
+}
 export function editRequested(q:string){
-  const action=/(?:відредагуй|підправ|перепиши|перероби|перефразуй|переформулюй|поміняй|зміни|спрости|уточни формулювання|измени|отредактируй|перепиши|поменяй|rewrite|rephrase|simplify|edit\b|clarify the wording)/iu;
-  const task=/(?:умов|завдан|задан|услови|урок|приклад|вправ|формулюван|інструкці|картк|\b(?:case|task|exercise|question|example|lesson|instructions?|prompt)\b)/iu;
-  return !/(?:не\s+(?:треба\s+)?(?:міняй|змін|редаг|перепис|перероб|чіпай|спрощ)|не хочу.{0,20}(?:змін|редаг|перепис)|don['’]t|do not|без змін|як (?:мені|самому)|how (?:do|can) i)/iu.test(q)
-    && action.test(q)&&task.test(q);
+  const text=q.toLowerCase().replace(/\s+/gu,' ').trim();
+  const action=/(?:відредагу|редагува|підправ|перепиш|переписа|перероб|перефраз|переформул|(?:по|з|за)мін(?:и|я|юй)|уточн(?:и|іть|ити)|конкретиз|спрост|измени|изменить|отредактир|поменя|переформулир|упрост|уточни|\b(?:change|update|rewrite|reword|rephrase|simplify|replace|edit)\b|clarify the wording)/u;
+  const task=/(?:умов|завдан|задан|услови|урок|приклад|вправ|формулюван|інструкці|картк|промп?т|питання|вопрос|\b(?:case|task|exercise|question|example|lesson|instructions?|prompt|wording)\b)/u;
+  if(/(?:не\s+(?:(?:треба|потрібно|варто|хочу|слід|можна|надо|нужно|стоит|хочеш|просив|проси)\s+)?(?:[а-яіїєґё]+\s+){0,2}(?:(?:по|з|за)?мін|змін|редаг|відредаг|перепи|перероб|чіпай|спро|уточн|переф|измен|меня|помен|отредакт)|don['’]t|do not|no need to|без змін|як (?:мені|самому)|как (?:мне|самому)|how (?:do|can) i)/u.test(text))return false;
+  if(/(?:мо[юєяї]|м[іо]й|my|мо[йюяё])\s+(?:відповід|текст|реченн|лист|чернет|ответ|answer|text|draft|message|sentence)/u.test(text)&&!/(?:сам[уе] (?:завдання|умову)|промп?т|the prompt)/u.test(text))return false;
+  return (task.test(text)||mentionsCriteria(text))&&(action.test(text)||/(?:зроби|зробити|сделай|make).{0,45}(?:конкретн|точніш|зрозуміліш|чіткіш|простіш|clearer|more specific)/u.test(text));
 }
 export function watchRequest(q:string){
   if(/(?:не стеж|не слідкуй|припини стеж|досить підказ|вимкни нагляд|stop watching|stop checking)/iu.test(q))return 'off';

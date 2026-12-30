@@ -95,7 +95,8 @@ body:has(.surrender-bar button:not([hidden])) .sql-chat-widget { --chat-offset: 
 .sql-chat-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
 .sql-chat-status { flex: 1 1 150px; font-size: .82rem; line-height: 1.45; margin: 0; }
 
-.sql-chat:not([hidden]) { animation: luna-panel-in 170ms ease-out; transform-origin: bottom right; }
+[data-recall-motion=on] .sql-chat:not([hidden]) { animation: luna-panel-in 270ms cubic-bezier(.2,.88,.3,1.08); transform-origin: bottom right; }
+[data-recall-motion=on] .en-luna-widget .sql-chat { transform-origin: bottom left; }
 .sql-chat-answer { font-size: 1rem; min-width: 0; }
 .sql-chat-answer p { margin: 6px 0 10px; white-space: pre-wrap; }
 .sql-chat-answer p:last-child { margin-bottom: 0; }

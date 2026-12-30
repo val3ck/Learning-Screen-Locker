@@ -16,7 +16,8 @@ watchRecallMotion();
 const $ = selector => document.querySelector(selector);
 const html = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const storageKey = 'neovim-quest-v1';
-const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const reducedMotion = () => reduceMotion.matches || document.documentElement.dataset.recallMotion !== 'on';
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem(storageKey) || '{}') || {}; } catch { /* Storage is optional. */ }
 const sharedProgress=await connectProgress(saved,storageKey,chapters);
@@ -136,16 +137,16 @@ async function speak(entry, { signal=flow.signal, point=null, record=true, speed
   const finish = value => { signal.removeEventListener('abort',abort); sound.endDialogue(voice); return value; };
   currentEntry={ chapter,step,exam:examIndex,...entry }; pointSpec=null; requestPointerUpdate();
   const box=$('#dialogue'); const wasVisible=box.classList.contains('visible'); box.classList.remove('visible');
-  if (wasVisible && !await wait(reducedMotion?0:210,controller.signal)) return finish(false);
+  if (wasVisible && !await wait(reducedMotion()?0:210,controller.signal)) return finish(false);
   if (controller.signal.aborted) return finish(false);
-  speechState={typing:!reducedMotion,index:0};
+  speechState={typing:!reducedMotion(),index:0};
   box.dataset.tone=entry.kind==='success'||entry.kind==='routeHit'?'success':''; renderSpeechText();
   if(record){const previous=dialogues.at(-1);if(!previous||previous.kind!==currentEntry.kind||previous.chapter!==chapter||previous.step!==step||entry.kind==='routeHit')dialogues.push({...currentEntry});dialogues=dialogues.slice(-150);persist();}
   box.classList.add('visible');
-  if(!await wait(reducedMotion?0:250,controller.signal))return finish(false);
+  if(!await wait(reducedMotion()?0:250,controller.signal))return finish(false);
   pointSpec=point;requestPointerUpdate();
-  if(!reducedMotion){
-    while(speechState.index<[...dialogueText(currentEntry,language)].length){
+  if(!reducedMotion()){
+    while(!reducedMotion() && speechState.index<[...dialogueText(currentEntry,language)].length){
       const chars=[...dialogueText(currentEntry,language)],char=chars[speechState.index++]; renderSpeechText();
       sound.tick(char,entry.kind);
       if(!await wait(speed+(/[.?!]/.test(char)?95:char==='\n'?130:0),controller.signal))return finish(false);
@@ -186,10 +187,10 @@ function scenePoint(){return sandbox||!engine?null:examSession?(goal()?{cell:goa
 async function startMission(c,s=0,isSandbox=false,exam=null,restore=null){
   const signal=newFlow();phase='transition';pointSpec=null;requestPointerUpdate();
   $('.console').classList.add('changing');$('#dialogue').classList.remove('visible');
-  if(!await wait(reducedMotion?0:380,signal))return;
+  if(!await wait(reducedMotion()?0:380,signal))return;
   prepareScene(c,s,isSandbox,exam,restore);$('.console').classList.add('awakened');$('.console').classList.remove('silent','changing','hit');sound.setScene('game');
   const line=speak({kind:isSandbox?'sandbox':exam!==null?'examIntro':'mission'},{signal,point:scenePoint()});
-  if(!await wait(reducedMotion?0:550,signal))return;phase='playing';focusEditor();await line;
+  if(!await wait(reducedMotion()?0:550,signal))return;phase='playing';focusEditor();await line;
   if(!signal.aborted&&phase==='playing'&&examSession?.done&&!solved)await finishMission();
 }
 async function runOpening(position={chapter:0,step:0}){
@@ -243,7 +244,7 @@ function renderBuffer(reveal=false){
       const cursor=current&&col===engine.col,isTarget=target?.[0]===r&&target?.[1]===col&&!solved,selected=selection&&offset+col>=selection[0]&&offset+col<selection[1];
       const correction=corrections.find(g=>g.position[0]===r&&g.position[1]===col);
       const char=isTarget&&!cursor&&(!line[col]||line[col]===' ')?'◆':line[col]||' ';
-      const appear=reveal&&char.trim()&&!reducedMotion;
+      const appear=reveal&&char.trim()&&!reducedMotion();
       const classes=['cell',cursor?'cursor':'',cursor&&engine.mode==='insert'?'insert-cursor':'',isTarget&&!cursor?'target':'',selected?'selected':'',correction?'correction':'',appear?'materialize':''].filter(Boolean).join(' ');
       const style=appear?`style="--arrival:${Math.min(appearanceIndex++*9,1300)}ms"`:'';
       content+=`<span class="${classes}" data-row="${r}" data-col="${col}" ${cursor?'id="cursor"':''} ${correction?`title="${html(correction.hint[language])}"`:''} ${style} aria-hidden="true">${html(char)}</span>`;

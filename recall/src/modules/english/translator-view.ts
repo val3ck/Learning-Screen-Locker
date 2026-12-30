@@ -1,3 +1,5 @@
+import {motionEnabled} from '../../motion';
+
 type Selection = {text:string;context:string};
 type Provider = 'auto';
 const CEFR_LEVELS = ['A1','A2','B1','B2','C1','C2'] as const;
@@ -31,12 +33,12 @@ function close(returnFocus=true){
   const trigger=restoreFocus;
   restoreFocus=null;
   if(returnFocus)trigger?.focus({preventScroll:true});
-  if(window.matchMedia('(prefers-reduced-motion: reduce)').matches){panel.remove();return;}
+  if(!motionEnabled()){panel.remove();return;}
   panel.inert=true;
   panel.setAttribute('aria-hidden','true');
   const remove=()=>{window.clearTimeout(timeout);panel.remove();};
   const timeout=window.setTimeout(remove,220);
-  panel.addEventListener('animationend',remove,{once:true});
+  panel.addEventListener('animationend',event=>{if(event.target===panel)remove();});
   panel.classList.add('is-closing');
 }
 function installDismissHandlers(){

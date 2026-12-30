@@ -7,6 +7,7 @@ import type {EnglishDocument} from '../src/modules/english/types';
 import type {LearningAction,LearningOutcome} from '../src/core/learning';
 import {kyivDayKey} from '../src/core/calendar';
 import {EnglishAssessmentJournal} from './english-assessment-journal';
+import {summarizeEnglishGrades} from '../src/core/english-insights';
 export class EnglishHost {
   private readonly assessmentJournal:EnglishAssessmentJournal;
   private journalPending=false;
@@ -42,15 +43,30 @@ export class EnglishHost {
   save(){if(this.saveTimer)clearTimeout(this.saveTimer);this.saveTimer=null;if(!this.dirty)return;const next=this.repository.write(this.controller.document,this.baseRevision,'desktop') as EnglishDocument;this.baseRevision=next.revision;this.controller.document.revision=next.revision;this.dirty=false;this.lastSave=this.now().getTime();this.publishJournal();}
   private publishJournal(){
     const course=this.controller.document.course,pending=course.gradeJournal;
-    if(!pending.entries.length)return;
+    if(!pending.entries.length){
+      // A controller is replaced on startup, import, resume or browser revision.
+      // Ordinary typing and timer checkpoints reuse its numeric snapshot.
+      if(!this.controller.recordedGrades){
+        try{this.controller.recordedGrades=summarizeEnglishGrades(this.assessmentJournal.readEntries());}
+        catch{this.controller.recordedGrades=summarizeEnglishGrades([]);}
+      }
+      return;
+    }
     try{
-      this.repository.locked(()=>this.assessmentJournal.publish(pending));
+      const committed=this.repository.locked(()=>this.assessmentJournal.publish(pending));
+      this.controller.recordedGrades=summarizeEnglishGrades(committed);
       // The state file still contains these records until the next save. A
       // restart can replay them without duplicating the committed journal.
       course.gradeJournal={version:1,entries:[],prompts:{},inputs:{}};
       this.journalPending=false;
     }catch{
       this.journalPending=true;
+      // A failed journal write leaves the pending grade in course JSON. Include
+      // it once even if another publisher already persisted the same audit ID.
+      try{
+        const saved=this.assessmentJournal.readEntries();
+        this.controller.recordedGrades=summarizeEnglishGrades([...saved,...pending.entries]);
+      }catch{this.controller.recordedGrades=summarizeEnglishGrades(pending.entries);}
     }
   }
   finish(reason:LearningOutcome){this.controller.finish(reason);this.dirty=true;this.save();this.owned=false;this.repository.release('desktop');}

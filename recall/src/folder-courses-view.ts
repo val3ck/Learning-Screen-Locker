@@ -70,10 +70,9 @@ export class FolderCoursesView {
     const course=courses.find(value=>value.id===this.courseId);
     this.trackCourse(course&&(!this.review||dueQuestions(course).length)?course.id:null);
     const message=this.message?`<p class="notice" role="${this.error?'alert':'status'}">${escape(this.message)}</p>`:'';
-    this.root.innerHTML=course?this.coursePage(course,message):`<section class="track-card-section"><h2>Майстерні</h2></section>
-      <div class="folder-course-toolbar"><button type="button" class="button secondary" data-course-refresh ${this.pending?'disabled':''}>Оновити список</button></div>
+    this.root.innerHTML=course?this.coursePage(course,message):`<div class="folder-course-toolbar workshop-heading"><h2>Майстерні</h2><button type="button" class="button secondary" data-course-refresh ${this.pending?'disabled':''}>Оновити список</button></div>
       ${message}${!this.library&&!this.error?'<p role="status">Шукаю курси…</p>':''}
-      <div class="folder-course-grid">${this.dockerCard(courses.some(value=>value.id===dockerCourseId))}${this.rustCard()}${courses.filter(value=>value.id!==dockerCourseId).map(value=>`<article class="panel folder-course-card recall-block recall-motion-card"><h2>${recallIcon('book')} ${escape(value.title)}</h2>
+      <div class="folder-course-grid">${this.dockerCard(courses.some(value=>value.id===dockerCourseId))}${this.rustCard()}${courses.filter(value=>value.id!==dockerCourseId).map(value=>`<article class="panel folder-course-card recall-block recall-motion-card"><span class="recall-course-icon" aria-hidden="true">${recallIcon('book')}</span><h2>${escape(value.title)}</h2>
         <p>${escape(value.description)}</p><p>${value.lessons.filter(complete).length} / ${value.lessons.length} уроків · ${dueQuestions(value).length} до повторення</p>
         <button type="button" class="button primary" data-open-course="${escape(value.id)}">Відкрити курс</button></article>`).join('')}</div>
       ${this.library&&!courses.length?'<p>Поклади папку з файлом <code>course.json</code> в <code>courses/</code> поруч із SQL-Recall.bat.</p>':''}
@@ -142,7 +141,8 @@ export class FolderCoursesView {
 
   private dockerCard(hasArchive:boolean){
     return `<article class="panel folder-course-card recall-block recall-motion-card">
-      <h2>${recallIcon('terminal')} ${dockerCourseTitle}</h2>
+      <span class="recall-course-icon" aria-hidden="true">${recallIcon('terminal')}</span>
+      <h2>${dockerCourseTitle}</h2>
       <p>Збери власний образ і запусти готовий бекенд із PostgreSQL у WSL.</p>
       <p>${this.library?.dockerPracticeDone??0} / 3 практичних вправ · 30 хв на день</p>
       <div class="folder-course-toolbar">

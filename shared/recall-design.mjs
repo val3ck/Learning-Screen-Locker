@@ -28,7 +28,24 @@ export function recallIcon(name) {
 }
 
 export function setRecallMotion(enabled) {
-  document.documentElement.dataset.recallMotion = enabled ? 'on' : 'off';
+  const next = enabled ? 'on' : 'off';
+  if (document.documentElement.dataset.recallMotion === next) return;
+  document.documentElement.dataset.recallMotion = next;
+  if (!enabled) document.dispatchEvent(new Event('recall-motion-stop'));
+}
+
+// Desktop course windows can receive a live update before the initial read resolves.
+export function bindRecallAppearance() {
+  const bridge = window.recallAppearance;
+  if (!bridge?.motion) return;
+  let updated = false;
+  bridge.onMotion(enabled => {
+    updated = true;
+    setRecallMotion(enabled);
+  });
+  void bridge.motion().then(value => {
+    if (!updated) setRecallMotion(value.enabled);
+  }).catch(() => {});
 }
 
 export function watchRecallMotion() {

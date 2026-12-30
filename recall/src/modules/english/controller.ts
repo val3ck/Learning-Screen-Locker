@@ -1,3 +1,4 @@
+import {buildEnglishInsights,type EnglishGradeSummary} from '../../core/english-insights';
 import {EARLY_EXIT_MS,canExitPractice} from '../../core/practice-timer';
 import {defaultDuration,minuteMs,validDuration} from '../../core/tracks';
 import * as CoachingLearning from './vendor/learning';
@@ -51,6 +52,8 @@ export function importEnglishCourse(source:unknown,now=new Date(),targetMinutes=
 }
 export class EnglishController implements LearningController {
   document:EnglishDocument;private engine:any;
+  // Desktop publishes grades outside course JSON. Only aggregates stay in memory.
+  recordedGrades?:EnglishGradeSummary;
   constructor(state:unknown=newEnglishDocument(),private now:()=>Date=()=>new Date(),private configuredMinutes=()=>defaultDuration('english')){
     this.document=validateEnglishDocument(state);const adapter={getItem:(key:string)=>key==='english_daily_v1'?JSON.stringify(this.document.course):null,setItem:(key:string,value:string)=>{if(key==='english_daily_v1')this.document.course=JSON.parse(value);}};
     this.engine=new Engine(adapter,this.now,kyivDayKey);
@@ -101,6 +104,8 @@ export class EnglishController implements LearningController {
     if(current&&current.id!==id)this.park(current);
     this.engine.state.activeSession=this.document.parkedAttempts?.find(a=>a.id===id)??null;
     this.document.parkedAttempts=this.document.parkedAttempts?.filter(a=>a.id!==id);
+    const restored=this.current();
+    if(restored)CoachingLearning.refreshCases(restored,Course.getLesson(restored.lessonId),Course.lessons);
     delete this.document.primaryAttemptId;
   }
   private firstUnfinished(){
@@ -154,6 +159,7 @@ export class EnglishController implements LearningController {
     }
     if(old&&!old.endedAt){old.status='partial';old.endedAt=this.now().toISOString();}
     const attempt=this.current()!;
+    CoachingLearning.refreshCases(attempt,Course.getLesson(attempt.lessonId),Course.lessons);
     attempt.blockIndex=this.firstUnfinished();
     this.createRun(mode,attempt.lessonId,'lesson').payload.revisit=true;
     this.engine.pause(false);this.changed();
@@ -270,6 +276,13 @@ export class EnglishController implements LearningController {
       case 'import-personal-review':this.engine.importPersonalReview(action.value||'');break;
       case 'use-transcript':{const t=(s as any).proposedTranscripts?.[key];if(!t?.text?.trim())throw new Error('No usable transcript available. Type your answer or retry ASR.');(s as any).transcriptHistory=[...((s as any).transcriptHistory||[]),{key,text:s.answers[key]||'',at:new Date().toISOString()}].slice(-30);this.engine.setAnswer(key,t.text,'voice');delete (s as any).recordingNeedsTranscript?.[key];t.confirmed=true;break;}
       case 'select-block':{const index=Number(action.value);if(!Number.isInteger(index)||index<0||index>7)throw new Error('Invalid block.');s.blockIndex=index;break;}
+      case 'reading-feedback':{
+        const step=s.lesson.reading.steps?.find((item:any)=>item.answerKey===key);
+        if(s.lesson.blocks[s.blockIndex]?.id!=='reading'||s.lesson.reading.version!==2||!step||
+           !(s as any).aiAssessments?.reading?.answers?.some((row:any)=>row.key===key))throw Error('Reading feedback unavailable.');
+        s.readingStepId=step.id;
+        break;
+      }
       case 'reading-next':{
         const steps=s.lesson.reading.steps||[],index=steps.findIndex((step:any)=>step.id===s.readingStepId);
         if(s.lesson.blocks[s.blockIndex]?.id!=='reading'||s.lesson.reading.version!==2||index<0)throw Error('Reading fragments are unavailable for this saved lesson.');
@@ -453,6 +466,6 @@ export class EnglishController implements LearningController {
     const run=this.snapshot(),attempt=this.current(),lesson=attempt?.lesson||Course.getLesson(run?.payload.lessonId)||this.document.course.sessions.at(-1)?.lesson||Course.lessons[0];
     const canAdvance=!!attempt&&this.engine.requirements(),canCompleteLesson=this.lessonReady(),blockStatus=lesson.blocks.map((b:any)=>({id:b.id,title:b.title,done:!!attempt&&(b.id==='summary'?canCompleteLesson:!!this.engine.requirements(b.id))})),currentBlock=attempt?lesson.blocks[attempt.blockIndex]?.id:'',advanceBlocker=!attempt?undefined:currentBlock==='summary'?(!canCompleteLesson?'To finish the lesson, complete these sections: '+blockStatus.filter((b:any)=>b.id!=='summary'&&!b.done).map((b:any)=>b.title).join(', ')+'.':undefined):!canAdvance?(currentBlock==='speaking'&&lesson.productionMode==='ai-opinion-v1'?'Continue the conversation until you reach its goal.':currentBlock==='listening'&&!(attempt.listens>=1||attempt.listeningUnavailable)?'Listen to the dialogue once or use the text alternative.':currentBlock==='listening'&&lesson.listening.version===2&&!CoachingLearning.listeningGistPassed(attempt)?'Check your short summary first. Get 3/4 for understanding to open the detail cards.':'Fill in the answers in this section, then select “Check new or edited answers”.'):undefined;
     const progress=this.courseProgress();
-    return {revision:this.document.revision,targetMs:this.targetMs(),courseVersion:Course.VERSION,lesson,attempt,run,canExtend:this.canExtend(),blockStatus,advanceBlocker,day:clone(this.day()),completedLessons:progress.done,totalLessons:progress.total,familiarWords:this.document.course.familiarWords.length,reviewsDue:Object.values(this.document.course.reviews).filter(r=>!!r.dueDay&&r.dueDay<=kyivDayKey(this.now())).length,readonly,canAdvance,canCompleteLesson,canSurrender:this.canExitEarly(run),canFinish:!!run&&!run.endedAt&&(run.payload.overtimeBlock!==undefined||run.payload.phase==='reinforcement'||!!run.payload.revisit),exitQuestions:this.exitQuestions(),topics:run?.status==='active'&&!run.endedAt?undefined:this.topics(),savedWork:run?.status==='active'&&!run.endedAt?undefined:this.savedAttempts().map(s=>({id:s.id,liveSpeaking:s.liveSpeaking,title:s.lesson.title+(s.advancedByRequestAt&&s.status!=='completed'&&!s.resumedFromArchive?' · skipped at your request, unfinished':''),at:s.endedAt||s.startedAt,tasks:this.savedTasks(s),answers:clone(s.answers),checks:clone(s.languageChecks||{}),assessments:clone((s as any).aiAssessments||{}),coachingPrompt:s.status==='completed'?CoachingLearning.handoffPrompt(s,undefined):undefined})),history:this.document.course.sessions.slice(-20).reverse().map(s=>({id:s.id,title:s.lesson.title,at:s.endedAt||s.startedAt,activeMs:s.activeMs,selfReported:s.attempts.filter(a=>a.selfReported).length,assisted:s.attempts.filter(a=>a.assisted&&!a.selfReported&&!a.ungraded&&a.scope!=='ai').length,independent:s.attempts.filter(a=>a.correct&&!a.assisted&&!a.selfReported&&!a.ungraded).length,listeningUnavailable:!!s.listeningUnavailable}))};
+    return {insights:buildEnglishInsights(this.document,this.now(),this.recordedGrades),revision:this.document.revision,targetMs:this.targetMs(),courseVersion:Course.VERSION,lesson,attempt,run,canExtend:this.canExtend(),blockStatus,advanceBlocker,day:clone(this.day()),completedLessons:progress.done,totalLessons:progress.total,familiarWords:this.document.course.familiarWords.length,reviewsDue:Object.values(this.document.course.reviews).filter(r=>!!r.dueDay&&r.dueDay<=kyivDayKey(this.now())).length,readonly,canAdvance,canCompleteLesson,canSurrender:this.canExitEarly(run),canFinish:!!run&&!run.endedAt&&(run.payload.overtimeBlock!==undefined||run.payload.phase==='reinforcement'||!!run.payload.revisit),exitQuestions:this.exitQuestions(),topics:run?.status==='active'&&!run.endedAt?undefined:this.topics(),savedWork:run?.status==='active'&&!run.endedAt?undefined:this.savedAttempts().map(s=>({id:s.id,liveSpeaking:s.liveSpeaking,title:s.lesson.title+(s.advancedByRequestAt&&s.status!=='completed'&&!s.resumedFromArchive?' · skipped at your request, unfinished':''),at:s.endedAt||s.startedAt,tasks:this.savedTasks(s),answers:clone(s.answers),checks:clone(s.languageChecks||{}),assessments:clone((s as any).aiAssessments||{}),coachingPrompt:s.status==='completed'?CoachingLearning.handoffPrompt(s,undefined):undefined})),history:this.document.course.sessions.slice(-20).reverse().map(s=>({id:s.id,title:s.lesson.title,at:s.endedAt||s.startedAt,activeMs:s.activeMs,selfReported:s.attempts.filter(a=>a.selfReported).length,assisted:s.attempts.filter(a=>a.assisted&&!a.selfReported&&!a.ungraded&&a.scope!=='ai').length,independent:s.attempts.filter(a=>a.correct&&!a.assisted&&!a.selfReported&&!a.ungraded).length,listeningUnavailable:!!s.listeningUnavailable}))};
   }
 }

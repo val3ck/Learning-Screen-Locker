@@ -107,6 +107,9 @@ export interface DesktopAPI {
   englishFinish(reason:'surrendered'|'completed'):Promise<import('../modules/english/types').EnglishView>;
   englishOpen(ruleId?:string):Promise<{ok:boolean;message:string}>;
   englishImport():Promise<{ok:boolean;message:string}>;
+  englishRequestRecording(attempt:string):Promise<boolean>;
+  englishRecordingPermission():Promise<'ask'|'allowed'|'declined'>;
+  englishResetRecordingPermission():Promise<void>;
   englishSaveAudio(key:string,bytes:number[],mime:string):Promise<string>;
   englishLoadAudio(key:string):Promise<{bytes:number[];mime:string}|null>;
   englishSpeech(request:import('../modules/english/types').EnglishSpeechRequest):Promise<import('../modules/english/types').EnglishSpeechAudio>;

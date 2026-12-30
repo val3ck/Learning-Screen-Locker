@@ -89,6 +89,10 @@ async function publish(directory){
   delete env.ELECTRON_RUN_AS_NODE;
   await run(['scripts/smoke-desktop.mjs'],env);
   await run(['scripts/test-english-reading-ui.mjs'],env);
+  await run(['scripts/test-english-checks.mjs'],env);
+  await run(['scripts/test-english-case-resume.mjs'],env);
+  await run(['scripts/test-english-microphone.mjs'],env);
+  await run(['scripts/test-motion.mjs'],env);
   const [exeFile,asarFile,exeSha256,archiveSha256]=await Promise.all([
     stat(executable),stat(archive),sha256(executable),sha256(archive),
   ]);

@@ -77,6 +77,14 @@ export class EnglishLunaChat {
     this.selection=sel?.rangeCount&&!sel.isCollapsed&&this.root.contains(sel.anchorNode)&&this.root.contains(sel.focusNode)&&
       (sel.anchorNode?.parentElement?.closest('.en-screen')&&sel.focusNode?.parentElement?.closest('.en-screen'))
       ?sel.toString().trim().slice(0,1200):'';
+    if(this.selection&&this.select.value==='auto'){
+      const card=sel?.anchorNode?.parentElement?.closest('.en-prompt-card, .en-reading-step, .en-writing-card');
+      const key=card?.querySelector<HTMLElement>('[id^=task-]')?.id.slice(5);
+      if(key&&key!==this.autoKey&&[...this.select.options].some(option=>option.value===key)){
+        this.autoKey=key;
+        this.update();
+      }
+    }
   };
 
   private trackFocus=(event:FocusEvent)=>{
@@ -104,7 +112,7 @@ export class EnglishLunaChat {
       const card=field.closest('.en-prompt-card, .en-reading-question');
       const prompt=card?.querySelector('h3')?.textContent;
       const label=field.id&&this.root.querySelector(`label[for="${CSS.escape(field.id)}"]`)?.textContent;
-      const taskLabel=area==='reading'?prompt||label:label||prompt;
+      const taskLabel=prompt||label;
       options.set(key,(taskLabel||key).trim().slice(0,92));
     }
     const selected=attempt?.lastAnswerKey;

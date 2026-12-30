@@ -51,16 +51,40 @@
       "clue": "The list stays responsive, but loading a second patient can fill the profile panel with the first patient's delayed reply.",
       "implication": "Activity and correctness are separate here. The screen needs to know which patient is selected now.",
       "plan": "We will check the current patient before displaying a profile response.",
-      "decision": "The receptionist can return to the first patient before either reply arrives. Decide how to test that sequence.",
-      "result": "The profile panel now follows the selection across three quick changes. The appointment list remains usable during loading.",
-      "handoff": "Write a test note that distinguishes responsiveness from showing the correct record.",
+      "decision": "A receptionist selects patient A, switches to B, then returns to A before either profile loads. The first reply for A may contain older information than the last request.",
+      "speakingQuestions": [
+        "In what order would you make the replies arrive to test this risk?",
+        "Which profile and which version should the panel show at the end?"
+      ],
+      "result": "A receptionist selected patient A, then B, then A again before either profile loaded. B’s reply arrived last. The profile panel kept showing A, and the receptionist could still scroll the appointment list while waiting.",
+      "handoff": "Write a test note for the QA lead. Explain how the receptionist checked both the selected profile and the list during the delay.",
       "transfer": "A music app opens artist details asynchronously. Switching artists quickly can still show the wrong profile.",
-      "grammar": "The browser is waiting for a profile response. If the receptionist changes patients, the selected ID can differ from the ID on the response. The team needs a rule for what can appear on screen.",
+      "grammar": "A patient profile is loading. Switching patients now can make the selected ID different from the ID in the reply. The receptionist can still edit appointments if the appointment list is ready. The page must compare the two IDs and will display the profile only when they match.",
       "grammarPrompts": [
         "State what can happen if the receptionist changes patients while the request is pending.",
-        "Explain when the receptionist can work on appointments while the profile loads.",
+        "Describe the condition that allows the receptionist to edit appointments while the patient profile loads.",
         "Say when the page will be able to show profile details for the current patient.",
         "Explain what the page must compare if a profile arrives after the selection changes."
+      ],
+      "writingPoints": [
+        "Describe the selection order and the late reply.",
+        "Say whose profile stayed on screen and what the receptionist could still do."
+      ],
+      "writingRecipient": "the QA lead",
+      "listeningQuestions": [
+        "How can the wrong profile appear, and what check will the team add?",
+        "Whose delayed reply can appear after the user opens the second patient?",
+        "What must the screen know even when it stays responsive?",
+        "What will the app check before displaying a profile?"
+      ],
+      "transferPrompt": "If a reply belongs to the previous artist, what can the app do with it?",
+      "wordIdeas": [
+        "Describe loading a profile while music plays.",
+        "Say where a function should wait for a reply.",
+        "Warn against freezing the interface.",
+        "Explain when to show a progress indicator.",
+        "Give a condition for displaying an artist profile.",
+        "Mention a consequence of switching too quickly."
       ]
     }
   },
@@ -116,16 +140,40 @@
       "clue": "The faster version displays each result independently, but its Retry button reloads both requests.",
       "implication": "Reloading the profile wastes work and briefly hides information that was already available.",
       "plan": "We will retry only the failed panel while leaving the successful panel visible.",
-      "decision": "The user's session can expire during the retry. Decide how to show an expired session differently from a panel error.",
-      "result": "The retry loads appointments without hiding the profile. An expired session now takes both panels back to sign-in.",
-      "handoff": "Write a short QA note with the two retry outcomes.",
+      "decision": "A dashboard loads two panels independently. A failed panel has a Retry button that currently refreshes both. Sometimes the user’s session expires during a retry.",
+      "speakingQuestions": [
+        "What would you reload after an ordinary failure in just one panel?",
+        "What should the user see instead if the retry shows that the login has expired?"
+      ],
+      "result": "The profile was visible when the appointments panel failed to load. With a valid session, Retry fetched only the appointments and kept the profile on screen. When the session had expired, Retry sent the user back to sign-in and hid both panels.",
+      "handoff": "Give the sign-in tester two cases to repeat after an appointments request fails. Explain what should be visible after Retry in each case.",
       "transfer": "A dashboard loads a balance and a document list together. Retrying a failed list needlessly reloads the balance.",
-      "grammar": "The document panel is ready to retry while the balance stays visible. If the login has expired, a retry cannot finish until the user signs in again.",
+      "grammar": "The document request failed. If the login is still valid, the user can retry just that request. If the balance has already loaded, it can stay on screen during the retry. With an expired login, the user must sign in again. The retry will then finish once the documents arrive.",
       "grammarPrompts": [
         "Say what the user can do if the login is still valid when they retry the document request.",
         "Explain when the balance can stay visible while the document loads.",
-        "Say when the retry will be able to finish after an expired login.",
-        "State what the user must do if the document request reports an expired login."
+        "Say when the retry will finish once the user has signed in again.",
+        "Say what the user must do if the login has expired."
+      ],
+      "writingPoints": [
+        "Describe the successful retry while the session is valid.",
+        "Explain what happens to both panels when the session expires."
+      ],
+      "writingRecipient": "the tester responsible for sign-in",
+      "listeningQuestions": [
+        "What extra work does Retry do, and how will the team limit it?",
+        "How many requests does Retry currently reload?",
+        "What happens to the profile while it reloads?",
+        "Which panel should retry, and what should stay visible?"
+      ],
+      "transferPrompt": "If the list fails but the balance loads, what can the dashboard retry on its own?",
+      "wordIdeas": [
+        "Describe loading the list after the balance.",
+        "Suggest starting both requests together.",
+        "Explain why the balance can load on its own.",
+        "Say when the two requests run at the same time.",
+        "State when a separate retry is safe.",
+        "Explain why retrying both requests costs more."
       ]
     }
   },
@@ -193,16 +241,40 @@
       "clue": "The two image workers cut edit time, but reminders slow down when more workers run on the same host.",
       "implication": "The host still has a limited amount of CPU and memory for all services.",
       "plan": "We will compare two workers with a larger pool under the same reminder traffic.",
-      "decision": "The team must pick a pool size before the next batch. Say which two measurements should guide that choice.",
-      "result": "Two workers finished the batch in time and kept reminder delays steady. A larger pool made reminders slower.",
-      "handoff": "Explain the chosen pool size and what to watch if the batch grows.",
+      "decision": "Running two image workers speeds up edits. More workers share the same host with the reminder service and can delay messages. The team must choose a worker count.",
+      "speakingQuestions": [
+        "Which two timings would you compare before choosing the pool size?",
+        "What would make you reject the fastest image-processing option?"
+      ],
+      "result": "The image team ran the same batch with two workers and then with four. Both runs met the deadline. With two workers, reminders went out on time. With four, reminders started arriving late.",
+      "handoff": "Recommend a worker count for the next image batch. Tell the engineer which two measurements to compare if the batch grows.",
       "transfer": "A report service overlaps network calls while PDF rendering uses CPU workers on the same machine.",
-      "grammar": "The trial can run reminder traffic beside a background report, since they are separate jobs. If the pool becomes busy, the team needs to protect reminder work.",
+      "grammar": "Reminders and reports can run together if there are enough database connections. A report using every connection can delay reminders. During busy periods the team must reserve connections for reminders. The report will resume when the reminder queue is empty.",
       "grammarPrompts": [
         "Say what can happen to reminders if the report uses all available connections.",
         "Describe when reminder work and a report can run alongside each other.",
         "State when the report will resume after a rush of reminders.",
         "State what the team must protect if the connection pool becomes busy."
+      ],
+      "writingPoints": [
+        "Use the deadline and reminder results to justify your choice.",
+        "Ask the engineer to track batch duration and reminder delay on the larger run."
+      ],
+      "writingRecipient": "the engineer running the next image batch",
+      "listeningQuestions": [
+        "How does adding image workers affect reminders, and how will the team compare worker pools?",
+        "What improved with two workers, and what slowed with more?",
+        "Which two resources do the services share on this host?",
+        "Which traffic level will the team keep the same in both tests?"
+      ],
+      "transferPrompt": "If all CPU workers are busy, what can the team do with the next PDF job? Suggest an option.",
+      "wordIdeas": [
+        "Describe running work on several cores at once.",
+        "Describe making progress on several network requests.",
+        "Name something workers have to share.",
+        "Report high processor use during rendering.",
+        "State when another worker can start.",
+        "Explain why too many workers might delay a report."
       ]
     }
   },
@@ -256,16 +328,40 @@
       "clue": "The stream can export a full year, but closing the download leaves the database query running.",
       "implication": "The reader needs to learn that the client no longer wants the remaining rows.",
       "plan": "We will cancel the reader when the connection closes and measure how long it stays open.",
-      "decision": "A slow client is still connected and should be allowed to finish. Decide how to distinguish a slow connection from a canceled one.",
-      "result": "Closing the download now closes the query. A slow active download still produces all rows.",
-      "handoff": "Write a verification note with both cases and the count check for a completed export.",
+      "decision": "Closing a download leaves the database reading records. A slow but connected client may also pause for several seconds and still needs its file.",
+      "speakingQuestions": [
+        "What evidence would you use to distinguish cancellation from a slow client?",
+        "What should happen to the database query in each case?"
+      ],
+      "result": "The test database contains 1,200 appointments for last year. Closing a download halfway through stopped its database query. A second client stayed connected over a slow link and received all 1,200 rows in the finished file.",
+      "handoff": "Write a verification note for the export tester. Explain when the query should stop and how to check the completed file.",
       "transfer": "An export streams a large log file, but an abandoned download keeps reading from storage.",
-      "grammar": "The server is counting open downloads. If a user closes the browser, the connection ends. The reader has its own cancellation step before the next download check.",
+      "grammar": "The server allows two downloads at a time. A second user can start if one slot is still free. Closing the browser can break the connection. If that happens, the reader must stop before reading the next block. The server will count the download as closed when the reader stops.",
       "grammarPrompts": [
         "Say what can happen to a download if the user closes the browser.",
-        "Describe when a new user can start downloading while another download is active.",
+        "Say when a second user can start a download while the first one is running.",
         "Say when the server will count a download as closed.",
         "State what the reader must do if the connection ends before the next read."
+      ],
+      "writingPoints": [
+        "Report what happened when the first client disconnected.",
+        "Compare the slow download’s row count with the number of appointments in the database."
+      ],
+      "writingRecipient": "the export tester",
+      "listeningQuestions": [
+        "What keeps running after a user closes the download, and how will the team measure the fix?",
+        "What is still active after the year-long export is closed?",
+        "What does the reader need to know about the client?",
+        "When will the reader be cancelled, and what duration will the team measure?"
+      ],
+      "transferPrompt": "If the user cancels a download, what can the service stop doing?",
+      "wordIdeas": [
+        "Describe sending a log file gradually.",
+        "Mention a small part of the file.",
+        "Ask for a file containing the logs.",
+        "Say how to handle records in small groups.",
+        "State when reading should continue.",
+        "Mention a problem caused by abandoned downloads."
       ]
     }
   },
@@ -321,16 +417,40 @@
       "clue": "The slow-disk run stays within memory limits, but users cannot tell that an export is still active.",
       "implication": "The reader spends a long time paused while the writer keeps making progress.",
       "plan": "We will record the number of rows written as a progress signal.",
-      "decision": "The report has no reliable total until the query finishes. Decide how to show useful progress without inventing a percentage.",
-      "result": "The export now shows a rising row count throughout the slow run. It stays within the same memory limit.",
-      "handoff": "Write the support note that explains the new progress signal and how to recognize a stalled export.",
+      "decision": "A slow disk limits export speed. The number of bytes written is available, but the total size is unknown until the query ends. Users think the export has stopped.",
+      "speakingQuestions": [
+        "How would you show useful progress without guessing a percentage?",
+        "What change on the screen would reassure a user that writing is still active?"
+      ],
+      "result": "During a slow export, the number of rows written rose from 800 to 1,100 while memory use stayed below the limit. The total row count is unknown until the export ends. Support should investigate if the count stays flat for two minutes while the job still says Running.",
+      "handoff": "Explain to support how to read the export counter and when to investigate a possible stall.",
       "transfer": "A backup waits on slow storage. Its progress bar claims it has stopped even as written bytes increase.",
-      "grammar": "The writer can report its saved row count while the reader is working. If a write fails, the export needs to stop and preserve the last reliable count.",
+      "grammar": "A reader collects rows and a writer saves them. If there is free space in the buffer, they can work at the same time. After each successful batch the writer can report the saved row count. The final count will be available when the last write finishes. A failed write must stop the export.",
       "grammarPrompts": [
         "Say what the writer can report if it saves a batch successfully.",
         "State when the reader and writer can work at the same time.",
-        "Say when you will be able to report the last reliable row count after a write.",
+        "Say when the team will get the final count for the export.",
         "State what the export must do if a write fails."
+      ],
+      "writingPoints": [
+        "Use the two readings to show progress and explain why there is no percentage.",
+        "State how long the counter must remain unchanged and which job status to check."
+      ],
+      "writingRecipient": "the support team",
+      "listeningQuestions": [
+        "What is hard to tell during a slow export, and how will the team show progress?",
+        "What can users no longer tell even though memory use stays low?",
+        "Which part is paused, and which part is still making progress?",
+        "What count will be used to show that the export is active?"
+      ],
+      "transferPrompt": "If the byte count keeps rising, what can the progress bar show?",
+      "wordIdeas": [
+        "Describe slowing down when storage cannot keep up.",
+        "Say which part sends data into the queue.",
+        "Say which part takes data out of the queue.",
+        "Describe temporary space for waiting data.",
+        "State when the backup can keep running.",
+        "Explain what a full queue can cause."
       ]
     }
   },
@@ -374,16 +494,40 @@
       "clue": "The count is fast, but staff notice that it can change while an export is still running.",
       "implication": "The count describes the current list, while the export reads from an earlier point in time.",
       "plan": "We will label the time for each result so staff know which data set it describes.",
-      "decision": "The manager wants to compare the count with the export exactly. Decide what a fixed-time comparison would require.",
-      "result": "Both results show their data time. The manager can now identify when two counts describe different sets of bookings.",
-      "handoff": "Write a short note explaining which time to check before comparing the numbers.",
+      "decision": "The live appointment count can change while a manager downloads a report. The manager needs an exact comparison between the displayed total and the exported rows.",
+      "speakingQuestions": [
+        "What point in time would you use for both totals, and why?",
+        "How would you test the comparison if a new appointment arrives halfway through?"
+      ],
+      "result": "Friday’s export used the 09:00 booking list and contained 120 rows. The dashboard counted 123 bookings at 09:05. Staff added three bookings between those times. Both screens now show the time of the data they used.",
+      "handoff": "Write to the clinic manager about the three extra bookings. Explain how to make a fair comparison next time.",
       "transfer": "A stock dashboard updates its live count while a warehouse report is still exporting an older set of items.",
-      "grammar": "The dashboard requests bookings and report rows separately. If both reads use one fixed cutoff, the team can compare their totals when the export finishes.",
+      "grammar": "The dashboard and the export can read bookings independently if both use the same cutoff time. That lets the team compare the totals for the same period. The team will compare them when the export finishes. If they differ, the team must check whether both reports count cancelled bookings.",
       "grammarPrompts": [
         "State what the team can compare if both reads use the same cutoff.",
         "Describe when booking reads and report reads can run independently.",
         "Say when the team will compare the exported totals.",
         "Say what the team must check if totals disagree even with one cutoff."
+      ],
+      "writingPoints": [
+        "Connect each count to its data time and account for the difference.",
+        "Recommend comparing the dashboard and export using the same booking snapshot."
+      ],
+      "writingRecipient": "the clinic manager",
+      "listeningQuestions": [
+        "What changes during the export, and how will the team make the two results easier to interpret?",
+        "What do staff notice about the count while an export runs?",
+        "Which result describes the present, and which describes an earlier moment?",
+        "What information will the team label on each result?"
+      ],
+      "transferPrompt": "If the two stock counts differ, what can the report show about when its data was collected?",
+      "wordIdeas": [
+        "Describe receiving stock updates while working.",
+        "Say when a function has to wait for stock data.",
+        "Warn against freezing the page during a report.",
+        "Describe a continuous flow of updates.",
+        "Describe sending just part of a report.",
+        "Request a file containing stock levels."
       ]
     }
   },
@@ -433,16 +577,40 @@
       "clue": "A fifth request can still join the queue even when the user no longer needs the file.",
       "implication": "An abandoned queued request takes a slot once it reaches the front.",
       "plan": "We will allow staff to cancel a queued export and skip canceled jobs before reading data.",
-      "decision": "An export may start just as a user presses Cancel. Decide which state the user should see if that happens.",
-      "result": "Canceling a waiting job now leaves the two active exports running and frees its place in the queue.",
-      "handoff": "Write the operator note with when cancellation takes effect and a case to exercise next.",
+      "decision": "An export waits in a queue. The user clicks Cancel just as a worker starts it. The worker has not yet confirmed that it stopped.",
+      "speakingQuestions": [
+        "What status should the user see while the worker responds?",
+        "What evidence would let you show that cancellation is complete?"
+      ],
+      "result": "Only two exports can run at once. While both slots were busy, an operator canceled a waiting export. It left the queue without starting a database query, and both active files kept downloading. Nobody has tested Cancel at the instant a waiting job starts.",
+      "handoff": "Send the operator a cancellation note. Separate the behavior already verified from the timing case that still needs a test.",
       "transfer": "A batch image service limits active jobs. A canceled waiting job still starts when a worker becomes free.",
-      "grammar": "The queue holds a waiting export and a running export. A waiting export can be canceled before a worker starts. The user needs a different response once the export is already running.",
+      "grammar": "One worker runs one export at a time. If all workers are busy, one export can run while the next waits. A user can cancel a waiting job. The next job will start when a worker is free. If the job is already running, the system must explain that cancellation is no longer available.",
       "grammarPrompts": [
         "Say what the user can do if the export is still waiting in the queue.",
         "Explain when a worker can run an export while another waits.",
-        "Say when a waiting export will start if a worker becomes available.",
+        "Say when the next export in the queue will start.",
         "Say what the system must explain if a cancellation request reaches a running export."
+      ],
+      "writingPoints": [
+        "Describe what happened to the waiting job and the two active downloads.",
+        "Propose a test in which a slot opens just as the operator presses Cancel."
+      ],
+      "writingRecipient": "the export operator",
+      "listeningQuestions": [
+        "What happens to an unwanted export request, and how will the team handle it before reading data?",
+        "What can still happen to a fifth request after the user stops needing the file?",
+        "What resource does an abandoned job take at the front of the queue?",
+        "What will staff be able to do, and which jobs will be skipped?"
+      ],
+      "transferPrompt": "If a waiting job has been cancelled, what can a worker check before starting it?",
+      "wordIdeas": [
+        "Describe processing one image after another.",
+        "Suggest running several image jobs together.",
+        "Explain why one image can finish before another.",
+        "Mention how a full queue slows new submissions.",
+        "Name the part that adds jobs to the queue.",
+        "Say which part takes the next waiting job."
       ]
     }
   },
@@ -472,7 +640,7 @@
         "detail": "Valid and invalid addresses give Mira a small baseline for the behavior callers rely on."
       },
       {
-        "sentence": "She then moves address checks into a separate function without changing the error message a caller receives.",
+        "sentence": "The developer moves address checks into a separate function without changing the error message a caller receives.",
         "question": "What stays the same after the address check moves?",
         "points": [
           "The error message seen by the caller."
@@ -492,16 +660,41 @@
       "clue": "The tests cover wrong addresses, but an empty recipient also triggers a delivery-record write before validation.",
       "implication": "The record should describe an actual attempt, so the billing report is counting work that never happened.",
       "plan": "We will add a test for the record count before moving that write behind validation.",
-      "decision": "Support uses records to diagnose mail errors. Decide which errors should have a record and which should appear elsewhere.",
-      "result": "An empty recipient produces no delivery record. An attempted send that fails at the provider still leaves a record for support.",
-      "handoff": "Write a PR description that names the behavior change and each verification.",
+      "decision": "An empty address generates a delivery record even though the mail was never sent. Support uses those records to diagnose provider failures.",
+      "speakingQuestions": [
+        "Where would you record an invalid address, and why?",
+        "How would Support recognise a message that actually reached the provider and failed there?"
+      ],
+      "result": "The mail service used to create a delivery record before checking the address. After the change, an empty recipient fails validation and creates no record. When the address is valid but the provider rejects the send, support can still find one failed delivery record.",
+      "handoff": "Write a pull request description explaining the change to address validation and the record count in each test.",
       "transfer": "Refactoring a report job preserves its parser output, but an invalid input still creates a misleading completion record.",
-      "grammar": "The team wants to validate before writing a completion record because the earlier record confused support. That change improves diagnosis, although email errors still need a trace of their own.",
+      "grammar": "Support saw a completion record for a report that had failed validation. The team will validate each report before marking it complete so support can trust the status. Completion only covers the report itself. If the notification email fails, support needs a separate mail trace.",
       "grammarPrompts": [
         "Give the team’s reason for validating before recording completion.",
         "Mention the diagnostic benefit and an email failure it does not cover, using although.",
         "Name the cause of support’s confusion using because of.",
         "Use however to distinguish completion status from the evidence needed for email errors."
+      ],
+      "writingPoints": [
+        "Say when the service now validates the recipient.",
+        "Report the record counts for an empty address and a rejected send.",
+        "Explain which failure support can look up in the delivery records."
+      ],
+      "writingRecipient": "the pull request reviewer",
+      "listeningQuestions": [
+        "What is written too early for an empty recipient, and how will the team test the fix?",
+        "Which input causes a delivery record to be written before validation?",
+        "Why is the current record count misleading for billing?",
+        "What count will be tested, and where will the write move?"
+      ],
+      "transferPrompt": "Recommend one change to the completion record for invalid input and give a reason.",
+      "wordIdeas": [
+        "Suggest reorganising the report code.",
+        "Describe how the parser handles invalid text.",
+        "Say which part checks the input.",
+        "Explain what must stay the same after a rewrite.",
+        "Contrast success with failure.",
+        "Say what two matching reports tell you."
       ]
     }
   },
@@ -557,16 +750,41 @@
       "clue": "The integration test now accepts date objects, but midnight can become the previous day in the report.",
       "implication": "One conversion uses the server time zone and the report expects the clinic's local date.",
       "plan": "We will add a fixed midnight input and specify the time zone at the report boundary.",
-      "decision": "The same date is used by two clinics in different zones. Decide what input and expected output would expose the difference.",
-      "result": "The integration test now shows the intended clinic date on both servers.",
-      "handoff": "Write the test update explaining which time zone the report uses and where that choice is verified.",
+      "decision": "Two clinics report the same instant in different time zones. Midnight at UTC can fall on the previous date at the western clinic. Reports should use each clinic’s local date.",
+      "speakingQuestions": [
+        "Which instant and two time zones would you choose for an integration test?",
+        "How would you tell whether each report shows the right calendar day?"
+      ],
+      "result": "The report now uses the clinic’s time zone. The integration test reads a database appointment for 00:15 on 3 May in Kyiv. The same instant falls on 2 May in UTC. Servers set to UTC and Kyiv both displayed 3 May in the clinic report.",
+      "handoff": "Update the reporting team on the midnight test. Explain which date a Kyiv clinic should see and how the two server settings tested that rule.",
       "transfer": "A schedule import accepts calendar objects and strings, but a midnight event is displayed on different days on two machines.",
-      "grammar": "The team plans to pass an explicit time zone at the report boundary. It makes the date predictable, although integrations that rely on a default will need to name their zone.",
+      "grammar": "Two machines used different default time zones and displayed different dates for the same report. The new report requires an explicit zone so the date is predictable. Older integrations that relied on the default now need an update. The team will also have to test each updated integration.",
       "grammarPrompts": [
         "Give the reason for passing a time zone explicitly.",
         "Use although to connect predictable dates to the change required from older integrations.",
         "Explain why some integrations need updates, using because of.",
         "Use however to explain one cost of removing the default zone."
+      ],
+      "writingPoints": [
+        "Name the time zone that determines the report date.",
+        "Explain why the test appointment has two possible dates.",
+        "Give the result on each server."
+      ],
+      "writingRecipient": "the reporting team",
+      "listeningQuestions": [
+        "How can the date shift in a report, and what will the team make explicit in the test and the code?",
+        "What date can appear for an event at midnight?",
+        "Whose time zone does the conversion use, and whose date does the report need?",
+        "Which input will be fixed in the test, and what will be specified at the report boundary?"
+      ],
+      "transferPrompt": "Choose a check for the midnight event on two machines and explain why it would help.",
+      "wordIdeas": [
+        "Propose testing a single date function.",
+        "Propose testing the importer and calendar together.",
+        "Question whether both machines use the same time zone.",
+        "Ask a teammate to confirm the event date.",
+        "Contrast local time with UTC.",
+        "Say what a difference between the dates suggests."
       ]
     }
   },
@@ -622,16 +840,40 @@
       "clue": "The new push sender uses the interface, but it can return a result that does not say whether delivery failed.",
       "implication": "The caller relies on the same success or error shape for every sender.",
       "plan": "We will agree on that result shape and run a shared contract test on all senders.",
-      "decision": "Push messages may arrive later than email. Choose what status the interface should return when the provider only accepts the message.",
-      "result": "The new result separates accepted from delivered. All channel tests now agree on the shape.",
-      "handoff": "Tell the dashboard developer what the two statuses mean and when to update the display.",
+      "decision": "The push provider accepts a message immediately but may deliver it later. Its new interface currently returns the same result for acceptance and delivery.",
+      "speakingQuestions": [
+        "Which status should the caller receive when the provider only accepts the message?",
+        "What later evidence would justify showing a successful delivery?"
+      ],
+      "result": "Email and push senders now return the same two delivery states. Accepted means the provider has agreed to send the reminder. Delivered means a delivery confirmation has arrived. In the push test, confirmation came five minutes after acceptance.",
+      "handoff": "Tell the dashboard developer what to display at each stage of the push test and how the same rule applies to email.",
       "transfer": "A file exporter has common options for PDF and CSV, but the new image exporter reports errors in a different shape.",
-      "grammar": "The team wants a common delivery result because two providers return different status names. A common result simplifies the interface, but it offers less detail about how fast a device will receive the message.",
+      "grammar": "Two providers use different names for the same delivery status. A common result will make them easier to compare and simplify the interface. It leaves out delivery speed. To investigate a slow message, support still needs the timestamps from the original provider.",
       "grammarPrompts": [
         "Explain why the team wants a shared delivery result.",
         "Use although to connect the simpler interface to what it hides about delivery speed.",
         "Explain why comparing the providers is harder, using because of.",
-        "Use however to explain why support might still want provider-specific detail."
+        "Use however to contrast a shared status with the information support needs to investigate a delay."
+      ],
+      "writingPoints": [
+        "Explain what Accepted confirms and what remains unknown.",
+        "Say which event changes the display to Delivered and how long it took in the test."
+      ],
+      "writingRecipient": "the dashboard developer",
+      "listeningQuestions": [
+        "What is unclear about a push result, and how will the team check every sender?",
+        "What can the push response fail to tell the caller?",
+        "What result format does the caller expect from each sender?",
+        "Which test will all the senders have to pass?"
+      ],
+      "transferPrompt": "Suggest a way to make export errors easier to handle and explain why.",
+      "wordIdeas": [
+        "Suggest one way to handle export errors.",
+        "Explain how two exporters can accept the same options.",
+        "Say when you can swap two exporters.",
+        "Name a way to send an error report.",
+        "Contrast a CSV file with an image.",
+        "Say what matching errors tell the team."
       ]
     }
   },
@@ -681,16 +923,41 @@
       "clue": "The refund module tests are quicker, but the last two refund changes still waited for a full release.",
       "implication": "The team has evidence that clearer code boundaries did not remove the release dependency.",
       "plan": "We will measure how often a refund must ship out of cycle before proposing a separate deployment.",
-      "decision": "The same two engineers would still be on call. Explain what amount of release delay could justify the extra work.",
-      "result": "The first month shows one delayed refund release. The team keeps the module and schedules another review after peak season.",
-      "handoff": "Write a decision record with the evidence and the condition for reassessment.",
+      "decision": "Refund tests now finish quickly, but the last two fixes waited for a full release. Releasing refunds separately would give the same two on-call engineers another service to maintain.",
+      "speakingQuestions": [
+        "How would you decide if shorter release delays justify that extra work?",
+        "Which release records would help you check your assumption?"
+      ],
+      "result": "One refund release waited for the main application during the first month of tracking. A separate service would give refunds their own release schedule, but the same two engineers would cover both services on call. The team will keep refunds in the application and review delays again after peak season.",
+      "handoff": "Write a decision record for the payments team. Explain why refunds will stay in the application for now and suggest when to reconsider a split.",
       "transfer": "A billing team isolates invoices in a module. Invoice fixes still wait for unrelated releases.",
-      "grammar": "A refund fix waited because the shared release was paused. Releasing refunds separately would avoid that wait, although the same operators would have more software to deploy.",
+      "grammar": "The last refund fix had to wait because a shared release was paused. A separate release would let the team ship a refund fix sooner. Operators would have another deployment to manage, and the team would need a separate rollback checklist.",
       "grammarPrompts": [
         "Explain why the team is considering releasing refunds separately.",
         "Use although to connect quicker refund releases to extra deployment work.",
         "State why the previous refund fix waited, using because of.",
-        "Use however to connect the benefit of an independent release with its operational cost."
+        "Use however to contrast a faster refund release with the need for a separate rollback checklist."
+      ],
+      "writingPoints": [
+        "Use the recorded delay and the on-call workload to explain the decision.",
+        "Name the next review period.",
+        "Suggest a pattern of delays that would justify a separate release schedule."
+      ],
+      "writingRecipient": "the payments team",
+      "listeningQuestions": [
+        "What still delays refund changes, and what evidence will the team collect before splitting deployment?",
+        "What did the last two refund changes have to wait for?",
+        "Which dependency did clearer code boundaries leave in place?",
+        "How will the team measure the need for an independent release?"
+      ],
+      "transferPrompt": "Recommend one way to release invoice fixes sooner and give a reason.",
+      "wordIdeas": [
+        "Weigh faster releases against extra setup.",
+        "Mention a rule that delays invoice changes.",
+        "Describe a program divided into independent parts.",
+        "Mention the extra work of a separate release.",
+        "Contrast a small fix with a full release.",
+        "Say what long release times suggest."
       ]
     }
   },
@@ -740,16 +1007,40 @@
       "clue": "The reporting release no longer touches booking, but its replica sometimes shows fewer recent bookings.",
       "implication": "The report can tolerate a short delay only if it states when the data was current.",
       "plan": "We will add a freshness time to reports and keep live booking status on the main service.",
-      "decision": "The clinic manager wants a trustworthy final daily report. Decide when a delayed copy is acceptable and when the report should wait.",
-      "result": "Ordinary reports show their last update time. The final report waits until the data copy has caught up.",
-      "handoff": "Write the operating note that explains the two report modes.",
+      "decision": "A separate reporting service reads a delayed database copy. Its live view may miss recent visits. The clinic manager expects a complete final report at the end of the day.",
+      "speakingQuestions": [
+        "When is it reasonable to show a delayed count, and why?",
+        "What would you verify before marking the final report complete?"
+      ],
+      "result": "The reporting service reads a copy of the bookings. At 17:00 the latest update on the ordinary report was 16:55, so it could miss the last five minutes of bookings. The final daily report waited until the copy included all changes through the 17:00 cutoff.",
+      "handoff": "Explain to the clinic manager why the ordinary report opened immediately and the final report took longer. Tell them which time to check on each.",
       "transfer": "A separate analytics service reads a delayed copy of orders. Its final monthly report is expected to include every sale.",
-      "grammar": "A reporting page will show when its data was last refreshed. That makes the report easier to interpret, but it can still omit a recent appointment because of replication delay.",
+      "grammar": "The reporting page reads a copy of the booking database that can lag by two minutes. The page will show the last refresh time so users know how recent the report is. A new appointment can still be missing after a refresh. Reception can confirm it in the main booking system.",
       "grammarPrompts": [
         "Explain why the page will show when the data was refreshed.",
         "Use although to compare clearer reporting with the chance a recent booking is missing.",
         "Explain why the latest appointment may be absent, using because of.",
-        "Use however to explain why a refresh time alone still needs context."
+        "Use however to contrast a delay in the report with what reception can check in the main system."
+      ],
+      "writingPoints": [
+        "Use the update time to explain what the ordinary report may omit.",
+        "Describe the cutoff the final report must cover before it is ready."
+      ],
+      "writingRecipient": "the clinic manager",
+      "listeningQuestions": [
+        "What can be missing from a report, and how will the team distinguish it from live booking status?",
+        "Which bookings can be missing from the replica?",
+        "When is a short reporting delay acceptable?",
+        "What time will the report show, and where will live status stay?"
+      ],
+      "transferPrompt": "Should the team publish the report before the copy catches up? Explain your choice.",
+      "wordIdeas": [
+        "Describe a system released as one application.",
+        "Mention a small service that processes order data.",
+        "Say when to put a new report online.",
+        "Say who is responsible for the monthly report.",
+        "Contrast live numbers with a delayed copy.",
+        "Explain what missing sales suggest."
       ]
     }
   },
@@ -773,8 +1064,8 @@
         "detail": "The tests give the developer a way to notice an accidental change to those two channels."
       },
       {
-        "sentence": "She puts each sender behind one interface so adding WhatsApp does not require changing email's delivery code.",
-        "question": "Why does she put senders behind one interface?",
+        "sentence": "The developer puts each sender behind one interface so adding WhatsApp does not require changing email's delivery code.",
+        "question": "Why does the developer put senders behind one interface?",
         "points": [
           "To add WhatsApp without changing email delivery code."
         ],
@@ -799,16 +1090,41 @@
       "clue": "The WhatsApp sender reports a temporary rejection as a generic error.",
       "implication": "The retry worker needs to know whether another attempt could help.",
       "plan": "We will map provider errors to the existing temporary and permanent categories.",
-      "decision": "Support needs enough evidence to diagnose provider failures without seeing full message contents. Decide which error detail to keep.",
-      "result": "The error categories now match the other senders. A temporary error retries and a permanent one stops.",
-      "handoff": "Write a review update with the two tests and the error detail support can safely use.",
+      "decision": "A WhatsApp provider reports a temporary rejection, but Support sees only “Error”. The team cannot put private message text into its operational logs.",
+      "speakingQuestions": [
+        "Which details would you record to help Support identify a temporary rejection?",
+        "How would you check that the log contains enough information without exposing the message?"
+      ],
+      "result": "The WhatsApp sender now uses the same error categories as the email sender. In one test a temporary provider outage triggered a retry. In another, a permanently invalid recipient stopped the send. Support sees the provider error code and category, while the message body stays private.",
+      "handoff": "Write a review update for the messaging team. Compare the two WhatsApp tests and explain what support can safely use to diagnose a failure.",
       "transfer": "A third payment provider is added behind an interface, but it reports every declined payment as the same error.",
-      "grammar": "The team chose two categories because support needs to know which errors can be retried. Common categories simplify triage, although a vendor’s exact reason may still be needed later.",
+      "grammar": "Support has to decide whether to retry a failed payment or send it for review. A temporary provider outage allows a retry. A closed account requires review. Two shared categories make that decision quicker. The vendor’s original error code is still needed to investigate a disputed payment.",
       "grammarPrompts": [
         "Explain why the team chose two error categories.",
         "Use although to connect faster triage with the need for the vendor’s exact reason.",
-        "Explain why some errors should be retried and others reviewed, using because of and one plausible example.",
-        "Use however to distinguish a shared category from the evidence needed for a vendor-specific issue."
+        "Using because of, name the cause in the example where a retry is allowed.",
+        "Use however to contrast a shared category with the evidence needed to investigate a disputed payment."
+      ],
+      "writingPoints": [
+        "Describe the retry after a temporary outage.",
+        "Say how the sender handled the invalid recipient.",
+        "Identify the diagnostic details support can see and the content kept private."
+      ],
+      "writingRecipient": "the messaging reviewer",
+      "listeningQuestions": [
+        "What information is lost in the WhatsApp error, and how will the team classify failures?",
+        "How does the sender report a temporary rejection today?",
+        "What does the retry worker need to decide?",
+        "Which two error categories will the team use?"
+      ],
+      "transferPrompt": "Suggest what detail to request from the provider about declined payments and explain why.",
+      "wordIdeas": [
+        "Propose simplifying the payment code.",
+        "Describe the result of a declined payment.",
+        "Say which module translates error messages.",
+        "Weigh a simple message against detailed reasons.",
+        "Mention a limit in the provider’s API.",
+        "Describe keeping each payment provider in a separate part."
       ]
     }
   },
@@ -864,16 +1180,41 @@
       "clue": "Both teams agreed on the new field, but old receipt jobs still have the legacy payload sitting in the queue.",
       "implication": "Those jobs need to finish before the old field disappears from the reader.",
       "plan": "We will support both field names for one release and count reads of the legacy name.",
-      "decision": "A finance deadline is approaching. Decide which evidence would make you comfortable removing the temporary compatibility code.",
-      "result": "The queue drained and the legacy counter stayed at zero during the next run. The new receipt has the correct currency.",
-      "handoff": "Write the migration note with the conditions for removing legacy support.",
+      "decision": "Receipt workers can read both old and new jobs. Some queued jobs still contain the old field. Finance wants to remove the extra compatibility code soon.",
+      "speakingQuestions": [
+        "What would you look for before removing support for the old field?",
+        "How would you account for older jobs that might be retried later?"
+      ],
+      "result": "For one release the receipt service could read both the old and new names for the currency field. The old jobs have now left the queue. During the next full run the old field was read zero times, and a sample receipt showed the same currency as its payment.",
+      "handoff": "Write a migration note for the finance release. Explain what evidence supports removing the code that reads the old currency field.",
       "transfer": "An invoice worker changes its message schema while older messages are still waiting in a queue.",
-      "grammar": "The team will temporarily read both field names because the queue still contains old messages. Compatibility keeps those messages useful, although it postpones removing an old code path.",
+      "grammar": "The new worker reads bookingId, but queued messages still use appointmentId. Reading both fields keeps old messages usable. It also leaves two paths to maintain. The team will remove the old path once every old message has been processed.",
       "grammarPrompts": [
         "Explain why the team will read both field names.",
         "Use although to connect compatibility with the cost of keeping an old code path.",
         "Explain why the team cannot remove the old field reader today, using because of.",
         "Use however to explain what still needs to happen before the old path is removed."
+      ],
+      "writingPoints": [
+        "Describe what happened to the queued jobs and the old-field counter.",
+        "Explain how the team checked the currency on the new receipt.",
+        "Give your recommendation on removing support for the old field."
+      ],
+      "writingRecipient": "the engineer preparing the finance release",
+      "listeningQuestions": [
+        "Which receipt jobs still use the old format, and how will the team handle the transition?",
+        "Where are receipt jobs with the old payload waiting?",
+        "What has to happen before the reader can drop the old field?",
+        "How long will both names work, and what will the team count?"
+      ],
+      "transferPrompt": "Choose what to do with old messages before deploying the new worker and give a reason.",
+      "wordIdeas": [
+        "Suggest checking a parser on its own.",
+        "Describe testing a worker with a queue.",
+        "Question whether all messages use the new format.",
+        "Describe an app that ships as one unit.",
+        "Say what a small invoice service does.",
+        "Suggest when to release the new worker."
       ]
     }
   },
@@ -933,16 +1274,41 @@
       "clue": "The slower requests improved at normal load, but the morning rush still creates a wait at the database pool.",
       "implication": "The traces show that most of the extra time is spent waiting for a connection rather than running the query.",
       "plan": "We will measure connection wait and query time separately during tomorrow's replay.",
-      "decision": "The replay can use either the quiet hour or the opening rush. Pick the conditions that would answer the performance question.",
-      "result": "At the opening rush, the replay shows high connection wait but low query time. The team keeps the query change and opens a separate pool ticket.",
-      "handoff": "Write the performance update with the evidence and one measurement for the pool work.",
+      "decision": "Normal traffic is faster after a change, but patients still wait for a database connection when the clinic opens. You have time to replay just one hour of traffic.",
+      "speakingQuestions": [
+        "Which hour would you replay to evaluate the remaining delay, and why?",
+        "What would you measure to separate time spent waiting for a connection from time spent running a query?"
+      ],
+      "result": "During a replay of the opening rush, slow dashboard requests spent four seconds waiting for a database connection. Once a connection was available, the revised query took only 80 milliseconds. The team kept the query change and opened a separate ticket for the connection pool.",
+      "handoff": "Write the first update on the pool ticket. Explain where the time went and how to check whether a pool change helps.",
       "transfer": "A tracking API handles the same number of parcels every hour, but some clients wait much longer when many drivers sign in.",
-      "grammar": "The trace shows a gap before the database begins the query. The team has not confirmed whether the request is waiting for a connection or something else.",
+      "grammar": "A trace shows a 900-millisecond gap before the database begins a 20-millisecond query. The service reuses a small pool of connections. The trace does not show when the request asked for or received a connection, so the reason for the gap is unknown.",
       "grammarPrompts": [
         "Suggest what might explain the gap before the database starts its query.",
         "Recommend a check that would separate connection wait from query time.",
         "Say what the trace gap alone does not prove.",
-        "Suggest how the trace gap and a busy connection pool could be related."
+        "Suggest how the 900-millisecond gap could be related to a busy connection pool. Keep the cause uncertain."
+      ],
+      "writingPoints": [
+        "Compare the connection wait with the query duration.",
+        "Explain why the team kept the revised query.",
+        "Ask for another measurement of connection wait under the same opening traffic."
+      ],
+      "writingRecipient": "the database engineer",
+      "listeningQuestions": [
+        "Where does the morning rush still cause delays, and which timings will the team separate?",
+        "When does the database pool still make requests wait?",
+        "Where do the traces put most of the extra time?",
+        "Which two durations will the team record in the replay?"
+      ],
+      "transferPrompt": "Suggest one possible reason for longer waits when many drivers sign in.",
+      "wordIdeas": [
+        "Describe a delay before a tracking reply arrives.",
+        "Compare parcels handled per hour.",
+        "Explain what a slow response near the top of a chart shows.",
+        "Ask the team to time each request.",
+        "Base a decision on recent measurements.",
+        "Predict the effect of more drivers signing in."
       ]
     }
   },
@@ -998,16 +1364,40 @@
       "clue": "A cache miss is handled well, but an empty holiday schedule is loaded from the database on every visit.",
       "implication": "The code treats an empty schedule as if no cache entry existed.",
       "plan": "We will store an explicit empty schedule and verify that it is reused.",
-      "decision": "Holiday hours may still change suddenly. Decide how long an empty result can safely be reused.",
-      "result": "Two holiday requests now use one database read. The after-hours team can still force a refresh when the clinic opens unexpectedly.",
-      "handoff": "Write a release note that explains how a valid empty schedule is treated.",
+      "decision": "A day with no holiday hours triggers a database lookup on every visit. Staff can add hours at short notice and need the change to appear promptly.",
+      "speakingQuestions": [
+        "How would you decide how long to reuse an empty result?",
+        "How would you test what happens when staff add hours during that period?"
+      ],
+      "result": "The clinic is closed on Monday for a holiday. The first request found no opening hours and saved that empty schedule for five minutes. A second request a minute later showed Closed without another database read. Staff can refresh the public schedule immediately if the clinic opens unexpectedly.",
+      "handoff": "Write a release note for after-hours support. Explain why an empty schedule is a valid result and what to do if holiday hours change.",
       "transfer": "A product search caches results, but an empty list is fetched from the database every time.",
-      "grammar": "A request with no results always runs the database query, but a request with one appointment hits the cache. The team is checking whether the application treats those values differently.",
+      "grammar": "An empty appointment search queries the database on every attempt. A search with one appointment uses the cache on its second attempt. The team does not know whether the cache stores an empty list or whether the app treats that list as missing.",
       "grammarPrompts": [
         "Suggest why an empty result might keep reaching the database.",
         "Recommend one check of how the cache stores an empty list.",
         "Say what one successful cache hit does not prove about empty results.",
-        "Suggest how the repeated queries could be connected to the way empty values are handled."
+        "Suggest what could be missing from the cache immediately after an empty search."
+      ],
+      "writingPoints": [
+        "Report what visitors saw and how many database reads the two requests used.",
+        "Give the expiry time and explain when staff should force a refresh."
+      ],
+      "writingRecipient": "the after-hours support team",
+      "listeningQuestions": [
+        "Which schedule keeps hitting the database, and how will the team test reuse?",
+        "What happens on each visit when the holiday schedule is empty?",
+        "How does the code interpret an empty schedule today?",
+        "What will the team store and check on the next visit?"
+      ],
+      "transferPrompt": "Suggest why the cache might miss a search that returned no products.",
+      "wordIdeas": [
+        "Explain how to reuse product results.",
+        "Describe a search that needs another database query.",
+        "Name where the products originally come from.",
+        "Say when a saved result should stop being used.",
+        "Use repeated queries as evidence for a decision.",
+        "Predict what happens after a popular item sells out."
       ]
     }
   },
@@ -1063,16 +1453,40 @@
       "clue": "The public page updates after a receptionist's edit, but an overnight import still bypasses invalidation.",
       "implication": "The form and the import both update opening hours through different paths.",
       "plan": "We will include invalidation in the import and test that both update paths refresh the public copy.",
-      "decision": "The import updates several clinics at once. Decide which entries should be refreshed without clearing unrelated data.",
-      "result": "The import refreshes only the clinics it changes. An unchanged clinic still gets a cache hit.",
-      "handoff": "Tell operators how the import affects cached hours and which two behaviors were checked.",
+      "decision": "An edit by a receptionist clears the relevant cached schedule. An overnight import changes several clinics but leaves old schedules in the cache. Other clinics are unaffected.",
+      "speakingQuestions": [
+        "How would you identify the entries to refresh after the import?",
+        "What would you check for a clinic whose schedule was unchanged?"
+      ],
+      "result": "The overnight import changed the opening hours for North and East clinics. Their saved schedules were removed, and the next page visits loaded the new hours. West clinic’s hours did not change. Its next visitor received the saved schedule without a database read.",
+      "handoff": "Tell the overnight operator how to verify the import using one changed clinic and one unchanged clinic.",
       "transfer": "A staff edit updates cached prices promptly. A bulk import still leaves the old public prices in place.",
-      "grammar": "Staff edits and imported updates reach the same database. Only the staff edits appear on the public page immediately. The team has not traced where each action sends its cache update.",
+      "grammar": "Staff edits and bulk imports both change prices in the database. The public page immediately shows a staff edit but keeps the previous price after an import. A cache notification normally clears an old price. Nobody has checked which path sends that notification.",
       "grammarPrompts": [
         "Suggest why an imported change might take longer to appear publicly.",
         "Recommend a check comparing notifications from a staff edit and an import.",
         "Say what an immediate staff edit does not prove about imports.",
-        "Suggest how the delayed update could be connected to a missing cache notification."
+        "Suggest what could be delayed after a bulk import. Focus on the cache notification."
+      ],
+      "writingPoints": [
+        "Name a clinic whose hours changed and describe the first visit after the import.",
+        "Compare it with the cache result for West clinic."
+      ],
+      "writingRecipient": "the overnight operator",
+      "listeningQuestions": [
+        "Which change still leaves opening hours out of date, and how will the team test both ways of editing them?",
+        "Which update refreshes the public page and which skips invalidation?",
+        "How do the two updates reach the opening hours?",
+        "What will the team add to the import and verify for both paths?"
+      ],
+      "transferPrompt": "Suggest one possible reason why public prices stay old after a bulk import.",
+      "wordIdeas": [
+        "Say when to clear a cached price.",
+        "Describe a single saved price.",
+        "Mention when a saved price stops being valid.",
+        "Explain why a recent price matters.",
+        "Use the import log to make a decision.",
+        "Predict what shoppers will see after an edit."
       ]
     }
   },
@@ -1122,16 +1536,41 @@
       "clue": "The shared lookup works when the database responds, but its failed lookup stays in memory.",
       "implication": "Later visitors immediately get the same error even after the database has recovered.",
       "plan": "We will release the pending lookup when it fails so a later call can start again.",
-      "decision": "The database may still be unhealthy when the first attempt fails. Decide what test would distinguish recovery from a burst of retries.",
-      "result": "A failed lookup no longer sticks around. The next healthy wave shares one new lookup and succeeds.",
-      "handoff": "Write what happens after both successful and failed fills and what the team should count during a failure.",
+      "decision": "Sharing a database lookup prevents a burst of identical requests. A failed lookup stays in memory even after the database recovers. Retrying immediately for everyone could overwhelm it.",
+      "speakingQuestions": [
+        "How would you test whether clients can recover from a failed shared lookup?",
+        "Which observation would reveal a burst of duplicate retries during recovery?"
+      ],
+      "result": "When the database was unavailable, visitors waiting on the same schedule lookup received an error. The service removed the failed lookup. After recovery, 100 simultaneous requests shared one fresh database lookup, and the next visitor received the saved schedule.",
+      "handoff": "Write a recovery note for the schedule service. Explain how a failed lookup differs from a successful one and suggest a measurement for the next outage test.",
       "transfer": "A shared thumbnail fetch prevents duplicate requests, but callers keep seeing an earlier error after the service recovers.",
-      "grammar": "Two callers receive the same error even after the database recovers. The team has not yet checked how long the shared lookup stays stored after an error.",
+      "grammar": "Two callers share one product lookup. Both keep getting the same error even after the database recovers. Successful lookups stay stored for one minute. The team has not checked whether failed lookups stay stored as well.",
       "grammarPrompts": [
         "Suggest why callers might still see an error after the database returns.",
         "Recommend a check of how long the failed shared lookup stays stored.",
         "Say what the database recovery alone does not prove about the lookup cache.",
-        "Suggest how the identical errors could be connected to one stored lookup result."
+        "Suggest how one error could be shared by both callers even after the database recovers."
+      ],
+      "writingPoints": [
+        "Say what the service removes after an error and what it saves after success.",
+        "Report the number of requests and database lookups after recovery.",
+        "Suggest counting database attempts during the outage to spot a burst of retries."
+      ],
+      "writingRecipient": "the engineer monitoring the schedule service",
+      "listeningQuestions": [
+        "What stays in memory after a failed lookup, and how will the next call get a fresh start?",
+        "Which result stays in memory when the database fails to respond?",
+        "What do later visitors see after the database has recovered?",
+        "When will the app release a shared lookup?"
+      ],
+      "transferPrompt": "Suggest why new callers might see an old error after the service recovers.",
+      "wordIdeas": [
+        "Explain what happens when many requests miss at once.",
+        "Describe a request that has not finished.",
+        "Suggest how workers could avoid repeating a fetch.",
+        "Ask two callers to reuse one result.",
+        "Use repeated errors to decide what to check.",
+        "Predict the effect of retrying all at once."
       ]
     }
   },
@@ -1147,7 +1586,7 @@
         "detail": "The same total number of requests can arrive in different patterns. This pattern is concentrated at opening time."
       },
       {
-        "sentence": "A load test with evenly spaced requests passes, but it does not reproduce this burst.",
+        "sentence": "A load test with evenly spaced requests passes, but it misses the short burst of traffic when appointments open at nine.",
         "question": "What important traffic pattern does the original test miss?",
         "points": [
           "The short burst when appointments open."
@@ -1181,16 +1620,41 @@
       "clue": "The replay found the slow point, but it used only one account type and missed the manager view.",
       "implication": "Managers request a larger result and could hit the same limit sooner.",
       "plan": "We will include both account types in the next burst and record response times for each.",
-      "decision": "The team has one test window. Decide which mix of requests would best represent opening time.",
-      "result": "Both groups completed the replay. The manager view showed a much higher wait and needs its own target.",
-      "handoff": "Write a performance test summary with separate observations for the two groups.",
+      "decision": "An early load test included only customers. Managers also open larger dashboards at nine. There is one test window before the next release.",
+      "speakingQuestions": [
+        "Which requests would you include in the replay to represent opening time?",
+        "What evidence would help you choose how often each request should run?"
+      ],
+      "result": "The team replayed the first 30 seconds of booking traffic at 09:00. Both customer and manager requests completed. The median wait was 0.6 seconds for customers and 2.4 seconds for managers. The team has a one-second target for customers and has yet to agree on a manager target.",
+      "handoff": "Summarize the opening test for the performance lead. Report each group separately and recommend what the team should decide before the next run.",
       "transfer": "A dashboard load test covers customers but excludes the staff screen, which loads several larger panels.",
-      "grammar": "The new replay log shows customer and staff requests separately. Only the staff median changed. One short trial is not enough to determine whether account type or time of day caused the difference.",
+      "grammar": "A morning trial measured both groups. During a short afternoon trial the typical staff response time doubled, while the customer time stayed the same. Staff pages load larger panels. The team has not separated the effect of account type from the effect of time of day.",
       "grammarPrompts": [
         "Suggest why only the staff requests might show a different median.",
         "Recommend a measurement that separates account type from time of day.",
         "Say what the one short trial does not prove about the cause.",
-        "Suggest how the change in staff median could be connected to the timing of the trial."
+        "Suggest a possible difference between staff and customer pages that could affect performance. Start with “Staff pages could be…”."
+      ],
+      "writingPoints": [
+        "Compare the customer wait with its target.",
+        "Report the manager wait and explain why it needs a separate target.",
+        "Say whether either group failed to complete its requests."
+      ],
+      "writingRecipient": "the performance test lead",
+      "listeningQuestions": [
+        "Which account was missing from the replay, and how will the next burst cover it?",
+        "Which view did the first replay leave out?",
+        "Why might managers reach the limit sooner?",
+        "What will the team record for each account type?"
+      ],
+      "transferPrompt": "Suggest one effect the larger staff screen might have on response times.",
+      "wordIdeas": [
+        "Describe how busy the service gets at noon.",
+        "Mention many requests arriving together.",
+        "Ask how many users the service can support.",
+        "Compare the cost of loading two screens.",
+        "Use test results to choose a safe limit.",
+        "Predict when the staff page will slow down."
       ]
     }
   },
@@ -1240,16 +1704,40 @@
       "clue": "The database peak dropped, but truly changed schedules can now wait longer before refresh.",
       "implication": "Some entries have flexible refresh times, while schedule edits need to appear quickly.",
       "plan": "We will invalidate edited schedules immediately and leave ordinary expiry spread out.",
-      "decision": "The clinic has a freshness goal for edited times. Decide which two outcomes to measure in the next replay.",
-      "result": "The replay keeps the smaller peak and shows an edited time on the next visit.",
-      "handoff": "Explain how routine expiry and explicit edits now interact, and name the two test checks.",
+      "decision": "Spreading cache expiry times reduces the morning database peak. A changed appointment can now remain visible at its old time for longer. Reception wants both fast updates and stable load.",
+      "speakingQuestions": [
+        "Which two outcomes would you measure in the next replay?",
+        "How would you judge the result if load falls but edited times reach users later?"
+      ],
+      "result": "Routine cache entries now expire over several minutes. In the noon replay, the busiest minute had half as many database reads as before. A receptionist then edited a clinic’s closing time. That edit immediately cleared the saved schedule, so the next visitor saw the new time.",
+      "handoff": "Explain to the service owner how the two refresh rules work together. Give the evidence for lower peak demand and for fresh hours after an edit.",
       "transfer": "A catalog spreads cache expiry to avoid a noon spike. Staff still need an edited price to appear immediately.",
-      "grammar": "The cache started returning an old schedule after an edit, even though expiry times were spread out. The team needs a check that isolates invalidation from ordinary expiry.",
+      "grammar": "The team spread out the times when cached schedules expire. A patient still sees the previous schedule just after a staff edit. An edit normally clears the old copy before it expires. Nobody has checked whether that step ran for this edit.",
       "grammarPrompts": [
         "Suggest what might explain seeing an old schedule after an edit.",
         "Recommend a test that distinguishes expiry from an immediate update after an edit.",
         "Say what spreading out expiry times does not prove about updates.",
-        "Suggest how the stale schedule could be related to the way edits clear stored data."
+        "Suggest what could be wrong with the step that clears the old schedule after an edit."
+      ],
+      "writingPoints": [
+        "Describe how routine expiry changed the busiest minute.",
+        "Explain what triggered the immediate refresh and what the next visitor saw."
+      ],
+      "writingRecipient": "the schedule service owner",
+      "listeningQuestions": [
+        "What trade-off appeared when the database peak fell, and how will the team handle edits?",
+        "What can take longer after a schedule is changed?",
+        "Which entries need quick updates and which can wait?",
+        "What will happen immediately, and what will remain spread out?"
+      ],
+      "transferPrompt": "Suggest why a price might stay out of date when cache expiry times are spread out.",
+      "wordIdeas": [
+        "Report how long a customer waits for a price.",
+        "Say how many updates the service handles per second.",
+        "Describe the slowest one percent of requests.",
+        "Mention what happens when many entries expire together.",
+        "Explain why a pending request matters.",
+        "Suggest how different workers could share a refresh."
       ]
     }
   },
@@ -1299,16 +1787,41 @@
       "clue": "The warm-up cuts database work, but the script sometimes begins before the latest slot import is complete.",
       "implication": "The cached list could be incomplete at opening if two jobs run in the wrong order.",
       "plan": "We will start the warm-up after the import reports success and test a delayed import.",
-      "decision": "A delayed import can leave only a minute before opening. Decide what the public page should do if warm-up has not finished.",
-      "result": "In the delayed test, the page fell back to fresh data at opening. The early visibility check still passed.",
-      "handoff": "Write the opening checklist with the import signal and the fallback when it arrives late.",
+      "decision": "Preloading slots reduces database work, but the preload sometimes starts before the new slot import ends. A delayed import may finish just a minute before opening.",
+      "speakingQuestions": [
+        "What should the public page show if the latest slots are still loading at opening time?",
+        "How would you confirm that no slot from yesterday is offered as available?"
+      ],
+      "result": "The slot import finished at 08:59, one minute before bookings opened. The cache began loading only after the import reported success. At 09:00 some slots were still missing from the cache, so the page read them directly from the database. No new slots were visible before opening.",
+      "handoff": "Write an opening checklist for the operator. Use the delayed import test to explain when to start loading the cache and how to handle missing entries.",
       "transfer": "An event site preloads a ticket list, but seat availability is imported just before tickets go on sale.",
-      "grammar": "The cache showed no times for the first minute. The warm-up finished before opening, but the data import may have finished later. The team has not checked the two timestamps side by side.",
+      "grammar": "The cache is filled from an imported list before the clinic opens. The warm-up finished at 8:59 a.m. At 9 a.m. the cache showed no slots for one minute. The import may have finished after the warm-up. Its completion time is in a separate log.",
       "grammarPrompts": [
         "Suggest why the cache might show no slots after warm-up.",
         "Recommend which two timestamps the team should compare.",
         "Say what a completed warm-up does not prove about the imported slots.",
-        "Suggest how the empty first minute could be related to a late import."
+        "Describe when the import could be completed relative to the warm-up. Keep the timing uncertain."
+      ],
+      "writingPoints": [
+        "Name the signal that starts the cache warm-up.",
+        "Explain where to get fresh slots at opening if loading is incomplete.",
+        "Include a check that visitors cannot see new slots before 09:00."
+      ],
+      "writingRecipient": "the operator opening appointments",
+      "listeningQuestions": [
+        "What can start too soon during warm-up, and how will the team test the new order?",
+        "Which job is sometimes still running when the script begins?",
+        "How can the order of the two jobs affect the cached list?",
+        "Which signal will start warm-up, and what delay will be tested?"
+      ],
+      "transferPrompt": "Suggest why the ticket list might show the wrong number of seats at opening time.",
+      "wordIdeas": [
+        "Say where to keep a copy of the list.",
+        "Describe what happens if a ticket is missing from saved data.",
+        "Say where the live seat count comes from.",
+        "Describe demand when sales open.",
+        "Mention requests arriving at once.",
+        "Estimate how many visitors can book together."
       ]
     }
   },
@@ -1358,16 +1871,41 @@
       "clue": "The cost alert identifies the service, but it arrived after a weekend when its owner was away.",
       "implication": "A useful alert also needs a named backup or on-call route.",
       "plan": "We will send cost alerts to a shared queue and list a backup contact for each service.",
-      "decision": "The team wants only one person to lead each investigation. Explain how to acknowledge an alert without starting duplicate work.",
-      "result": "In the weekend drill the backup contact acknowledged the alert and the owner saw the same record on Monday.",
-      "handoff": "Write the handover rules for the shared queue and what to check in the next drill.",
+      "decision": "A cost alert arrived while its owner was away for the weekend. A backup engineer can take over, but the team wants one person leading each investigation.",
+      "speakingQuestions": [
+        "How should an engineer claim the alert so the rest of the team knows who is responsible?",
+        "What should happen if the first engineer never acknowledges it?"
+      ],
+      "result": "A weekend cloud spending alert reached the shared operations queue while the booking service owner was away. The backup engineer entered her name, accepted the alert and recorded her first check. On Monday the service owner saw the existing investigation and added a comment to the same record.",
+      "handoff": "Write handover instructions for weekend responders. Use the drill to explain how to keep one investigation per alert and propose a check for the next exercise.",
       "transfer": "A cloud project has a backup owner, but urgent storage alerts go only to that person's private inbox.",
-      "grammar": "Cost alerts are currently sent to one owner. Last week a backup contact was added, and the team plans to have alerts delivered to a shared queue.",
+      "grammar": "Each cost alert currently goes to one cloud owner. A backup contact was added last week. Copies of the alerts are now stored in a shared queue that the team can inspect. On Friday the team tested the queue with one sample alert.",
       "grammarPrompts": [
         "Describe where a cost alert is currently sent.",
         "Describe what contact was added last week, using was.",
-        "Say where several future cost alerts are meant to be delivered, using are.",
-        "Report when the backup contact was added."
+        "Describe where copies of alerts are stored now.",
+        "Say when the shared queue was tested with a sample alert."
+      ],
+      "writingPoints": [
+        "Describe how the backup engineer claimed the alert and recorded the first action.",
+        "Explain what the returning owner could see and why that matters.",
+        "Propose a way to test what happens when two responders open the same alert."
+      ],
+      "writingRecipient": "the weekend on-call team",
+      "listeningQuestions": [
+        "What went wrong with weekend cost alerts, and how will the team change the route?",
+        "When did the alert arrive, and was the service owner available that weekend?",
+        "Which backup route would make the alert useful?",
+        "Where will alerts go, and who else will be listed?"
+      ],
+      "transferPrompt": "Start with “An urgent storage alert” and describe where it is sent now.",
+      "wordIdeas": [
+        "Describe running a service on rented servers.",
+        "Name the servers and storage a site relies on.",
+        "Say how to keep a second copy of a file.",
+        "Ask how much storage will cost.",
+        "Explain what to do if the owner is away.",
+        "Ask a teammate to run a recovery test."
       ]
     }
   },
@@ -1427,16 +1965,41 @@
       "clue": "The image works on the test host, but the preview host publishes 8081 instead of 8080.",
       "implication": "The app still listens on 3000 inside the image. Only the host mapping changed.",
       "plan": "We will let the release check read the host port from each environment's settings.",
-      "decision": "Support has an old bookmark for the preview host. Decide how to verify both the intended port and the information shown to support.",
-      "result": "The preview check now passes on 8081, while the test host still answers on 8080. The runbook had the old preview address.",
-      "handoff": "Write the deployment note with both addresses and what operators should update.",
+      "decision": "The test host publishes a container on port 8080. The preview host uses 8081. Support still has a preview bookmark for 8080. The approved port is in the deployment configuration.",
+      "speakingQuestions": [
+        "Which settings and connection checks would you compare before changing the bookmark?",
+        "How would you verify that Support can reach the intended preview service?"
+      ],
+      "result": "The booking app listens on port 3000 inside both containers. The release check reached it at preview:8081 on the preview host and test:8080 on the test host. Both checks passed. The support bookmark and the deployment guide still point to preview:8080.",
+      "handoff": "Write a deployment note for operators. Give both working host addresses, explain the difference from the container port and list the two references that need updating.",
       "transfer": "A service runs inside a container on one fixed port. Two hosts publish it on different external ports.",
-      "grammar": "The service port is published to a host port in each environment. Yesterday the preview mapping was changed, and the smoke test was still pointed at the earlier port.",
+      "grammar": "Each container exposes its service through a host port. The port mappings are configured separately for preview and production. Yesterday the preview mapping changed from port 8080 to 8181. The smoke test still used 8080. This morning a tester corrected the test configuration.",
       "grammarPrompts": [
         "Describe how a service port is exposed on the host.",
-        "Report what was changed in yesterday’s preview environment.",
+        "Report how the preview port mapping changed yesterday. Begin with “The preview port mapping”.",
         "Describe how the port mappings are set across environments.",
-        "Report which mapping was changed and when."
+        "Say what was corrected this morning after the preview port changed."
+      ],
+      "writingPoints": [
+        "Identify the working preview and test addresses.",
+        "Explain what port 3000 is used for inside the containers.",
+        "Name the outdated address and where operators should replace it."
+      ],
+      "writingRecipient": "the deployment operators",
+      "listeningQuestions": [
+        "How does the published port differ in preview, and how will the release check adapt?",
+        "Which port does preview publish instead of the expected port?",
+        "What port does the app still use inside the image?",
+        "Where will the release check get each host port?"
+      ],
+      "transferPrompt": "Start with “The container port” and describe how the hosts make it available externally.",
+      "wordIdeas": [
+        "Describe a running copy of a packaged service.",
+        "Mention the file used to start identical containers.",
+        "Say what runs the application code.",
+        "Explain how to bundle the app with its libraries.",
+        "Describe what to check if the service fails to start.",
+        "Ask for a test on a second host."
       ]
     }
   },
@@ -1486,16 +2049,41 @@
       "clue": "The lower pool limit helps web traffic, but a reporting job uses most connections at noon.",
       "implication": "The job and the web service share one database limit even though their workloads are scheduled separately.",
       "plan": "We will move the report out of the busiest period and measure connection wait again.",
-      "decision": "A one-off report may still run at noon. Decide which limit or schedule should protect bookings when that happens.",
-      "result": "The scheduled move removed the noon wait. A manual report still needs a lower connection limit.",
-      "handoff": "Write a capacity note with the working schedule and the limit the report needs.",
+      "decision": "A lower database connection limit protects the booking site most of the day. At noon a large report still uses nearly all available connections. Staff sometimes need an unscheduled report then.",
+      "speakingQuestions": [
+        "Would you limit reporting connections, change the schedule or combine both? Explain your choice.",
+        "How would you check whether bookings still work during an unscheduled noon report?"
+      ],
+      "result": "Moving the scheduled report from noon to 15:00 removed the wait for database connections during the midday booking rush. A manual report can still run at noon. The team proposes limiting each manual run to two connections and has yet to test that limit under peak traffic.",
+      "handoff": "Write a capacity update for the reporting team. Separate the schedule change that already worked from the proposed limit on manual runs.",
       "transfer": "Adding API copies has helped a checkout service, but a daily export still fills its shared database pool.",
-      "grammar": "Database connections are shared by the API and scheduled reports. The report was moved to the afternoon yesterday, and connection wait is measured separately from query time.",
+      "grammar": "The API and scheduled reports share database connections. Connection wait is measured separately from query time. Yesterday the team moved the daily report to the afternoon. At noon today a tester collected the first measurement under the new schedule.",
       "grammarPrompts": [
         "Describe how connection wait is measured.",
         "Report what was moved to the afternoon yesterday.",
         "Say how connections are shared between the API and reports.",
-        "Report what was rescheduled yesterday."
+        "Report when the first measurement under the new schedule was collected."
+      ],
+      "writingPoints": [
+        "Give the new report time and the observed effect on booking requests.",
+        "Name the proposed connection limit and when it matters.",
+        "Recommend how to check connection wait before approving the limit."
+      ],
+      "writingRecipient": "the reporting team",
+      "listeningQuestions": [
+        "What still takes up database connections at noon, and what change will the team measure?",
+        "Which job uses most of the connections at noon?",
+        "Why can the report affect web traffic even with separate schedules?",
+        "When will the report run, and what wait will the team measure again?"
+      ],
+      "transferPrompt": "Start with “The shared database pool” and describe how the export affects it.",
+      "wordIdeas": [
+        "Suggest handling more shoppers at once.",
+        "Describe one running copy of the API.",
+        "Explain adding copies to handle more users.",
+        "Describe giving one server more memory.",
+        "Explain what to do if the pool fills up.",
+        "Suggest testing the export under load."
       ]
     }
   },
@@ -1545,16 +2133,41 @@
       "clue": "Failures rose mostly for clinics that use weekend hours.",
       "implication": "The overall rate hides this subset because weekend clinics are a small part of the traffic.",
       "plan": "We will add a weekend-hours booking to the release checks and keep the canary paused.",
-      "decision": "The release manager wants a clear restart condition. Decide which sample should pass before more users join.",
-      "result": "The new check passes for weekend clinics and the repeated canary holds steady. The team still wants an evening test before wider release.",
-      "handoff": "Write a release decision that gives the evidence and the condition for expanding traffic.",
+      "decision": "A small rollout fails mostly at clinics that open on weekends. The release is paused. The manager wants evidence that weekend schedules work before adding more users.",
+      "speakingQuestions": [
+        "Which clinics and dates should the next sample include?",
+        "What result would make you comfortable restarting the rollout?"
+      ],
+      "result": "The revised appointment calculation passed a booking test for a clinic with weekend hours. In a repeat canary with five percent of users, booking failures stayed level with the previous version. The release manager requires one more comparison during the evening rush before increasing traffic.",
+      "handoff": "Recommend whether to expand the rollout today. Tell the release manager what the team has verified and which evening result would support expansion.",
       "transfer": "A five-percent rollout of a shipping feature fails mainly for orders from one delivery region.",
-      "grammar": "Each candidate is tested with the same release checklist. Tuesday’s rollout was paused after the first clinic’s limited trial. The team is adding a weekend sample to the check.",
+      "grammar": "Each release candidate goes through the same checklist. On Tuesday the team paused the rollout after a trial at one clinic. The checklist now covers both weekday and weekend schedules. Yesterday QA added a Saturday booking to the test data.",
       "grammarPrompts": [
         "Describe how each release candidate is checked.",
         "Say what was paused after the first clinic trial.",
-        "Say how candidates are tested across clinic schedules.",
-        "Report when the rollout was paused."
+        "Say which two kinds of schedules are covered by the release checklist.",
+        "Report which booking was added to the test data yesterday."
+      ],
+      "writingPoints": [
+        "Report the weekend-hours test and the size of the repeat canary.",
+        "Compare failures on the two versions.",
+        "Explain what the team still needs to observe in the evening."
+      ],
+      "writingRecipient": "the release manager",
+      "listeningQuestions": [
+        "Which clinics see more failures, and how will the team handle the paused release?",
+        "What opening hours do the affected clinics have in common?",
+        "Why does the overall failure rate hide this group?",
+        "What booking case will the team add while the canary stays paused?"
+      ],
+      "transferPrompt": "Start with “The shipping feature” and describe how widely it is being tested.",
+      "wordIdeas": [
+        "Say how to release a feature in stages.",
+        "Describe a small group that gets an update first.",
+        "Ask someone to watch shipping errors.",
+        "Name a reason to stop a release.",
+        "Explain what to do if one region has many failures.",
+        "Suggest checking an order from that region."
       ]
     }
   },
@@ -1622,16 +2235,41 @@
       "clue": "Billing queries sped up, but some slow requests now spend most of their time in scheduling.",
       "implication": "The overall metric improved while a different span is still slow for one group of bookings.",
       "plan": "We will examine scheduling spans for large groups separately from normal bookings.",
-      "decision": "The trace sample is small and mostly from quiet hours. Decide which requests the team should sample next.",
-      "result": "The busy-hour traces show that group bookings wait longer in scheduling. Normal bookings remain steady.",
-      "handoff": "Write a note that tells on-call staff which span and which group to watch next.",
+      "decision": "Billing queries became faster. A small sample of quiet-hour traces suggests scheduling now takes the longest. The team needs evidence from busy periods too.",
+      "speakingQuestions": [
+        "Which requests would you trace next to test the scheduling hypothesis?",
+        "What comparison would help you avoid mistaking a quiet-hour pattern for the main bottleneck?"
+      ],
+      "result": "In busy-hour traces, the scheduling step took about three seconds for large group bookings and half a second for ordinary bookings. The billing step stayed short in both groups after the query change. The traces show where the delay occurs, but the team still needs to find its cause.",
+      "handoff": "Write an on-call note for the next busy hour. Use the trace timings to choose a group and a step to investigate, and explain which requests provide a useful comparison.",
       "transfer": "A report trace shows the renderer is faster after a fix. Large reports now spend most of their time waiting for storage.",
-      "grammar": "A span is recorded for each part of the booking request. Yesterday a slow group booking was traced, and the scheduling span took more time than billing.",
+      "grammar": "A span records the duration of each step in a booking request. The spans are grouped by request ID. Yesterday the team traced a slow group booking. Scheduling took longer than billing. At noon the team sent the trace to the scheduling lead.",
       "grammarPrompts": [
         "Describe what is recorded for each part of a booking request.",
         "Report what was traced yesterday.",
-        "Say how individual booking steps are measured, using the plural “spans”.",
-        "Report when the slow group booking was traced."
+        "Describe how the spans are grouped for each request.",
+        "Report where the booking trace was sent at noon."
+      ],
+      "writingPoints": [
+        "Compare scheduling times for group and ordinary bookings.",
+        "Describe what happened to billing time.",
+        "Specify which traces to collect next and which question remains open."
+      ],
+      "writingRecipient": "the on-call engineer",
+      "listeningQuestions": [
+        "Where are some requests still slow, and which bookings will the team compare?",
+        "What got faster, and where do slow requests now spend most of their time?",
+        "Why is the improved overall metric incomplete?",
+        "Which two groups will the team separate when inspecting scheduling spans?"
+      ],
+      "transferPrompt": "Start with “Most of the time for a large report” and describe where it is spent now.",
+      "wordIdeas": [
+        "Say where to record a failed report request.",
+        "Name a value to track storage delays.",
+        "Explain how to follow one report across services.",
+        "Describe a link between file size and wait time.",
+        "Say what to save if a request fails.",
+        "Ask someone to compare two report sizes."
       ]
     }
   },
@@ -1687,16 +2325,41 @@
       "clue": "The next build reuses connections, but the release team sees a rise in open connections while the service is quiet.",
       "implication": "The pool may keep more connections than a small group needs.",
       "plan": "We will compare idle connection count and checkout time in a small replay before another canary.",
-      "decision": "The clinic is busiest in ten minutes. Decide whether to test the new pool now or wait for a quieter slot, and say what evidence matters.",
-      "result": "The small replay showed that idle connections settle after the pool limit was reduced. Checkout time improved under load.",
-      "handoff": "Write the next-canary note with both thresholds the release team should watch.",
+      "decision": "A new build reuses database connections but leaves more of them open when idle. Peak traffic starts in ten minutes. The team can run a trial now or after the rush.",
+      "speakingQuestions": [
+        "When would you test the new pool, and what risk guides that decision?",
+        "Which measurements would tell you whether the pool leaves enough capacity for bookings?"
+      ],
+      "result": "Reducing the connection pool limit left six idle database connections per instance after traffic stopped. Under load, 95 percent of requests obtained a connection within 120 milliseconds. For the next canary, the team agreed to pause if idle connections exceed eight per instance or if the 95th percentile of connection wait exceeds 200 milliseconds.",
+      "handoff": "Write the monitoring instructions for the next canary. Compare each replay result with its pause threshold and explain when the release team should intervene.",
       "transfer": "A new worker release fixes slow startup but leaves too many idle database connections open.",
-      "grammar": "The total connection count is measured during the small rollout. On Friday a candidate was paused after the idle count rose. The checkout delay will be tracked in the next trial.",
+      "grammar": "The team measures the total connection count during each small rollout. On Friday it paused one candidate after the idle count rose. The active and idle counts are recorded separately. Yesterday QA added a checkout timing check for the next trial.",
       "grammarPrompts": [
         "Describe when the total connection count is measured.",
         "Describe what was done to a candidate on Friday.",
-        "Say when connection counts are recorded during a rollout.",
-        "Report when and under what condition the candidate was paused."
+        "Describe how active and idle connection counts are recorded.",
+        "Report which check was added for the next trial yesterday."
+      ],
+      "writingPoints": [
+        "State the idle connection count and limit per instance after traffic stops.",
+        "Compare the observed connection wait under load with its 95th-percentile limit.",
+        "Explain how either threshold can pause the rollout."
+      ],
+      "writingRecipient": "the canary release team",
+      "listeningQuestions": [
+        "What happens to connections when the service is quiet, and how will the team investigate before the next canary?",
+        "What count rises even when activity is low?",
+        "What does the colleague suspect about the pool size?",
+        "Which two measurements will the team compare in a small replay?"
+      ],
+      "transferPrompt": "Start with “An idle database connection” and say what happens to it in the new release.",
+      "wordIdeas": [
+        "Describe where the workers run.",
+        "Say what machines the service needs.",
+        "Mention a copy of important data.",
+        "Describe gradually releasing a worker update.",
+        "Suggest testing the update on a few workers first.",
+        "Ask the team to watch open connections."
       ]
     }
   },
@@ -1746,16 +2409,41 @@
       "clue": "A later build records the right digest, but an operator cannot tell which change produced the image.",
       "implication": "The team needs a link from the digest back to the source revision and checks.",
       "plan": "We will record the commit and test run together with the digest in the release note.",
-      "decision": "A rebuild can produce a new digest for the same commit. Decide which details the release record needs to identify the approved build.",
-      "result": "The release note now links the exact digest with its commit and build run. The deployment log agrees with that record.",
-      "handoff": "Write a handover that tells support how to match a deployed image with its build.",
+      "decision": "Two builds from one commit can produce images with different digests. An operator can see the deployed digest but cannot tell which image passed testing.",
+      "speakingQuestions": [
+        "Which identifiers would you link in the release record?",
+        "What would you compare before telling the operator that the deployed build was approved?"
+      ],
+      "result": "Two builds of the same commit produced different image digests. The release record links the approved digest to build 412 and its source commit. The production log lists that same digest. An earlier build used the same tag, so the tag alone cannot identify the approved image.",
+      "handoff": "Write a handover for support. Explain how to trace the running image back to its tested build and what to investigate if the identifiers disagree.",
       "transfer": "Two release notes point at one source commit but different images. The team needs to know which build passed its checks.",
-      "grammar": "Each container image is identified by a digest. The approved one was tested on a clean host yesterday. Build and test records are collected for the release note.",
+      "grammar": "Each container image has a digest that identifies it. Yesterday the team tested the approved image on a clean host. The build and test records are attached to the release note. This morning the release lead signed the note.",
       "grammarPrompts": [
         "Describe how one container image is identified.",
         "Report where the approved image was tested yesterday.",
         "Say how the build and test records are handled for release notes.",
-        "Say when the approved image was tested."
+        "Report when the release note was signed."
+      ],
+      "writingPoints": [
+        "Name the identifier to compare in the production log and release record.",
+        "Link the matching digest to the build number and source commit.",
+        "Explain why a shared tag or commit alone is insufficient."
+      ],
+      "writingRecipient": "the support engineer",
+      "listeningQuestions": [
+        "What can the operator still not trace from the image, and what will go in the release note?",
+        "What remains unclear even though the digest is correct?",
+        "What should the digest link back to?",
+        "Which two details will be recorded alongside the digest?"
+      ],
+      "transferPrompt": "Start with “The same commit” and say how it is referenced in the two release notes.",
+      "wordIdeas": [
+        "Say where a packaged app runs.",
+        "Explain how to tell two builds apart.",
+        "Mention what starts the app.",
+        "Say where to record a build ID.",
+        "Name a measure of build performance.",
+        "Describe following one deployment from start to finish."
       ]
     }
   },
@@ -1811,16 +2499,41 @@
       "clue": "A new receptionist also needs to update a patient's contact number, which the current role cannot do.",
       "implication": "Giving full billing access would add an unrelated action to the role.",
       "plan": "We will add a narrow contact-edit permission and keep the read-only and billing checks.",
-      "decision": "Support wants reception to fix contact numbers without changing payment details. Choose a test for each action.",
-      "result": "Reception can update the phone number and still cannot edit billing. The manager retains billing access.",
-      "handoff": "Write a permissions review with the allowed action and two denied actions worth verifying.",
+      "decision": "A receptionist needs permission to correct patient phone numbers. The current role blocks all updates. Payment details must remain protected when the role changes.",
+      "speakingQuestions": [
+        "What change to the receptionist’s permissions would you recommend?",
+        "Which allowed and forbidden actions would you test with that account?"
+      ],
+      "result": "A receptionist used the new contact permission to correct a patient’s phone number. The server rejected the same account’s attempt to change billing settings. A manager could still update billing. The team has yet to test whether a receptionist can alter a payment amount directly through the API.",
+      "handoff": "Write an access review for the team. Distinguish the permissions already checked from a second billing restriction that still needs a test.",
       "transfer": "Library staff should update a member's email address without gaining the ability to erase charges.",
-      "grammar": "The receptionist needs to correct a phone number. The account already sees contact details, and the proposed permission should leave billing changes unavailable.",
+      "grammar": "The receptionist can already view contact details. To correct a phone number, the account needs permission to edit contact details only. No billing access is needed. The system must check the editing permission before saving and must block any change to an invoice total.",
       "grammarPrompts": [
-        "Name one billing action the receptionist must not be allowed to perform.",
-        "Say which extra access the receptionist does not have to request for this change.",
+        "Name the change to an invoice that a receptionist must not make.",
+        "Say which extra access the receptionist does not have to request to correct a phone number.",
         "State what the system must check before saving a phone edit.",
         "Recommend one check that proves the new role keeps billing changes unavailable."
+      ],
+      "writingPoints": [
+        "Report the receptionist’s phone update and the rejected settings change.",
+        "Describe the manager’s billing result.",
+        "Propose an API test for a payment amount change and state the expected outcome."
+      ],
+      "writingRecipient": "the access review team",
+      "listeningQuestions": [
+        "Which task is outside the receptionist’s role, and what limited change is proposed?",
+        "Which patient detail does the new receptionist need to update?",
+        "Why would full billing access be too broad?",
+        "Which permission will be added, and which checks will stay?"
+      ],
+      "transferPrompt": "State which action library staff must be prevented from taking when they update an email address.",
+      "wordIdeas": [
+        "Describe checking whether staff may edit a record.",
+        "Explain why a librarian needs only certain rights.",
+        "Say where to apply a permission rule.",
+        "Describe a billing field that staff cannot change.",
+        "State when a staff member may edit an address.",
+        "Say which updates require a review."
       ]
     }
   },
@@ -1870,16 +2583,41 @@
       "clue": "The name test passes, but a search by surname still does an exact match and misses a name typed with different letter case.",
       "implication": "The team agreed on case-insensitive search for names. The current test only covers punctuation.",
       "plan": "We will add case variations to the same regression suite while keeping data and SQL separate.",
-      "decision": "Some names include accents as well as mixed case. Decide which behavior the product team should specify before adding more cases.",
-      "result": "The case-insensitive cases pass and the existing apostrophe case still works. Accent behavior is now documented for a separate review.",
-      "handoff": "Write a safe search QA note with the two behaviors proved and the product question still open.",
+      "decision": "A surname search treats uppercase and lowercase letters differently. Some names also contain accents. The product team has not yet decided which variants should count as matches.",
+      "speakingQuestions": [
+        "Which matching rules would you ask the product team to define first?",
+        "What two examples would help you test letter case separately from accents?"
+      ],
+      "result": "The surname search returned O'Neil for both O'Neil and o'neil in the latest regression run. This confirms that the apostrophe still works and the search ignores letter case. The team has yet to decide whether typing Garcia should also find García.",
+      "handoff": "Send the product owner a QA update. Explain what the surname test established and ask for a decision about accented names before adding the next test.",
       "transfer": "A directory search now handles punctuation correctly, but people still get different results based on capitalization.",
-      "grammar": "The search accepts punctuation and treats the text as data. The team still needs to define how capitalization works. A search should never need to rewrite the SQL based on the typed name.",
+      "grammar": "The directory accepts names with punctuation. Users can enter a name such as O’Neil without removing the apostrophe. The search must treat the whole name as data. A typed name must never change the SQL statement. The team still needs to test the result for O’Neil.",
       "grammarPrompts": [
         "Say what typed names must not be allowed to do to the SQL.",
-        "Explain what a user should not have to remove from a name to search for it.",
+        "State what users do not have to remove when searching for a name like O’Neil.",
         "State what the search must do with punctuation, given the case.",
         "Recommend one test for a name that contains an apostrophe."
+      ],
+      "writingPoints": [
+        "Use the two spellings to explain the apostrophe and letter-case results.",
+        "Ask whether Garcia should match García.",
+        "Explain how that decision will determine the expected search result."
+      ],
+      "writingRecipient": "the search product owner",
+      "listeningQuestions": [
+        "What kind of surname still fails to match, and what will be added to the tests?",
+        "What happens when a surname is typed with different capital letters?",
+        "What does the current test cover instead of letter case?",
+        "Which variations will the regression suite add while keeping data and SQL separate?"
+      ],
+      "transferPrompt": "State a rule to prevent capitalization alone from changing search results.",
+      "wordIdeas": [
+        "Mention why a search box treats text as data.",
+        "Describe a name containing an apostrophe.",
+        "Explain how to supply a search value separately.",
+        "Say why user text needs careful handling.",
+        "State when two spellings should match.",
+        "Say which names need the same comparison rules."
       ]
     }
   },
@@ -1941,16 +2679,41 @@
       "clue": "The main service uses the new credential, but a scheduled test job still uses an old local configuration.",
       "implication": "The job needs the same managed reference as the service to keep future rotations consistent.",
       "plan": "We will connect the scheduled job to the secret store and test it using its own service identity.",
-      "decision": "The test job needs only access to a test inbox. Decide what access check should keep it away from live email.",
-      "result": "The scheduled test sends to the test inbox. Its identity cannot use the live account.",
-      "handoff": "Write the rotation handover with both verified identities and the job that still needs periodic review.",
+      "decision": "The main service now uses a new mail credential. A scheduled test job still reads an older local setting. It needs only a test inbox and must never send live email.",
+      "speakingQuestions": [
+        "What access would you request for the test job?",
+        "How would you verify the restriction safely without delivering a real message?"
+      ],
+      "result": "The main email service successfully sent a message using its replacement credential, and the old credential was rejected. The scheduled test job now uses a separate identity from the secret store. Its test message reached the test inbox, and its attempt to use the live mail account was denied.",
+      "handoff": "Prepare a rotation handover for the email operator. Summarize the checks for both identities and propose a recurring permission check for the scheduled job.",
       "transfer": "A reporting credential has been rotated in the application, but a scheduled report job still loads the revoked value.",
-      "grammar": "The scheduler now has its own service identity. It needs permission to use the test inbox, and it should never be able to send through the live provider.",
+      "grammar": "The scheduler has its own service account. It needs permission to send messages to the test inbox only. It needs no personal account or live-provider access. A test message must never reach a real customer. The delivery log shows which inbox received it.",
       "grammarPrompts": [
-        "State where the scheduler must not be able to send test messages.",
-        "Say which account access the scheduler does not have to receive.",
+        "Say who must never receive a test message from the scheduler. Use “must not”.",
+        "Say which type of account the scheduler does not have to use now that it has a service account.",
         "State the permission the scheduler must have for the test inbox.",
         "Recommend one check that verifies test delivery without live-provider access."
+      ],
+      "writingPoints": [
+        "Give the results for the replacement and revoked credentials without including their values.",
+        "Describe the scheduled job’s allowed destination and its denied access.",
+        "Say which restriction to verify again during future rotations."
+      ],
+      "writingRecipient": "the operator responsible for email rotation",
+      "listeningQuestions": [
+        "Which job still uses old settings, and how will the team test its new connection?",
+        "Which part uses the new credential and which still uses local configuration?",
+        "Why should the job and the service use the same managed reference?",
+        "Where will the job get the secret, and whose identity will the test use?"
+      ],
+      "transferPrompt": "State a rule about using the revoked credential in the scheduled job.",
+      "wordIdeas": [
+        "Name a value that must stay out of logs.",
+        "Describe what a reporting job uses to sign in.",
+        "Suggest cancelling access for an old key.",
+        "Say when to replace a service key.",
+        "Explain when a new key is ready to use.",
+        "Say which accounts require an access review."
       ]
     }
   },
@@ -2000,16 +2763,41 @@
       "clue": "The next restore finishes faster, but the team finds that one new appointment is missing because the backup predates it.",
       "implication": "The service needs an agreed limit for how recent the restored data must be.",
       "plan": "We will test recovery with more recent backups and measure both elapsed time and the data cutoff.",
-      "decision": "A more frequent backup can raise storage costs. Decide which two recovery requirements should guide the trade-off.",
-      "result": "The newest drill meets both the time and data-age targets. The team will repeat it after a backup schedule change.",
-      "handoff": "Write the drill summary with both recovery targets and what would trigger another test.",
+      "decision": "The latest restore finishes quickly but misses a booking made after the backup. Taking backups more often costs more storage. The clinic can set recovery targets before deciding.",
+      "speakingQuestions": [
+        "What would you ask about acceptable downtime and lost bookings?",
+        "How would you test both targets in the same restore drill?"
+      ],
+      "result": "The clinic allows up to 30 minutes to restore the appointment database and up to 10 minutes of lost updates. In the latest drill, the restored database was ready after 24 minutes. Its newest appointment was saved six minutes before the simulated failure. The team plans another drill whenever the backup schedule changes.",
+      "handoff": "Write a recovery summary for the clinic. Compare the drill with both targets and explain why a change in backup frequency calls for another test.",
       "transfer": "A shop can restore quickly from its nightly backup but would lose orders placed that morning.",
-      "grammar": "The restore test may write to a separate database. The account does not need production access, and its job must preserve the latest backup for comparison.",
+      "grammar": "The restore drill uses a separate test database. The restore account needs no production access and must never write to the live database. The job must keep the latest backup for comparison. The test database name is visible on the confirmation screen before the job starts.",
       "grammarPrompts": [
         "Say where the restore account must not write during the drill.",
         "Say which access the restore account does not have to receive.",
         "State which copy the restore job must keep for later comparison.",
         "Recommend one check that verifies the test target before restoring."
+      ],
+      "writingPoints": [
+        "Compare the restore duration with the time limit.",
+        "Compare the age of the newest recovered appointment with the allowed data loss.",
+        "Name the event that triggers another drill."
+      ],
+      "writingRecipient": "the recovery lead",
+      "listeningQuestions": [
+        "What is missing after a faster restore, and what will the team measure next time?",
+        "Why did the latest appointment disappear from the restored data?",
+        "Which limit does the team need to agree on for restored data?",
+        "What will the team measure besides the time needed to restore?"
+      ],
+      "transferPrompt": "State what the shop must avoid promising about orders placed since last night’s backup.",
+      "wordIdeas": [
+        "Describe how often a shop stays available.",
+        "Say how long it takes to reopen after an outage.",
+        "Explain how to bring back saved orders.",
+        "Ask someone to confirm the last saved order.",
+        "State when the shop can reopen.",
+        "Explain which backups require regular testing."
       ]
     }
   },
@@ -2065,16 +2853,41 @@
       "clue": "The alert reaches a named responder, but a shift change can leave two people thinking the other one owns it.",
       "implication": "Acknowledging the message and accepting ownership need to be visible to both shifts.",
       "plan": "We will add a named acknowledgement to shift handover and test it during a changeover.",
-      "decision": "The departing engineer has two minutes left. Decide what information the incoming responder needs to take over.",
-      "result": "In the handover drill, one person accepted ownership before the previous shift left. The alert timeline shows both actions.",
-      "handoff": "Write the updated incident follow-up with the evidence and who should check it in another shift.",
+      "decision": "An incident alert now names a responder. At shift change each engineer assumes the other is handling it. The outgoing engineer has two minutes to hand over.",
+      "speakingQuestions": [
+        "Which facts should the outgoing engineer include in that handover?",
+        "How would you confirm who now owns the incident?"
+      ],
+      "result": "In a reminder alert drill, the outgoing responder recorded the current delay and the last check at 17:56. At 17:58 the incoming engineer accepted responsibility in the same alert record. The previous shift signed off at 18:00. The shift lead will review the timeline again during the next changeover.",
+      "handoff": "Write a follow-up for the incoming shift lead. Use the timeline to show how responsibility passed between shifts and specify what to verify next time.",
       "transfer": "A support alert reaches the right queue, but two teams each assume the other team is handling it.",
-      "grammar": "The alert can be read by both teams. The receiving responder needs to confirm ownership, while people outside the shift do not have to handle the alert.",
+      "grammar": "Both teams can read the alert, but only the on-duty responder can own it. The system must not assign it to an off-duty reader. Off-duty staff need not reply. The responder must confirm ownership. The alert log records the owner’s name and the confirmation time.",
       "grammarPrompts": [
-        "State who must not be assigned the alert just because they can read it.",
+        "Name the group of readers the system must not assign the alert to.",
         "Say which people do not have to handle the alert.",
         "Name what the on-duty responder must confirm.",
         "Recommend one check that would show the alert has an owner."
+      ],
+      "writingPoints": [
+        "State which information the outgoing responder left.",
+        "Compare the acknowledgement time with the end of the previous shift.",
+        "Assign the next check and explain how to spot a gap in ownership."
+      ],
+      "writingRecipient": "the incoming shift lead",
+      "listeningQuestions": [
+        "How can a shift change leave an alert without an owner, and how will the team test a better handover?",
+        "What might both people assume about the alert at shift change?",
+        "Which two actions should be visible to both shifts?",
+        "What will be added to handover and tested during a changeover?"
+      ],
+      "transferPrompt": "State a rule to prevent both teams from assuming the other owns the alert.",
+      "wordIdeas": [
+        "Report an unexpected service outage.",
+        "Ask for events in the order they happened.",
+        "Explain what the team still needs to investigate.",
+        "Suggest a way to prevent missed alerts.",
+        "State when a team may close an alert.",
+        "Describe which outages require a review."
       ]
     }
   },
@@ -2118,16 +2931,41 @@
       "clue": "The restored copy keeps the right roles, but the temporary recovery account remains active after the drill.",
       "implication": "The recovery job should finish by removing or expiring that extra access.",
       "plan": "We will add an account-expiry check at the end of the drill.",
-      "decision": "The database might need a second restore attempt. Decide how the team should request access again without keeping it open.",
-      "result": "The recovery account now expires after the drill. A fresh request is logged for a second restore attempt.",
-      "handoff": "Write a sign-off note that covers restored access rules and cleanup of the temporary account.",
+      "decision": "A temporary account used in a restore drill remains active afterward. A second attempt might be necessary, but access should expire between attempts.",
+      "speakingQuestions": [
+        "How would you close access now while allowing a later restore?",
+        "What would you check after the drill to confirm temporary privileges are gone?"
+      ],
+      "result": "After the restore, reception accounts could view bookings and billing staff could view financial records. Reception access to financial records was denied. The temporary recovery account expired when the drill ended. A second restore required a fresh access request, and the request appeared in the audit log.",
+      "handoff": "Write a sign-off note for the recovery coordinator. Cover the restored role checks, the temporary account and the evidence required for a second attempt.",
       "transfer": "A test transfer uses a temporary admin account. The transfer succeeds, but the account remains active afterward.",
-      "grammar": "A temporary account can restore data to the test database. The restore must record when it finishes, and the account should not remain active for later work.",
+      "grammar": "A temporary account restores data to a test database. The operator does not need to use the production system. The job must record its finish time. The account must not stay active after the restore. An access report shows which accounts are still enabled.",
       "grammarPrompts": [
-        "Say what must not happen to the temporary account after its work ends.",
+        "Say what the temporary account must not do once the restore finishes.",
         "Say which system the operator does not have to use to test the restore.",
         "State which completion event the restore job must record.",
         "Recommend one check of whether the temporary account was disabled."
+      ],
+      "writingPoints": [
+        "Compare reception and billing access to the restored data.",
+        "Confirm when the temporary recovery account expired.",
+        "Describe how to obtain access again and where to verify the request."
+      ],
+      "writingRecipient": "the recovery coordinator",
+      "listeningQuestions": [
+        "Which account stays active after recovery, and how will the next drill check it?",
+        "What happens to temporary access after the drill ends?",
+        "What should the recovery job do with that access before it finishes?",
+        "When will the new account check run?"
+      ],
+      "transferPrompt": "State a rule about leaving the temporary admin account active after the transfer.",
+      "wordIdeas": [
+        "Explain who may transfer the data.",
+        "Suggest giving the account only the rights it needs.",
+        "Say how to apply a time limit on access.",
+        "Describe how often a transfer succeeds.",
+        "Explain how to resume after an interruption.",
+        "Say how to bring back the original data."
       ]
     }
   },
@@ -2177,16 +3015,41 @@
       "clue": "The release stops as intended, but its message does not tell the operator which service is missing access.",
       "implication": "The operator has to read several logs to find the failing dependency.",
       "plan": "We will name the affected service in the release output and include a link to its owner instructions.",
-      "decision": "The message must help without displaying the credential. Decide what parts of a failed check are safe and useful to include.",
-      "result": "The rehearsal identifies the contact service and its owner. It keeps the release stopped until access is checked again.",
-      "handoff": "Write the incident follow-up with what the message contains and when operators should retry.",
+      "decision": "A release check blocks deployment because a service lacks access. The operator sees only “Check failed”. The error must help locate the issue without revealing any credential.",
+      "speakingQuestions": [
+        "Which details should the operator see in the error?",
+        "What would you inspect in the output to make sure private values stay hidden?"
+      ],
+      "result": "The rehearsal stopped reminder delivery because the contact service could not read its credential. The release message named the contact service, identified the team that owns it and linked to its access instructions. The message contained no secret value. Operators must repeat the access check successfully before retrying the release.",
+      "handoff": "Write an incident follow-up for the release operator. Explain how to find help from the message and what must happen before the release can continue.",
       "transfer": "A deployment check blocks a missing storage credential but gives an operator only a generic failure message.",
-      "grammar": "The release check needs to tell the operator which service failed. It can link to instructions for its owner, but it should never show a credential in the output.",
+      "grammar": "A failed release check must name the service that failed. An operator can find the owner in the service directory without seeing any credentials. The output may link to instructions but must never print a credential. QA can check a sample failure message.",
       "grammarPrompts": [
         "Say what must not be printed in the release output.",
-        "Say what detail operators do not have to see to identify a failed service.",
+        "Say what operators do not have to see to look up the service owner.",
         "State what the release check must identify when it fails.",
         "Recommend one test of the output for a failed service."
+      ],
+      "writingPoints": [
+        "Name the blocked service and the failed check.",
+        "Describe the owner information available without exposing a credential.",
+        "Give the condition for retrying the release."
+      ],
+      "writingRecipient": "the operator handling a stopped release",
+      "listeningQuestions": [
+        "What information does the release error omit, and how will the team make it easier to act on?",
+        "What can the operator not identify from the current message?",
+        "Where does the operator have to look for the failing dependency?",
+        "What name and link will be added to the release output?"
+      ],
+      "transferPrompt": "State which secret information an error message must never show.",
+      "wordIdeas": [
+        "Say why user text must stay separate from a query.",
+        "Describe a missing value in a form.",
+        "Mention a value that a deployment check needs.",
+        "Report a deployment that stopped unexpectedly.",
+        "Ask when the check first failed.",
+        "Explain why an investigation is still needed."
       ]
     }
   },
@@ -2242,16 +3105,41 @@
       "clue": "The conflict prevents a duplicate booking, but the page keeps advertising the slot after the conflict.",
       "implication": "The refresh reads the same delayed copy, so the user gets the same choice again.",
       "plan": "We will refresh the affected slot from the primary after a conflict.",
-      "decision": "Reading everything from the primary could raise load. Decide which data needs a fresh read and why.",
-      "result": "After a conflict, the slot disappears immediately and the rest of the browse list still comes from the replica.",
-      "handoff": "Document the read rule and the test that proves an occupied slot disappears.",
+      "decision": "A booking conflict prevents a duplicate reservation. The delayed replica still lists the taken slot as free. Reading every page from the primary would increase database load.",
+      "speakingQuestions": [
+        "Which data needs a fresh read immediately after the conflict, and why?",
+        "Which parts of the page could still come from the delayed copy?"
+      ],
+      "result": "The test delayed updates to the read replica while one patient reserved a slot. A second patient still saw that slot and received a conflict when trying to book it. The page then read the affected slot from the primary database and removed it immediately. The other available slots still came from the replica.",
+      "handoff": "Document the read rule for the booking interface team. Use the delayed-replica test to explain which data needs a fresh read and what the second patient should see.",
       "transfer": "A store shows inventory from a delayed copy. An order is rejected at checkout, but the product still appears available on refresh.",
-      "grammar": "A delayed replica can still show the released appointment as available. The server has two options after a conflict: refresh only that slot from the primary or direct every refresh there.",
+      "grammar": "A patient tries to book a slot that another patient has just taken. A delayed replica still lists it as free. The primary database has the current status. The page could read just the disputed slot from the primary after a conflict, or send every refresh to the primary.",
       "grammarPrompts": [
-        "Predict the effect if the system refreshed only the conflicting slot from the primary.",
-        "Describe a possible consequence if every refresh went to the primary.",
+        "Predict which slot would display an updated status if the system refreshed just the disputed slot.",
+        "Describe how the database load might change if every refresh went to the primary.",
         "Explain how checking the primary after a conflict could reduce stale reads.",
-        "Compare the database load you would expect if every refresh used the primary."
+        "Say which database you would use for unrelated slots if you wanted to keep most traffic off the primary."
+      ],
+      "writingPoints": [
+        "Describe why the second patient encountered a conflict.",
+        "Explain which record the page reads from the primary and what changes on screen.",
+        "Identify the data that can continue to come from the replica."
+      ],
+      "writingRecipient": "the booking interface team",
+      "listeningQuestions": [
+        "What still appears after a booking conflict, and where will the next refresh get its data?",
+        "What does the page still offer even though another booking was prevented?",
+        "Why does the current refresh show the same choice again?",
+        "Which source will the app use for the affected slot?"
+      ],
+      "transferPrompt": "Imagine the site refreshed inventory after a rejected order. Say what shoppers would see.",
+      "wordIdeas": [
+        "Describe a copy of the product list.",
+        "Say why two stock counts should agree.",
+        "Explain how updates reach a second server.",
+        "Say what a delayed copy cannot promise.",
+        "Compare speed with the need for fresh stock data.",
+        "Question the belief that the displayed stock is always current."
       ]
     }
   },
@@ -2307,16 +3195,41 @@
       "clue": "The clients stop after their limit, but an operator cannot see how many reminders have run out of attempts.",
       "implication": "A reminder that needs help must be distinguishable from one that is only waiting.",
       "plan": "We will record exhausted retries separately and make that count visible to support.",
-      "decision": "Support may want to replay a failed batch. Decide what to check before retrying it after the provider recovers.",
-      "result": "The drill shows a count of exhausted reminders. Support replayed a small sample after checking that those messages were still due.",
-      "handoff": "Write the support procedure with a condition for replay and the result to confirm.",
+      "decision": "Reminder clients stop retrying at their limit. Support cannot see which messages exhausted their attempts. After recovery the provider may already have accepted some messages.",
+      "speakingQuestions": [
+        "What should Support check before replaying the failed batch?",
+        "How would you verify the replay without sending duplicate reminders?"
+      ],
+      "result": "The dashboard flagged twelve reminders that had reached their retry limit during a provider outage. After the provider recovered, support checked three of them. Two appointments were still upcoming and one had already passed. Support replayed the two current reminders, and each test inbox received one message.",
+      "handoff": "Write a replay procedure for support. Use the sample to explain which reminders qualify for another attempt and how to verify delivery before handling the rest.",
       "transfer": "A batch import retries temporary storage failures. After all attempts, waiting and permanently failed files look the same.",
-      "grammar": "A provider can stay unavailable after the retry limit. The system could keep those jobs in the pending list or give them a distinct failed status that support can review.",
+      "grammar": "The queue retries a provider request three times. After the third failure no further attempt is scheduled. The job still looks pending alongside jobs that will retry. The team could mark it as failed and let support inspect the attempt count and last error.",
       "grammarPrompts": [
         "Predict what support would see if exhausted jobs got a distinct failed status.",
-        "Describe what might happen if the provider stayed unavailable after the limit.",
+        "Describe one mistake support might make if no status distinguished a failed job from one awaiting a retry.",
         "Explain how the queue could reduce confusion by handling exhausted jobs separately.",
         "Say what support would need to check if exhausted jobs remained pending."
+      ],
+      "writingPoints": [
+        "Identify where to find reminders that have run out of retries.",
+        "Explain why support replayed two of the three sampled reminders.",
+        "Describe what to verify in the inboxes before continuing."
+      ],
+      "writingRecipient": "the reminder support team",
+      "listeningQuestions": [
+        "What can the operator not count at the retry limit, and what will support see after the change?",
+        "What is missing from the operator’s view after the clients stop retrying?",
+        "Which two reminder states must be easy to tell apart?",
+        "Which count will be recorded separately and shown to support?"
+      ],
+      "transferPrompt": "Imagine the import marked permanent failures separately. Say how this would help an operator.",
+      "wordIdeas": [
+        "Ask the job to try a file again.",
+        "Suggest increasing the wait after each failure.",
+        "Explain why workers should wait slightly different times.",
+        "Describe a short storage outage.",
+        "Compare trying again with asking for help.",
+        "Question the assumption that every file will eventually work."
       ]
     }
   },
@@ -2372,16 +3285,41 @@
       "clue": "The sequential replay passes, but two copies delivered together can both start before the first one records its result.",
       "implication": "The check needs protection from two requests acting on the same identifier at once.",
       "plan": "We will repeat the replay with two simultaneous deliveries and verify the database count.",
-      "decision": "The customer expects a successful acknowledgement for a harmless duplicate. Decide how to test that as well as the stored state.",
-      "result": "The simultaneous replay leaves one payment and both deliveries receive an acknowledgement. The staff dashboard shows it once.",
-      "handoff": "Write the payment review note with the sequential and simultaneous checks.",
+      "decision": "Repeated webhooks are ignored if they arrive one after another. Two simultaneous copies can both start before either records success. The sender expects an acknowledgement for harmless duplicates.",
+      "speakingQuestions": [
+        "How would you test two deliveries with the same event ID arriving together?",
+        "Which responses and stored changes would show that the duplicate was handled correctly?"
+      ],
+      "result": "The payments team sent one event ID twice in sequence, then used a fresh ID for two simultaneous deliveries. In each test the service acknowledged both requests, stored a single payment for that ID and showed one entry on the staff dashboard.",
+      "handoff": "Write a payment review comparing the sequential and simultaneous tests. Explain how the team verified the response to the sender and the effect on stored payments.",
       "transfer": "An event receiver ignores duplicates one at a time. Two workers may still process one event at the same moment.",
-      "grammar": "Two deliveries with one event ID can reach different workers at the same time. The team can prevent duplicate rows by enforcing the ID at the database boundary.",
+      "grammar": "Two workers can receive the same event ID at the same time. Without a database rule, each can save a row. A proposed rule would allow only one row per event ID and return a duplicate-ID error for a second insert.",
       "grammarPrompts": [
         "Predict what would happen if the database enforced one row per event ID.",
-        "Describe what might happen if two workers saw the event before either saved a row.",
+        "Predict what might happen if two workers received the same event ID without a database rule.",
         "Explain how enforcing the event ID in the database could prevent duplicates.",
         "Predict what the second worker would see if the first had already saved the same event."
+      ],
+      "writingPoints": [
+        "Explain how event IDs were reused within each test.",
+        "Report how many requests received an acknowledgement in each case.",
+        "Compare the payment count in the database with the entry count on the dashboard."
+      ],
+      "writingRecipient": "the payments reviewer",
+      "listeningQuestions": [
+        "What can go wrong when two copies arrive together, and how will the team check the result?",
+        "How can both deliveries start before a result is recorded?",
+        "What shared value needs protection when requests arrive at once?",
+        "How will the replay deliver both copies, and what count will the team check?"
+      ],
+      "transferPrompt": "Imagine two workers processed one event together. Say what would happen if both sent a receipt.",
+      "wordIdeas": [
+        "Describe an operation that has the same effect when repeated.",
+        "Mention a notification sent when a payment succeeds.",
+        "Explain how to avoid processing the same event twice.",
+        "Say which value distinguishes one event from another.",
+        "Compare speed with the risk of duplicate receipts.",
+        "Question the idea that each event arrives only once."
       ]
     }
   },
@@ -2431,16 +3369,41 @@
       "clue": "The recovery test publishes the reminder, but the worker stops again before recording that it sent the event.",
       "implication": "The queue may receive a second copy when the worker retries the same saved event.",
       "plan": "We will keep the event ID through delivery and test that the sender handles a repeated event once.",
-      "decision": "The queue status can lag behind the database. Decide which outcome proves a patient saw only one reminder.",
-      "result": "The replay found two deliveries of the same event to the sender, but only one reminder reached the test inbox.",
-      "handoff": "Write a recovery note that distinguishes deliveries from visible reminders.",
+      "decision": "A worker publishes a reminder and restarts before marking the event as sent. The queue and the database may briefly disagree. The team needs evidence of what the patient actually received.",
+      "speakingQuestions": [
+        "Which record would you check to confirm the number of deliveries to the patient?",
+        "How would you test a restart between publishing and marking the event as sent?"
+      ],
+      "result": "A worker published a reminder event and stopped before saving its sent status. On restart it published the same event ID again. The sender logged two arrivals with that ID, while the patient’s test inbox contained one reminder. The sender had recognized the repeat delivery.",
+      "handoff": "Write a recovery note for the reminder delivery team. Explain why two entries in the sender log correspond to a single message in the patient’s inbox.",
       "transfer": "An outbox sends an invoice event, then its worker restarts before it records delivery.",
-      "grammar": "A worker can stop after publishing and before recording delivery. A retry can reuse the event ID, or it can accidentally make the downstream sender see a new event.",
+      "grammar": "A worker can stop after publishing an event but before saving the delivery record. On restart it tries again. The downstream sender ignores event IDs it has already processed and sends a message for every new ID. A retry can reuse the original ID or create a new one.",
       "grammarPrompts": [
-        "Predict what would happen if a retry reused the original event ID.",
+        "Predict how the downstream sender would respond if a retry reused the original event ID.",
         "Describe what might happen if a worker stopped between publishing and saving the delivery record.",
         "Explain how reusing an event ID could reduce duplicate sends.",
         "Describe what a downstream sender would see if the retry assigned a new event ID."
+      ],
+      "writingPoints": [
+        "Describe when the worker stopped and why the event was published again.",
+        "Use the event ID to connect the two log entries.",
+        "Name the evidence that shows how many reminders the patient received."
+      ],
+      "writingRecipient": "the reminder delivery team",
+      "listeningQuestions": [
+        "When does the worker stop after publishing, and how will the team test repeated delivery?",
+        "What has the worker already done, and what has it not recorded?",
+        "Why could the queue receive another copy of the event?",
+        "What identifier will stay with the event, and how many times should the sender handle it?"
+      ],
+      "transferPrompt": "Imagine the worker sent the event again after restarting. Say what would happen if the receiver accepted duplicates.",
+      "wordIdeas": [
+        "Say where to store an invoice event before sending it.",
+        "Ask when to send the event to other services.",
+        "Describe a notice that an invoice was created.",
+        "Explain which process sends waiting messages.",
+        "Compare the risk of loss with the risk of sending twice.",
+        "Question the belief that a send always succeeds."
       ]
     }
   },
@@ -2496,16 +3459,41 @@
       "clue": "The booking page stays quick during the outage, but the first successful probe releases more work than the provider can handle.",
       "implication": "The provider has recovered enough for one probe, although its normal capacity may take longer to return.",
       "plan": "We will resume queued reminders in small batches and watch their error rate.",
-      "decision": "Reception expects urgent reminders to be sent first. Decide how to ramp up without letting the backlog hide urgent work.",
-      "result": "The batch ramp kept bookings responsive and error rates low. The oldest low-priority reminders still waited longer.",
-      "handoff": "Write a recovery update with what worked and what priority rule should be tested next.",
+      "decision": "One successful probe releases the whole backlog and overloads the recovering provider. Some reminders are urgent and should go first.",
+      "speakingQuestions": [
+        "How would you increase traffic gradually while giving urgent reminders priority?",
+        "Which signal would make you slow down again?"
+      ],
+      "result": "After the first successful provider check, the team released queued reminders in small batches. Booking requests stayed fast and few sends failed. The oldest routine reminders still waited much longer than usual. Reception wants urgent reminders to go first, and the team has yet to test that policy.",
+      "handoff": "Send the next drill owner a recovery update. Report the benefit and cost of small batches, then propose a priority test that also tracks waiting time for routine reminders.",
       "transfer": "A shipping provider passes its first health check after an outage but fails again when a full backlog is released.",
-      "grammar": "The provider currently handles five queued messages per minute without errors. The team is considering doubling the first batch or increasing the size only after measuring the next batch.",
+      "grammar": "The provider handles five messages per minute without errors. The team could try ten in one minute or start with six and watch the error count. Its trial rule is to return to the last stable rate after errors and increase only after a clean trial.",
       "grammarPrompts": [
-        "Predict what the team would learn if it doubled the first batch.",
-        "Describe what might happen if the provider could only handle its current rate.",
+        "Say which delivery rate the team would test if it doubled the first batch.",
+        "Predict what might happen if the provider only handled five messages per minute but the team tried six.",
         "Explain how measuring the next batch could reduce overload risk.",
         "Say when you would increase the rate if six messages per minute caused errors."
+      ],
+      "writingPoints": [
+        "Describe the effect on booking speed and failed sends.",
+        "Identify the delay that remained for routine work.",
+        "Propose how to test urgent delivery and check the oldest routine reminder at the same time."
+      ],
+      "writingRecipient": "the engineer planning the next recovery drill",
+      "listeningQuestions": [
+        "What happens after the first successful probe, and how will the team resume reminders?",
+        "What causes more work to arrive than the provider can handle?",
+        "Why does one successful probe not prove that full capacity is back?",
+        "How will queued work restart, and what rate will the team watch?"
+      ],
+      "transferPrompt": "Imagine the team released the backlog in small groups. Say how this would affect the provider.",
+      "wordIdeas": [
+        "Describe a way to stop calling an unavailable provider.",
+        "Name a failure count that triggers a pause.",
+        "Suggest one test request after recovery.",
+        "Describe a service that shipping relies on.",
+        "Compare fast recovery with the risk of another outage.",
+        "Question whether one good reply proves recovery."
       ]
     }
   },
@@ -2561,16 +3549,41 @@
       "clue": "Most waiting events now complete, but some are reminders for appointments that have already passed.",
       "implication": "Replaying every event could send an outdated reminder with no useful action left for the patient.",
       "plan": "We will skip expired reminders during recovery and count them separately.",
-      "decision": "One clinic still wants late delivery for certain notices. Decide how to distinguish those notices from appointment reminders.",
-      "result": "The drill skips expired reminders and sends current notices once. Support can see which records were skipped.",
-      "handoff": "Write the recovery report with the rule and a check for the clinic that accepts late notices.",
+      "decision": "The queue recovered after an outage. Some messages refer to visits already over, but one clinic still needs certain notices delivered late. The clinic can specify which notices remain useful.",
+      "speakingQuestions": [
+        "Which delivery rules would you agree with the clinic before replaying the queue?",
+        "How would you check that expired reminders are skipped while valid notices arrive?"
+      ],
+      "result": "During recovery the worker skipped appointment reminders whose appointment time had passed. It delivered each current notice once, and support could see the skipped records in a separate list. One clinic wants late notices about changes to opening hours even after their planned send time. That exception has yet to be tested.",
+      "handoff": "Write a recovery report for the support lead. Present the verified rule and propose a test for the clinic’s requested exception without changing the rule for expired appointments.",
       "transfer": "A delivery queue comes back online after a long outage. Some saved notifications refer to orders already collected.",
-      "grammar": "A reminder can expire while a queue is offline. Sending it after its appointment would confuse the patient, but some other messages remain relevant after a delay.",
+      "grammar": "A reminder for a 9 a.m. appointment is waiting in a queue that comes back online at noon. The reminder expires at the appointment time. A separate follow-up survey stays useful for three days. Both messages are still waiting when the queue recovers.",
       "grammarPrompts": [
-        "Predict what a patient would receive if the queue sent every reminder after recovery.",
+        "Say which outdated reminder the patient would receive if the queue sent every message at noon.",
         "Describe what might happen if the queue stayed down longer than a reminder remained useful.",
         "Explain how checking the appointment time could prevent late reminders.",
-        "Explain how your policy would differ if a queued message stayed useful for several days."
+        "Say what you would do with the follow-up survey if it stayed useful for three days."
+      ],
+      "writingPoints": [
+        "Report what happened to expired reminders and current notices.",
+        "Say where support can verify skipped records.",
+        "Compare the expected outcomes for a late opening-hours notice and an expired appointment reminder."
+      ],
+      "writingRecipient": "the clinic support lead",
+      "listeningQuestions": [
+        "Which reminders are no longer useful after recovery, and what will the team do with them?",
+        "Which appointments do some of the waiting events refer to?",
+        "Why could replaying every event be unhelpful to a patient?",
+        "Which reminders will be skipped and counted separately?"
+      ],
+      "transferPrompt": "Imagine the service checked collection status before sending a notification. Say which messages it would skip.",
+      "wordIdeas": [
+        "Describe a copy of the delivery list.",
+        "Explain why delivery and collection records should agree.",
+        "Say when collection updates reach the other service.",
+        "Name the place holding unsent notifications.",
+        "Explain when to send a collection notice.",
+        "Describe a message reporting collection."
       ]
     }
   },
@@ -2626,16 +3639,41 @@
       "clue": "The basic drill passed, but a longer outage shows that the success dashboard hides reminders that are still pending.",
       "implication": "The dashboard counts the booking as complete before it displays the recovery state of the notice.",
       "plan": "We will show booking success and reminder state separately during the next full drill.",
-      "decision": "The incident lead needs a simple signal for when recovery is over. Decide which two measures should reach their targets first.",
-      "result": "The dashboard now shows one saved booking and a pending reminder during the outage. After recovery, it shows one delivered reminder and an empty queue.",
-      "handoff": "Write the final drill handover with the evidence and a follow-up test for a much longer outage.",
+      "decision": "A longer outage leaves reminders waiting even after the booking dashboard shows success. The incident lead needs to know whether both booking and reminder delivery have recovered.",
+      "speakingQuestions": [
+        "Which two measures would you use before declaring recovery?",
+        "What would you report if bookings were normal but the reminder queue was still growing?"
+      ],
+      "result": "The reminder provider went offline during a booking drill. The dashboard showed one saved booking and one pending reminder. When the provider returned, the test inbox received one reminder, the pending count fell to zero and the database still contained one booking. The team has only tested a short outage.",
+      "handoff": "Write the final handover for the incident lead. Explain what stayed available, what showed that delivery had recovered and how you would test a longer outage.",
       "transfer": "A checkout service recovers orders before it can send receipts. The operator needs to know when receipt delivery has caught up.",
-      "grammar": "The first recovery drill restored bookings before reminders. The incident lead needs a signal that distinguishes an open booking service from a reminder queue that has caught up.",
+      "grammar": "During a drill the booking page came back online with 120 old reminders still waiting. The queue count reaches zero when all old reminders have been sent. The incident lead needs to distinguish a working booking page from a fully cleared queue.",
       "grammarPrompts": [
         "Predict what staff would see if the readiness check measured only booking availability.",
         "Describe what might still be wrong if the booking page returned during recovery.",
-        "Explain how comparing a queue measure with booking availability could make the status clearer.",
+        "Use “by” to explain how showing the number of waiting reminders alongside booking availability would clarify the status.",
         "Say how you would report the recovery if bookings worked but old reminders were still waiting."
+      ],
+      "writingPoints": [
+        "Separate booking success from the pending reminder during the outage.",
+        "Use the inbox and queue results to explain when recovery was complete.",
+        "Propose a longer drill that checks for missing or duplicate reminders and bookings."
+      ],
+      "writingRecipient": "the incident lead",
+      "listeningQuestions": [
+        "What does the dashboard hide during a longer outage, and how will the next drill display it?",
+        "Which reminders are missing from the success dashboard?",
+        "What does the dashboard count as complete before showing notice recovery?",
+        "Which two states will be displayed separately?"
+      ],
+      "transferPrompt": "Imagine the dashboard showed the number of unsent receipts. Say how the operator would recognise that delivery had caught up.",
+      "wordIdeas": [
+        "Suggest trying to send a receipt again.",
+        "Describe waiting longer between attempts.",
+        "Explain why clients should avoid retrying together.",
+        "Say how to stop sending work to a failed mail service.",
+        "Set a limit for failed attempts.",
+        "Describe a small test request after recovery."
       ]
     }
   }

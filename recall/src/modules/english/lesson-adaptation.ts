@@ -1,8 +1,8 @@
 import {editRequested} from '../../core/live-help';
 import type {EnglishAttempt,EnglishLesson} from './types';
 
-type AdaptableArea='vocabulary'|'reading'|'listening'|'grammar'|'speaking'|'writing';
-type SavedParts=Partial<Pick<EnglishLesson,AdaptableArea|'connectedPilot'>>;
+type AdaptableArea='review'|'vocabulary'|'reading'|'listening'|'grammar'|'speaking'|'writing';
+type SavedParts=Partial<Pick<EnglishLesson,Exclude<AdaptableArea,'review'>|'connectedPilot'>>;
 export interface LessonAdaptation {
   id:string;
   area:AdaptableArea;
@@ -19,16 +19,18 @@ export interface LessonAdaptation {
   priorAttemptIndex?:number;
   priorGist?:unknown;
   priorSpeech?:string;
+  priorReview?:EnglishAttempt['reviews'][number];
   changedAreas:AdaptableArea[];
   sameTask:boolean;
 }
 type FutureCard={question:string;instruction:string;context:string;requiredFacts?:string[];example?:string};
-type FutureBlock={area:Exclude<AdaptableArea,'vocabulary'>;question:string;context:string;cards?:FutureCard[];dialogue?:{speaker:string;text:string}[]};
+type FutureBlock={area:Exclude<AdaptableArea,'vocabulary'|'review'>;question:string;context:string;cards?:FutureCard[];dialogue?:{speaker:string;text:string}[]};
 export interface AdaptationProposal {
   clarification:string;
   question:string;
   instruction:string;
   sameTask:boolean;
+  requirements?:string[];
   future:FutureBlock[];
 }
 
@@ -38,6 +40,9 @@ export function readAdaptationProposal(value:unknown):AdaptationProposal {
     typeof value==='string'&&!!value.trim()&&value.length<=limit&&!/[<>]/.test(value);
   if(!input||!text(input.question,600)||!text(input.instruction,450)||!text(input.clarification,650)||typeof input.sameTask!=='boolean')
     throw Error('The explanation could not be applied to this task.');
+  const required=input.requirements;
+  if(required!==undefined&&(!Array.isArray(required)||!required.length||required.length>4||required.some(point=>!text(point,320))))
+    throw Error('The task checklist could not be applied.');
   const future=input.future??[];
   const validCard=(card:FutureCard)=>card&&text(card.question,600)&&text(card.instruction,450)&&text(card.context,1500)&&
     (card.example===undefined||text(card.example,400))&&(card.requiredFacts===undefined||
@@ -47,12 +52,27 @@ export function readAdaptationProposal(value:unknown):AdaptationProposal {
       (['reading','listening','grammar'].includes(item.area)&&(!Array.isArray(item.cards)||item.cards.length>10||!item.cards.every(validCard)))||
       (item.area==='listening'&&(!Array.isArray(item.dialogue)||item.dialogue.length>24||!item.dialogue.every(turn=>turn&&text(turn.speaker,65)&&text(turn.text,800))))))
     throw Error('The next tasks could not be kept consistent.');
-  return {question:input.question.trim(),instruction:input.instruction.trim(),clarification:input.clarification.trim(),sameTask:input.sameTask,future};
+  return {question:input.question.trim(),instruction:input.instruction.trim(),clarification:input.clarification.trim(),sameTask:input.sameTask,...(required?{requirements:required.map(point=>point.trim())}:{}),future};
 }
 
 export function canAdaptEnglishTask(area:string,key:string):area is AdaptableArea {
-  return area==='vocabulary'&&/^vocab-\d$/.test(key)||['reading','listening','grammar'].includes(area)&&new RegExp('^'+area+'-\\d{1,2}$').test(key)||
+  return area==='review'&&/^review-\d{1,2}$/.test(key)||area==='vocabulary'&&/^vocab-\d$/.test(key)||['reading','listening','grammar'].includes(area)&&new RegExp('^'+area+'-\\d{1,2}$').test(key)||
     area==='writing'&&key==='writing'||area==='speaking'&&/^live-speaking-\d+$/.test(key);
+}
+
+// A short command should work immediately, even offline. Requests with extra
+// instructions use the model. Both paths write the same versioned task object.
+export function guidedWriting(lesson:EnglishLesson):AdaptationProposal|undefined{
+  const brief=lesson.writing.brief;
+  if(!brief||brief.version!==2||brief.requirements.length<2||brief.requirements.length>3)return;
+  const question='Write to '+brief.recipient+'. One short sentence for each point below is enough.';
+  if(lesson.writing.prompt===question)return;
+  return {question,instruction:brief.requirements.join(' '),requirements:[...brief.requirements],
+    clarification:brief.situation,sameTask:true,future:[]};
+}
+export function simpleRewrite(request:string){
+  const text=request.trim().toLowerCase();
+  return /^(?:переформулюй умову цієї вправи, збережи навчальну мету\. )?(?:(?:будь ласка|давай|можеш|можна|прошу|луну|будь ласка|можете|можно|пожалуйста|please|can you|could you)[ ,]+)*(?:відредагуй|поміняй|поміняти|зміни|змінити|перероби|перепиши|переформулюй|спрости|уточни|перефразуй|поменяй|измени|перепиши|change|rewrite|simplify|edit|rephrase)\s+(?:(?:цю|це|саму|сам|цей|the|this|current)\s+)?(?:промп?т|умову|завдання|вправу|условие|задание|task|prompt|question|exercise)(?:[, ]+(?:будь ласка|please))?[.!?]*$/iu.test(text);
 }
 
 export function asksToAdaptExercise(question:string) {
@@ -60,7 +80,7 @@ export function asksToAdaptExercise(question:string) {
 }
 
 export function asksAboutExercise(question:string) {
-  return /не розумію|не зрозумів|що означає|про що|чому|навіщо|поясни|уточни|don.t understand|what does.+mean|why|clarify|explain/i.test(question);
+  return /не розумію|непонят|незрозуміл|неточн|нечітк|неясн|неконкрет|бракує даних|unclear|too vague|не зрозумів|що означає|про що|чому|навіщо|поясни|уточни|don.t understand|what does.+mean|why|clarify|explain/i.test(question);
 }
 
 export function clarificationTopic(question:string){
@@ -88,30 +108,43 @@ export function adaptEnglishExercise(attempt:EnglishAttempt,area:AdaptableArea,k
   const lesson=structuredClone(attempt.lesson);
   const previous:SavedParts={};
   const changedAreas:AdaptableArea[]=[];
-  const remember=(block:AdaptableArea)=>{
+  const remember=(block:Exclude<AdaptableArea,'review'>)=>{
     if(changedAreas.includes(block))return;
     changedAreas.push(block);
     Object.assign(previous,{[block]:attempt.lesson[block]});
     if(block==='speaking')previous.connectedPilot=attempt.lesson.connectedPilot;
   };
-  const apply=(block:'speaking'|'writing',question:string,context:string)=>{
+  const apply=(block:'speaking'|'writing',question:string,context:string,instruction?:string,points?:string[])=>{
     remember(block);
     if(block==='speaking'){
       if(lesson.connectedPilot)lesson.connectedPilot={...lesson.connectedPilot,opening:question,goal:question,facts:context};
       lesson.speaking.prompt=question;
       if(lesson.speaking.scenario)lesson.speaking.scenario={...lesson.speaking.scenario,context,task:question,pointsToCover:[question]};
     }else{
-      lesson.writing.prompt=question;
-      if(lesson.writing.brief)lesson.writing.brief={...lesson.writing.brief,situation:context,requirements:[question]};
+      const steps=points?.length?[...points]:[instruction||question];
+      lesson.writing.prompt=points?.length&&instruction&&instruction!==steps.join(' ')&&!question.includes(instruction)?question+' '+instruction:question;
+      lesson.writing.checklist=[...steps];
+      lesson.writing.brief={version:2,layerTitle:'What happened',format:'short work message',
+        recipient:lesson.writing.brief?.recipient??'your colleague',
+        purpose:'Use the facts in this card.',situation:context,requirements:steps};
     }
   };
-  if(area==='speaking'||area==='writing'){
+  let priorReview:EnglishAttempt['reviews'][number]|undefined;
+  const reviewIndex=Number(key.split('-')[1]);
+  if(area==='review'){
+    priorReview=attempt.reviews[reviewIndex];
+    if(!priorReview)throw Error('That review card is no longer available.');
+    changedAreas.push(area);
+  }else if(area==='writing'){
+    apply(area,proposal.question,proposal.clarification,proposal.instruction,proposal.requirements);
+  }else if(area==='speaking'){
     apply(area,proposal.question+' '+proposal.instruction,proposal.clarification);
   }else if(area==='vocabulary'){
     const index=Number(key.split('-')[1]),word=lesson.vocabulary[index];
     if(!word)throw Error('The selected word no longer exists.');
     remember(area);
-    word.conceptPrompt=[proposal.question,proposal.instruction,proposal.clarification].join(' ');
+    word.conceptPrompt=[proposal.question,proposal.instruction].join(' ');
+    word.idea=proposal.clarification;
   }else{
     const index=Number(key.split('-')[1]);
     const questions=area==='grammar'?lesson.grammar.exercises:lesson[area].questions;
@@ -164,7 +197,11 @@ export function adaptEnglishExercise(attempt:EnglishAttempt,area:AdaptableArea,k
     priorVersions:saved<string>(attempt.taskRevisions),priorRevised:structuredClone(attempt.revisedGrades??{}),
     priorResults:structuredClone(attempt.results??{}),priorAttemptIndex,
     priorAttempt:structuredClone(attempt.attempts?.[priorAttemptIndex]),
-    priorGist:structuredClone(attempt.listeningGist),priorSpeech:attempt.liveSpeaking?.currentQuestion};
+    priorReview,priorGist:structuredClone(attempt.listeningGist),priorSpeech:attempt.liveSpeaking?.currentQuestion};
+  if(priorReview){
+    const revised={...priorReview,prompt:proposal.question,context:proposal.clarification,instruction:proposal.instruction};
+    attempt.reviews[reviewIndex]=revised;
+  }
   attempt.lesson=lesson;
   const state=attempt.lessonAdaptations??=[];
   state.push(adaptation);
@@ -188,6 +225,7 @@ export function rollbackEnglishExercise(attempt:EnglishAttempt,revisionId:string
   const change=attempt.lessonAdaptations?.at(-1);
   if(!change)throw Error('There is no changed task to restore.');
   attempt.lesson={...attempt.lesson,...change.previous};
+  if(change.priorReview)attempt.reviews[Number(change.key.split('-')[1])]=change.priorReview;
   attempt.lessonAdaptations!.pop();
   const versions=attempt.taskRevisions??={};
   for(const area of change.changedAreas){

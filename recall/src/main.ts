@@ -4,12 +4,15 @@ import './assist-version-editor.css';
 import '../../shared/recall-design.css';
 import {recallIcon, setRecallMotion} from '../../shared/recall-design.mjs';
 import './focus-controls.css';
+import './motion.css';
+import './dashboard.css';
+import {enterPage} from './motion';
 import {solutionView} from './solution-view';
 import {sqlAISettings} from './sql-ai-view';
 import {SQLChatView} from './sql-chat-view';
 import {EnglishScreen} from './modules/english/view';
 import {FolderCoursesView} from './folder-courses-view';
-import type {StudyStatistics} from './core/study-statistics';
+import type {StudyCourseId,StudyStatistics} from './core/study-statistics';
 let englishScreen:EnglishScreen|null=null;
 import type {Bootstrap,SessionRecord,ExecutionResult,DataTable,Runner} from './core/contracts';
 import {getModule} from './modules/registry';
@@ -43,7 +46,7 @@ function trackRows(){
   return LEARNING_TRACKS.filter(track=>dailyTrack(track.id)).map(track=>{
     const progress=boot.tracks[track.id];
     const nominal=trackDuration(track.id,boot.settings.durationMinutes);
-    return `<li class="sidebar-course"><div class="sidebar-track-heading"><strong>${track.title}</strong><span>${nominal} хв</span></div><small class="sidebar-track-time">${scheduleLabel(boot.startTimes[track.id])}</small>
+    return `<li class="sidebar-course" data-recall-course="${track.id}"><div class="sidebar-track-heading"><strong>${trackIcon(track.id)}${track.title}</strong><span>${nominal} хв</span></div><small class="sidebar-track-time">${scheduleLabel(boot.startTimes[track.id])}</small>
       ${progress?`<small>${progress.done} / ${progress.total} ${track.progressLabel}</small>
         <progress class="sidebar-meter" max="${Math.max(1,progress.total)}" value="${progress.done}" aria-label="${track.title} · ${track.progressLabel}"></progress>`:'<small>Очікує синхронізації</small>'}</li>`;
   }).join('');
@@ -133,16 +136,17 @@ function scheduleSettings(){
     <button class="button primary" type="submit">Зберегти розклад</button>
   </form></section>`;
 }
-const trackIcon=(id:TrackId)=>recallIcon(id==='tickets'?'task':id==='linux'?'terminal':id);
+const trackIcon=(id:StudyCourseId)=>recallIcon(id.startsWith('folder:')?'files':id==='tickets'?'task':id==='linux'?'terminal':id);
 function paintMotionButton(button:HTMLButtonElement, enabled:boolean){
   button.setAttribute('aria-pressed',String(enabled));
-  button.innerHTML=recallIcon('motion')+' '+(enabled?'Анімації увімкнено':'Анімації');
+  button.title=enabled?'Вимкнути анімації':'Увімкнути анімації';
+  if(!button.firstChild)button.innerHTML=recallIcon('motion')+' Анімації <span class="motion-track" aria-hidden="true"></span>';
 }
 function shell(content:string){
   if(page!=='session')sqlChat.unmount();
   document.body.classList.toggle('focus-session',page==='session'&&!!session&&!session.paused||page==='english'&&boot.activeLearningSession?.moduleId==='english'&&boot.activeLearningSession.status==='active');
 
-  root.innerHTML=`<aside class="sidebar"><a class="brand" href="#" id="home-brand"><span class="brand-icon">r<span>_</span></span><span>recall<span class="brand-sub">ТРОХИ ПРАКТИКИ ЩОДНЯ</span></span></a><div class="workspace-label">ТВІЙ ПРОСТІР</div><nav><button class="nav-item ${page==='home'?'active':''}" id="nav-home">${recallIcon('today')} Сьогодні</button><button class="nav-item ${page==='english'?'active':''}" id="nav-english" ${trackEnabled('english')?'':'hidden'}>${recallIcon('english')} English</button><button class="nav-item ${page==='statistics'?'active':''}" id="nav-stats">${recallIcon('history')} Історія повторень</button><button class="nav-item ${page==='settings'?'active':''}" id="nav-settings">${recallIcon('settings')} Налаштування</button></nav><section id="sidebar-learning" class="sidebar-learning" aria-labelledby="sidebar-learning-heading" ${LEARNING_TRACKS.some(track=>dailyTrack(track.id))?'':'hidden'}><h2 id="sidebar-learning-heading">${recallIcon('progress')} Прогрес навчання</h2><ul id="sidebar-tracks">${trackRows()}</ul></section><div class="sidebar-bottom"><span class="offline-dot"></span> Прогрес зберігається на цьому ПК<br><small>Без акаунта. Без поспіху.</small></div></aside><main class="main"><header class="topbar"><span>${page==='english'?'Your daily space for practice':'Твій щоденний простір для практики'}</span><div class="topbar-actions"><button id="recall-motion" class="recall-motion-toggle" type="button" aria-label="Анімації Recall" aria-pressed="false"></button><span class="local-badge">${page==='english'?'● LOCAL PROGRESS · AI ON SUBMIT':(boot.sqlAI?.enabled?'● ЛОКАЛЬНА ПЕРЕВІРКА · AI-ЗАДАЧІ':'● ЛОКАЛЬНО Й ОФЛАЙН')}</span></div></header>${notice?`<div class="notice" role="status">${escape(notice)}</div>`:''}${boot.recoveryMessages.length?`<div class="notice">${boot.recoveryMessages.map(escape).join('<br>')}</div>`:''}${content}<footer><span>${page==='english'?'Small steps back to learning matter.':'Маленькі повернення до знань мають значення.'}</span><span>Recall · 1.10${boot.demo?' · ДЕМО':''}</span></footer></main>`;
+  root.innerHTML=`<aside class="sidebar"><a class="brand" href="#" id="home-brand"><span class="brand-icon" aria-hidden="true">r<span>_</span></span><span>recall<span class="brand-sub">ТРОХИ ПРАКТИКИ ЩОДНЯ</span></span></a><div class="workspace-label">ТВІЙ ПРОСТІР</div><nav><button class="nav-item ${page==='home'?'active':''}" id="nav-home">${recallIcon('today')} Сьогодні</button><button class="nav-item ${page==='english'?'active':''}" id="nav-english" ${trackEnabled('english')?'':'hidden'}>${recallIcon('english')} English</button><button class="nav-item ${page==='statistics'?'active':''}" id="nav-stats">${recallIcon('history')} Історія повторень</button><button class="nav-item ${page==='settings'?'active':''}" id="nav-settings">${recallIcon('settings')} Налаштування</button></nav><section id="sidebar-learning" class="sidebar-learning" aria-labelledby="sidebar-learning-heading" ${LEARNING_TRACKS.some(track=>dailyTrack(track.id))?'':'hidden'}><h2 id="sidebar-learning-heading">${recallIcon('progress')} Прогрес навчання</h2><ul id="sidebar-tracks">${trackRows()}</ul></section><div class="sidebar-bottom"><span class="offline-dot"></span> Прогрес зберігається на ПК<br><small>Без акаунта. Без поспіху.</small></div></aside><main class="main"><header class="topbar"><span class="workspace-path">${recallIcon('courses')} ${page==='english'?'Learning space':'Навчальний простір'}<span aria-hidden="true">/</span><strong>${({home:'Сьогодні',courses:'Курси',statistics:'Історія повторень',settings:'Налаштування',english:'English',session:'SQL',summary:'Підсумок',paused:'Перерва'})[page]}</strong></span><div class="topbar-actions"><span class="local-badge">${page==='english'?'Local progress · AI on submit':(boot.sqlAI?.enabled?'Локальна перевірка · ШІ-завдання':'Локально й офлайн')}</span><button id="recall-motion" class="recall-motion-toggle" type="button" aria-label="Анімації Recall" aria-pressed="false"></button></div></header>${notice?`<div class="notice" role="status">${escape(notice)}</div>`:''}${boot.recoveryMessages.length?`<div class="notice">${boot.recoveryMessages.map(escape).join('<br>')}</div>`:''}${content}<footer><span>${page==='english'?'Small steps back to learning matter.':'Маленькі повернення до знань мають значення.'}</span><span>Recall${boot.demo?' · ДЕМО':''}</span></footer></main>`;
   const motion=$<HTMLButtonElement>('recall-motion')!;
   paintMotionButton(motion,boot.settings.interfaceMotion===true);
   motion.addEventListener('click',()=>{
@@ -153,6 +157,7 @@ function shell(content:string){
         boot.settings.interfaceMotion=enabled;
         setRecallMotion(enabled);
         paintMotionButton(motion,enabled);
+        if(enabled)enterPage(root,page,true);
       }finally{motion.disabled=false;}
     });
   });
@@ -160,6 +165,7 @@ function shell(content:string){
   $('nav-stats')?.insertAdjacentHTML('beforebegin',`<button class="nav-item ${page==='courses'?'active':''}" id="nav-courses" ${page==='courses'?'aria-current="page"':''}>${recallIcon('courses')} Курси</button>`);
   $('nav-courses')?.addEventListener('click',()=>navigate('courses'));
   $('nav-english')?.addEventListener('click',()=>navigate('english'));$('nav-home')?.addEventListener('click',()=>navigate('home'));$('nav-stats')?.addEventListener('click',()=>navigate('statistics'));$('nav-settings')?.addEventListener('click',()=>navigate('settings'));
+  enterPage(root,page==='session'?page+'-'+session?.currentIndex:page);
 }
 function navigate(next:typeof page){if(boot.activeLearningSession?.moduleId==='english'&&boot.activeLearningSession.status==='active'){page='english';render();return;}if(session&&!session.endedAt&&!session.paused){notice='Поточна сесія збережена. Спочатку заверши її або повернися до вправ.';page=session.paused?'paused':'session';render();return;}page=next;notice='';render();}
 function home(){
@@ -173,7 +179,9 @@ function home(){
   const last=boot.sessions.filter(s=>s.endedAt&&s.mode!=='demo').at(-1);
   const confirmed=module().catalog.filter(t=>availableTopicIds(boot.module).includes(t.id));
   const chapter=confirmed.length?Math.max(...confirmed.map(t=>t.chapter)):0;
-  shell(`${dailyTrack('postgresql')?`<div class="meeting-strip"><span>${postponed}</span>${button('postpone-home','Пара / демонстрація · 30 хв','secondary',sqlStart===null)}</div>`:''}<section class="page-heading"><div class="eyebrow"><span class="small-line"></span> ПОВЕРТАЙСЯ ДО ТОГО, ЩО ВЖЕ ЗНАЄШ</div><h1>Знання люблять<br><em>невеликі нагадування.</em></h1><p>Обери, що сьогодні хочеш вивчити або повторити.</p></section>${dailyTrack('postgresql')?`<section class="hero-grid"><article class="practice-card"><div class="card-top"><span class="pill">ЩОДЕННА ПРАКТИКА</span><span class="muted">01 — 03</span></div><div class="practice-symbol">{ <span>sql</span> }</div><h2>${count?'Трохи SQL. І день твій.':'Почнемо з твого прогресу.'}</h2><p>${count?'Розігрів, тема для повторення і невеликий робочий звіт. Завдання з тренажера й теми, які ти вже відпрацював у Recall.':'Відкрий звичний тренажер або імпортуй його прогрес. Тоді тут з’являться вправи саме на вивчені теми.'}</p><div class="practice-meta"><span>◷ ${duration} хв</span><span>⌘ 3 вправи</span><span>↗ Luna поруч</span></div>${button(count?'start-practice':'open-course',count?'Потренуватися зараз <span>↗</span>':'Відкрити SQL-тренажер <span>↗</span>','primary wide')}<small class="card-footnote">${count?`Почати у повноекранному режимі на всіх моніторах. Можеш вийти після виконання вправ або через ${duration} хв практики.`:'Поки прогрес не підключено, повноекранні сесії не запускаються.'}</small></article><div class="right-stack"><article class="progress-card recall-block" data-recall-course="postgresql"><div class="card-top"><h3>Твоя відправна точка</h3><span class="icon-box">${recallIcon('progress')}</span></div><div class="progress-number">${count}<span>/ ${module().catalog.length} тем</span></div><p>${count?`Доступні теми до розділу ${chapter}.<br>Нові навчальні кроки додаються після правильної перевірки.`:'Підключи прогрес — і ми почнемо<br>з того місця, де ти зараз.'}</p><div class="wide-progress"><i style="width:${count/module().catalog.length*100}%"></i></div><div class="card-divider"></div><div class="mini-stat"><span>Уже повторено</span><strong>${reviewed} тем</strong></div><div class="mini-stat"><span>Останнє повернення</span><strong>${last?new Date(last.startedAt).toLocaleDateString('uk-UA'):'Попереду'}</strong></div></article><article class="quiet-card recall-block"><span class="leaf">${recallIcon('hint')}</span><div><h3>Повторення — не іспит</h3><p>Не потрібно пам’ятати все одразу. Підказка — частина навчання, а не помилка.</p></div></article></div></section>`:''}${learningCards()}${!LEARNING_TRACKS.some(track=>dailyTrack(track.id))?`<section class="panel"><h2>${LEARNING_TRACKS.some(track=>trackEnabled(track.id))?'Щоденних уроків немає':'Усі курси вимкнено'}</h2>${button('choose-tracks',LEARNING_TRACKS.some(track=>trackEnabled(track.id))?'Налаштувати навчання':'Увімкнути курси','primary')}</section>`:''}${dailyTrack('postgresql')?`<section class="below-grid"><article class="flow-card"><div class="section-caption">ЯК ПРОХОДИТЬ SQL-СЕСІЯ</div><div class="flow-steps"><div><span>01</span><h4>Згадати знайоме</h4><p>Спокійний розігрів.</p></div><div><span>02</span><h4>Освіжити деталі</h4><p>Тема, до якої час повернутися.</p></div><div><span>03</span><h4>Поєднати навички</h4><p>Невеликий робочий сценарій.</p></div></div></article><article class="sync-card"><div class="section-caption">ЗВ’ЯЗОК ІЗ ТРЕНАЖЕРОМ</div><p>${progress?'Остання синхронізація: '+new Date(progress.syncedAt).toLocaleString('uk-UA'):'Навчання залишається у твоєму тренажері. Тут — повторення.'}</p><button class="text-button" id="import-progress">Імпортувати JSON <span>↗</span></button>${count?'<button class="text-button" id="open-course">Відкрити тренажер <span>↗</span></button>':''}</article></section>`:''}${!boot.settings.setupComplete?`<section class="setup-strip"><div><strong>Зробимо повторення звичкою?</strong><p>Запрошення з’являтимуться за розкладом у налаштуваннях.</p></div><label class="checkbox"><input type="checkbox" id="setup-autostart" checked> Запускати разом із Windows</label>${button('finish-setup','Зберегти налаштування','secondary')}</section>`:''}`);
+  shell(`${dailyTrack('postgresql')?`<div class="meeting-strip"><span>${recallIcon('today')}${postponed}</span>${button('postpone-home','Пара / демонстрація · 30 хв','secondary',sqlStart===null)}</div>`:''}<section class="page-heading today-heading"><h1>Знання люблять <em>невеликі нагадування.</em></h1><p>Обери, що сьогодні хочеш вивчити або повторити.</p></section>${dailyTrack('postgresql')?`<section class="hero-grid"><article class="practice-card sql-practice">
+  <div class="card-top"><span class="pill">${recallIcon('postgresql')} PostgreSQL</span>Щоденна практика</div>
+  <div class="sql-illustration" aria-hidden="true"></div><h2>${count?'Трохи SQL. І день твій.':'Почнемо з твого прогресу.'}</h2><p>${count?'Розігрів, тема для повторення і невеликий робочий звіт. Завдання з тренажера й теми, які ти вже відпрацював у Recall.':'Відкрий звичний тренажер або імпортуй його прогрес. Тоді тут з’являться вправи саме на вивчені теми.'}</p><div class="practice-meta"><span>${recallIcon('history')}${duration} хв</span><span>${recallIcon('task')}3 вправи</span><span>${recallIcon('hint')}Luna поруч</span></div>${button(count?'start-practice':'open-course',count?'Потренуватися зараз <span>↗</span>':'Відкрити SQL-тренажер <span>↗</span>','primary wide')}<small class="card-footnote">${count?`На весь екран на всіх моніторах. Вихід після вправ або через ${duration} хв практики.`:'Поки прогрес не підключено, повноекранні сесії не запускаються.'}</small></article><div class="right-stack"><article class="progress-card recall-block" data-recall-course="postgresql"><div class="card-top"><h3>Прогрес у PostgreSQL</h3><span class="icon-box">${recallIcon('progress')}</span></div><div class="progress-number">${count}<span>/ ${module().catalog.length} тем</span></div><p>${count?`Доступні теми до розділу ${chapter}.<br>Нові навчальні кроки додаються після правильної перевірки.`:'Підключи прогрес — і ми почнемо<br>з того місця, де ти зараз.'}</p><div class="wide-progress"><i style="width:${count/module().catalog.length*100}%"></i></div><div class="card-divider"></div><div class="mini-stat"><span>Уже повторено</span><strong>${reviewed} тем</strong></div><div class="mini-stat"><span>Останнє повернення</span><strong>${last?new Date(last.startedAt).toLocaleDateString('uk-UA'):'Попереду'}</strong></div></article><article class="quiet-card recall-block"><span class="leaf">${recallIcon('hint')}</span><div><h3>Повторення — не іспит</h3><p>Не потрібно пам’ятати все одразу. Підказка — частина навчання, а не помилка.</p></div></article></div></section>`:''}${learningCards()}${!LEARNING_TRACKS.some(track=>dailyTrack(track.id))?`<section class="panel"><h2>${LEARNING_TRACKS.some(track=>trackEnabled(track.id))?'Щоденних уроків немає':'Усі курси вимкнено'}</h2>${button('choose-tracks',LEARNING_TRACKS.some(track=>trackEnabled(track.id))?'Налаштувати навчання':'Увімкнути курси','primary')}</section>`:''}${dailyTrack('postgresql')?`<section class="below-grid"><article class="flow-card"><div class="section-caption">ЯК ПРОХОДИТЬ SQL-СЕСІЯ</div><div class="flow-steps"><div><span>01</span><h4>Згадати знайоме</h4><p>Спокійний розігрів.</p></div><div><span>02</span><h4>Освіжити деталі</h4><p>Тема, до якої час повернутися.</p></div><div><span>03</span><h4>Поєднати навички</h4><p>Невеликий робочий сценарій.</p></div></div></article><article class="sync-card"><div class="section-caption">ЗВ’ЯЗОК ІЗ ТРЕНАЖЕРОМ</div><p>${progress?'Остання синхронізація: '+new Date(progress.syncedAt).toLocaleString('uk-UA'):'Навчання залишається у твоєму тренажері. Тут — повторення.'}</p><button class="text-button" id="import-progress">Імпортувати JSON <span>↗</span></button>${count?'<button class="text-button" id="open-course">Відкрити тренажер <span>↗</span></button>':''}</article></section>`:''}${!boot.settings.setupComplete?`<section class="setup-strip"><div><strong>Зробимо повторення звичкою?</strong><p>Запрошення з’являтимуться за розкладом у налаштуваннях.</p></div><label class="checkbox"><input type="checkbox" id="setup-autostart" checked> Запускати разом із Windows</label>${button('finish-setup','Зберегти налаштування','secondary')}</section>`:''}`);
   $('choose-tracks')?.addEventListener('click',()=>navigate('settings'));
   $('open-english')?.addEventListener('click',()=>navigate('english'));$('postpone-home')?.addEventListener('click',()=>void postpone());
   $('start-node')?.addEventListener('click',()=>void action(()=>window.recall.nodePractice()));
@@ -203,13 +211,13 @@ function learningCards(mode:TrackMode='daily'){
     const duration=trackDuration(track.id,boot.settings.durationMinutes);
     const today=mode==='daily'&&track.id==='english'&&boot.english?`<small class="track-card-today">Сьогодні · ${time(boot.english.day.activeMs)} / ${time(boot.english.targetMs)}</small>`:'';
     return [`<article class="practice-card track-card" data-recall-course="${track.id}" aria-labelledby="track-card-${track.id}">
-      <div class="card-top"><span class="recall-course-icon" aria-hidden="true">${trackIcon(track.id)}</span><span class="track-card-schedule">${mode==='daily'?scheduleLabel(boot.startTimes[track.id])+' · '+duration+' хв':'У своєму темпі'}</span></div>
+      <div class="card-top"><span class="recall-course-icon" aria-hidden="true">${trackIcon(track.id)}</span>${mode==='daily'?`<span class="track-card-schedule">${scheduleLabel(boot.startTimes[track.id])} · ${duration} хв</span>`:''}</div>
       <h3 id="track-card-${track.id}">${track.title}</h3><p>${content.description}</p>
       <div class="track-card-progress" data-track-card-progress="${track.id}" data-progress-unit="${content.unit}">${trackCardProgress(boot.tracks[track.id],content.unit)}</div>
       ${today}${button(mode==='daily'?content.action:'open-track-'+track.id,(mode==='daily'?content.button:'Відкрити курс')+' <span aria-hidden="true">↗</span>','primary wide')}
     </article>`];
   }).join('');
-  return cards?`<section class="track-card-section" aria-labelledby="track-cards-heading"><h2 id="track-cards-heading">${mode==='course'?'Курси у своєму темпі':'Щоденні уроки'}</h2><div class="track-card-grid">${cards}</div></section>`:'';
+  return cards?`<section class="track-card-section" aria-labelledby="track-cards-heading"><h2 id="track-cards-heading">${mode==='course'?'Вбудовані курси':'Щоденні уроки'}</h2><div class="track-card-grid">${cards}</div></section>`:'';
 }
 function englishPage(){
   if(!boot.english){
@@ -323,7 +331,10 @@ async function run(check:boolean){
   }else await persist();
   busy=false;
   if(result.technical){await end('technical');return;}
-  if(session.paused){page='paused';render();}else exercise();
+  if(session.paused){page='paused';render();}else{
+    exercise();
+    root.querySelector('.results-panel .feedback')?.classList.add('recall-result');
+  }
 }
 async function postpone(){await action(async()=>{boot=await window.recall.snooze();if(session&&!session.endedAt&&session.mode==='daily'){session.paused=true;await persist();page='paused';}notice=boot.schedule.snoozedUntil&&boot.schedule.snoozedUntil>Date.now()?'Відкладено на 30 хвилин. Перед початком буде нове попередження.':'На сьогодні щоденну сесію вже завершено.';render();});}
 function paused(){
@@ -377,10 +388,10 @@ function studyDuration(ms:number){
 
 function studyOverview(stats:StudyStatistics){
   return `<div class="stats-overview study-overview">
-    <article><strong>${escape(studyDuration(stats.activeMs))}</strong><span>Активне навчання за весь час</span></article>
+    <article>${recallIcon('history')}<div><span>Активне навчання за весь час</span><strong>${escape(studyDuration(stats.activeMs))}</strong></div></article>
   </div>
-  <div class="study-subjects">${stats.subjects.map(subject=>`<article class="panel study-subject" data-study-subject="${escape(subject.id)}">
-    <h2>${escape(subject.title)}</h2>
+  <div class="study-subjects">${stats.subjects.map(subject=>`<article class="panel study-subject" data-study-subject="${escape(subject.id)}" data-recall-course="${escape(subject.id)}">
+    <h2><span class="recall-course-icon" aria-hidden="true">${trackIcon(subject.id)}</span>${escape(subject.title)}</h2>
     <strong class="study-subject-time">${subject.activeMs?escape(studyDuration(subject.activeMs)):'<span title="Час ще не зафіксовано">—</span>'}</strong>
     <p>${escape(subject.progress)}</p>
     ${subject.highlights?.length?`<ul>${subject.highlights.map(title=>`<li>${escape(title)}</li>`).join('')}</ul>`:''}
@@ -417,7 +428,7 @@ function openSharedAiSettings(){
 }
 
 function settings(){
-  shell(`<section class="compact-heading"><div class="eyebrow">ТВІЙ ТЕМП І ТВІЙ ПРОСТІР</div><h1>Налаштування.</h1><a class="button secondary" href="#ai-settings">Ключі, моделі й пріоритети ↓</a></section>${lunaSettings(boot)}<section class="panel settings-panel"><h2>AI Helper</h2>
+  shell(`<section class="compact-heading settings-heading"><h1>Налаштування</h1><a class="button secondary" href="#ai-settings">Ключі, моделі й пріоритети ↓</a></section>${lunaSettings(boot)}<section class="panel settings-panel"><h2>AI Helper</h2>
     <label class="setting-row"><span>Інструменти уроку й нагадування</span><input id="assist-enabled" type="checkbox"></label>
     <label class="setting-row"><span>Звук нотифікацій</span><input id="assist-sound" type="checkbox"></label>
     <details><summary>Можливості AI Helper</summary>
@@ -450,12 +461,18 @@ function settings(){
         <div class="button-row"><button class="button primary" type="submit">Зберегти версію</button><span id="assist-version-form-status" role="status"></span></div>
       </form></details>
       <div class="button-row"><button class="button secondary" id="assist-versions-refresh">Оновити історію</button><span id="assist-versions-status" role="status"></span></div><div id="assist-version-rows"></div><pre id="assist-version-diff" hidden></pre></section>
+    <section class="panel settings-panel">
+      <h2>Мікрофон English</h2>
+      <p>Запис починається лише після натискання «Record reply» або «Record». Аудіо зберігається на цьому ПК. Gemini Live має окремий дозвіл.</p>
+      <div class="button-row"><button type="button" class="button secondary" id="english-mic-reset" disabled>Скинути дозвіл</button><span id="english-mic-status" role="status"></span></div>
+    </section>
     <section class="panel settings-panel"><h2>Перевірка оцінок English</h2><p>Усі відповіді й оцінки зберігаються локально. Інший прохід моделі перевіряє те саме завдання, відповідь і критерії; він додає висновок до журналу, не змінюючи початкову оцінку.</p><div class="button-row"><button class="button secondary" id="english-audit-refresh">Оновити журнал</button><span id="english-audit-status" role="status"></span></div><div id="english-audit-rows"></div></section>
     <section class="panel settings-panel"><h2>Календар Recall</h2><p>Автоматичні заняття й нагадування працюють у вибрані дні. Відлік нового дня починається о 05:00 за Києвом. Вправи можна починати вручну щодня.</p>
     <div class="button-row" role="group" aria-label="Дні тижня">${['Пн','Вт','Ср','Чт','Пт','Сб','Нд'].map((label,index)=>`<label><input type="checkbox" data-recall-weekday value="${(index+1)%7}"> ${label}</label>`).join('')}</div>
     <div class="button-row"><label>Місяць <input id="recall-month" type="month"></label><span class="muted">● Активний день · ○ Відпочинок</span></div><div id="recall-month-days" class="recall-month-grid" aria-label="Дні місяця"></div><div class="button-row"><label>Дата <input id="recall-date" type="date"></label><label>Виняток <select id="recall-date-mode"><option value="default">За днями тижня</option><option value="true">Recall увімкнено</option><option value="false">День відпочинку</option></select></label><button class="button primary" id="recall-save-calendar">Зберегти календар</button></div><p id="recall-calendar-status" role="status"></p></section>${trackVisibilitySettings()}${scheduleSettings()}<section class="panel settings-panel"><h2>Щоденне повторення</h2><label class="setting-row"><div><strong>Запускати разом із Windows</strong><p>Програма чекає у треї та рахує час користування ПК.</p></div><input type="checkbox" id="auto-start" ${boot.settings.autoStart?'checked':''}></label><div class="setting-row"><div><strong>Кількість вправ у SQL-сесії</strong><p>Після основних вправ можливі до двох додаткових, якщо залишився час. У вправі доступна Luna.</p></div><span class="pill">3 + ДО 2 ВПРАВ</span></div><div class="setting-row"><div><strong>Додаткові вправи за швидке проходження</strong><p>За швидшого проходження додається до двох вправ, насамперед на слабкі вивчені теми.</p></div><select id="min-practice">${[5,7,10,15].map(n=>`<option value="${n}" ${boot.settings.minPracticeMinutes===n?'selected':''}>${n} хвилин</option>`).join('')}</select></div><div class="setting-row"><div><strong>Попередження без перемикання фокуса</strong><p>Справа знизу, без перемикання фокуса. Ctrl+Shift+A відкладає запрошення SQL або English на 30 хвилин.</p></div>${button('test-warning','Перевірити попередження','secondary',!dailyTrack('postgresql'))}</div><label class="setting-row"><div><strong>Попереджати перед SQL і після 16:00</strong><p>У режимі за активністю показувати «Готовий?» незалежно від часу доби.</p></div><input type="checkbox" id="sql-warn-after-16" ${boot.settings.sqlWarnAfter16!==false?'checked':''}></label>${button('save-settings','Зберегти налаштування','primary')}</section>${sqlAISettings(boot)}<section class="panel"><h2>Прогрес і файли</h2><p class="muted">Статистика зберігається лише локально:</p><code class="path">${escape(boot.settings.statisticsPath)}</code><div class="button-row">${button('open-course','Відкрити тренажер ↗','secondary')}${button('import-progress','Імпортувати JSON','secondary')}${button('open-statistics','Папка статистики','secondary')}</div></section>`);
   bindTrackVisibility();
   bindAssistSettings();
+  bindEnglishMicrophone();
   bindEnglishAssessmentAudit();
   bindAssistVersionHistory();
   bindRecallCalendar();
@@ -503,7 +520,7 @@ function settings(){
 
 }
 function render(){if(page!=='courses')folderCourses?.unmount();if(englishScreen){englishScreen.dispose();englishScreen=null;}if(page==='english')englishPage();else if(page==='courses'){
-  shell('<section class="page-heading"><h1>Курси</h1><p>Відкривай уроки у своєму темпі.</p></section>'+learningCards('course')+'<div id="folder-courses"></div>');
+  shell('<section class="compact-heading"><h1>Курси</h1><p>Навчайся у своєму темпі, без таймера й розкладу.</p></section>'+learningCards('course')+'<div id="folder-courses"></div>');
   for(const track of LEARNING_TRACKS)$('open-track-'+track.id)?.addEventListener('click',()=>void action(()=>window.recall.openTrackCourse(track.id)));
   (folderCourses??=new FolderCoursesView(window.recall)).mount($('folder-courses')!);
 }else if(page==='paused')paused();else if(page==='session')exercise();else if(page==='statistics')statistics();else if(page==='settings')settings();else if(page==='summary')summary();else home();}
@@ -559,6 +576,22 @@ function bindRecallCalendar(){
     if(date.value){if(override.value==='default')delete calendar.dates[date.value];else calendar.dates[date.value]=override.value==='true';}
     void window.recall.recallCalendar(calendar).then(()=>{boot.settings.recallCalendar=structuredClone(calendar);status.textContent='Календар збережено.';paint();}).catch(error=>{status.textContent=String(error);});
   };
+}
+function bindEnglishMicrophone(){
+  const reset=$<HTMLButtonElement>('english-mic-reset'),status=$('english-mic-status');
+  if(!reset||!status)return;
+  const update=async(clear=false)=>{
+    reset.disabled=true;
+    try{
+      if(clear)await window.recall.englishResetRecordingPermission();
+      const state=await window.recall.englishRecordingPermission();
+      status.textContent=state==='ask'?'Запитаємо дозвіл під час наступної спроби запису.':
+        state==='allowed'?'Запис дозволено.':'Доступ відхилено. Скинь вибір, щоб дозволити запис наступного разу.';
+      reset.disabled=state==='ask';
+    }catch{status.textContent='Не вдалося оновити дозвіл на мікрофон.';reset.disabled=false;}
+  };
+  reset.onclick=()=>void update(true);
+  void update();
 }
 function bindEnglishAssessmentAudit(){
   const host=$('english-audit-rows'),status=$('english-audit-status'),refresh=$<HTMLButtonElement>('english-audit-refresh');
