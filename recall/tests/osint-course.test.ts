@@ -35,6 +35,10 @@ test('16 complete cases, coherent artifacts and independently solvable questions
     n.solved=d.checks.map((_,i)=>i);
     assert.ok(finish(d,n,true));
     n.pins=[...d.evidence];
+    assert.match(finish(d,n,true),/польове завдання/);
+    n.field={won:true,hinted:false,misses:0};
+    assert.match(finish(d,n,true),/закритої теки/);
+    n.trace={solved:true,draft:'доказ',misses:0,hinted:false};
     if(d.report)assert.ok(finish(d,n,false));
     n.report='Два документи містять однакову дату й суперечливі посилання.';
     assert.equal(finish(d,n,true),'');

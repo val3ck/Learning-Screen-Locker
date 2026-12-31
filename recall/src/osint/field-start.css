@@ -1,0 +1,28 @@
+.fs-split{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.fs-crop{overflow:hidden;aspect-ratio:3.65;background:#c1d3cd;border:6px solid #274a40;border-radius:12px}
+.fs-crop svg{width:100%;display:block}
+.fs-split label,.fs-clock label,.fs-form,.fs-audit>div,.fs-mode,.fs-tokens{display:flex;align-items:center;gap:10px;margin:9px 0;flex-wrap:wrap}
+.fs-split input,.fs-clock input{flex:1;accent-color:#235d48}
+.fs-clock label input{margin-left:auto;max-width:82%}
+.fs-hits{display:grid;gap:7px;max-height:314px;overflow:auto;margin:10px 0}
+.fs-hits button{display:grid;gap:4px;justify-content:start;overflow-wrap:anywhere;background:#fff}
+.fs-hits span,.fs-hits small{font-weight:400;color:#435b51}
+.fs-hits b{font-size:16px}
+.fs-track:not(:empty){padding:18px 8px;border-radius:10px;background:#f4f1df;text-align:center}
+.fs-track span{display:block;margin:4px 0 8px}
+.fs-track>div{display:flex;align-items:center;background:linear-gradient(transparent 29%,#678473 29%,#678473 35%,transparent 35%)}
+.fs-track button{flex:1;display:grid;gap:2px;justify-items:center;font-size:clamp(11px,2.7vw,14px);padding:5px 0;background:transparent;border:0}
+.fs-track button i{border-radius:50%;border:3px solid #295944;width:20px;height:20px;background:white}
+.fs-track button.primary i{background:#edb955}
+.fs-track [data-stop="0"] i{background:#ae522d}
+.fs-audit{margin:12px 0}
+.fs-audit>b{display:block;background:#eaf0e2;padding:6px 10px;font-size:14px;border-radius:6px}
+.fs-audit>div{justify-content:space-between;padding:0 10px}
+.fs-audit button,.fs-tokens button{padding:6px 12px}
+.fs-audit button[aria-pressed=true],.fs-tokens button[aria-pressed=true],.fs-days .in{background:#23654f;color:#fff}
+.fs-days{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:14px 0}
+.fs-days b{text-align:center;padding:9px 0;background:#e1e8de;border-radius:7px}
+.fs-mode{justify-content:center}
+.fs-command,.fs-tokens button{font:15px/1.5 Consolas,monospace}
+.fs-command{background:#183f35;color:#fef0be;padding:10px 14px;border-radius:9px;overflow-wrap:anywhere}
+@media(max-width:660px){.fs-split{grid-template-columns:minmax(0,1fr);gap:3px}.fs-audit button{padding:5px 7px}.fs-hits{max-height:260px}}

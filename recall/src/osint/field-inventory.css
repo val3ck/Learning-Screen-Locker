@@ -1,0 +1,52 @@
+.lm-desk{container-type:inline-size;display:grid;gap:12px;min-width:0;line-height:1.5;color:#213e38;overflow-wrap:anywhere}
+.lm-desk :is(.lm-grid,.lm-cards){display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.lm-desk .lm-sheet,.lm-desk .lm-ticket{padding:14px;border:1px solid #c7d6ca;border-radius:12px;background:#fff}
+.lm-desk .lm-kicker{font-size:12px;font-weight:750;letter-spacing:.06em;color:#456859;text-transform:uppercase}
+.lm-desk .lm-strip,.lm-desk .lm-slots,.lm-desk .lm-wire,.lm-desk .lm-seal{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.lm-desk .lm-strip{margin:9px 0 0}
+.lm-desk button{padding:7px 9px;font-size:14px;max-width:100%}
+.lm-desk button[aria-pressed=true],.lm-desk button[aria-pressed=true]:hover{background:#23584a;border-color:#23584a;color:#fff}
+.lm-desk button:disabled{cursor:default}
+.lm-desk .lm-address{margin-top:10px;font:14px/1.45 Consolas,monospace;background:#eef4ea;padding:6px 10px;border-radius:6px}
+.lm-desk :is(.lm-code,.lm-reader){margin-top:12px}
+.lm-desk :is(.lm-code,.lm-reader) button{width:100%;display:grid;grid-template-columns:20px minmax(0,1fr);align-items:baseline;gap:4px;justify-content:flex-start;border-color:transparent;font:16px/1.42 Georgia,serif}
+.lm-desk .lm-code button{font:13px/1.5 Consolas,monospace}
+.lm-desk :is(.lm-code,.lm-reader) button span{font:12px/1.5 Consolas,monospace;opacity:.76}
+.lm-desk .lm-reader button:first-child{font-weight:700;font-size:21px}
+.lm-desk .lm-slots span,.lm-desk .lm-names span{background:#f3f3eb;border-radius:6px;padding:4px 7px;color:#566459;font-size:13px}
+.lm-desk .lm-slots .lm-ok,.lm-desk .lm-names .lm-ok{background:#d4ecd8;color:#205034}
+.lm-desk .lm-row{display:grid;gap:8px;grid-template-columns:1fr 1fr 1fr;align-items:center;text-align:left;width:100%;font-size:14px;padding:8px;margin-top:4px}
+.lm-desk .lm-records .lm-row{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);font:14px/1.4 Consolas,monospace}
+.lm-desk .lm-records b{font-size:12px;letter-spacing:.06em;background:#e0ede3;color:#214437;border-radius:5px;padding:3px 7px}
+.lm-desk .lm-wire{background:#e4f1f3;color:#234d68;font:700 14px/1.45 Consolas,monospace;padding:9px;border-radius:9px}
+.lm-desk .lm-wire span{padding:5px;border-radius:6px;box-shadow:0 1px 3px #1e414431;background:#fff}
+.lm-desk .lm-paper{background:#faf4e2;color:#4b422f;border-left:4px solid #c6a362;padding:12px 14px;border-radius:4px}
+.lm-desk .lm-paper>div{margin-top:5px}
+.lm-desk .lm-paper [data-name]{display:inline-flex;margin:2px 0;font:14px/1.4 Consolas,monospace;padding:5px;color:#235d67}
+.lm-desk .lm-cert{border:4px double #b9ccbc}
+.lm-desk .lm-cert button{width:100%;display:flex;justify-content:space-between;flex-wrap:wrap;margin-top:4px}
+.lm-desk button[aria-pressed=true] small{color:#ecfff1}
+.lm-desk .lm-names{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:10px 0}
+.lm-desk .lm-names b{font:700 13px/1.4 Consolas,monospace}
+.lm-desk .lm-seal{justify-content:center;color:#924120;border:3px double #bf7556;padding:8px 14px;border-radius:5px;justify-self:center}
+.lm-desk .lm-seal span{font-size:13px;font-weight:700;padding-right:6px}
+.lm-desk .lm-ticket{display:grid;gap:4px;justify-content:start}
+.lm-desk .lm-ticket strong{font:700 18px/1.35 Georgia,serif}
+.lm-desk .lm-ticket b{padding-top:5px;border-top:1px dashed currentColor;font-size:13px}
+.lm-desk .lm-cards{grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));font-size:14px}
+.lm-desk .lm-cards :is(b,small){display:block;margin-top:4px}
+.lm-desk .lm-log{background:#e5eee8;border-radius:10px;padding:10px 13px}
+.lm-desk .lm-log div{display:flex;gap:10px;align-items:baseline}
+.lm-desk .lm-log b{font:700 15px/1.5 Consolas,monospace}
+.lm-desk .lm-ticks{position:relative;display:flex;justify-content:space-between;margin:12px 4px 0;font:12px/1.4 Consolas,monospace}
+.lm-desk .lm-ticks i{position:absolute;bottom:-10px;border:6px solid transparent;border-top-color:#ac521e;transform:translateX(-50%)}
+.lm-desk input[type=range]{width:100%;padding:0;margin:9px 0 0;cursor:pointer;accent-color:#255744}
+.lm-desk output{font:700 20px/1.4 Consolas,monospace;color:#205c47;min-width:64px}
+@container(max-width:600px){
+  .lm-desk .lm-grid{grid-template-columns:minmax(0,1fr)}
+  .lm-desk .lm-sheet{padding:9px}
+  .lm-desk .lm-strip button{font-size:13px;padding:6px}
+  .lm-desk .lm-row,.lm-desk .lm-records .lm-row{font-size:13px;padding:6px;gap:5px}
+  .lm-desk .lm-records .lm-row{grid-template-columns:minmax(0,1fr) auto}
+  .lm-desk .lm-records .lm-row span:last-child{grid-column:1/-1}
+}

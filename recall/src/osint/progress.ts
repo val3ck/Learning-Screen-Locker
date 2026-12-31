@@ -1,8 +1,11 @@
+import type {TraceBook,TraceResult} from './traces';
 import {validBoard,type Board} from './board';
 import type {Day} from './types';
 import {dayKey,validRecallDate} from '../core/calendar';
 
 export type Notebook={
+  trace?:{draft:string;solved:boolean;misses:number;hinted:boolean};
+  field?:{won:boolean;misses:number;hinted:boolean};
   pins:string[]; answers:Record<number,string[]>; solved:number[]; attempts:number;
   report:string; notes:string; finished?:string;
 };
@@ -10,7 +13,10 @@ export type Review={due:string; streak:number; attempts:number; correct:number};
 export type Progress={version:1; board?:Board; active:number; cases:Record<number,Notebook>; reviews:Record<string,Review>};
 export type Summary={active:number; title:string; done:number; total:number; due:number; attempts:number; correct:number};
 export type OsintApi={
-  load():Promise<{progress:Progress;review:boolean|'board'}>;
+  openDisk(day?:number):Promise<string>;
+  openTrace(day:number,terminal:boolean):Promise<string>;
+  checkTrace(day:number,answer:string):Promise<TraceResult>;
+  load():Promise<{progress:Progress;review:boolean|'board';briefings:TraceBook}>;
   save(state:Progress,draft?:boolean):Promise<void>;
   mentor(day:number,report:string,pins:string[]):Promise<string>;
   onReview(cb:(target:boolean|'board')=>void):void;
@@ -27,6 +33,9 @@ export function validProgress(value:unknown,days:Day[]):value is Progress{
   if(!p||(p.board!==undefined&&!validBoard(p.board))||p.version!==1||!Number.isInteger(p.active)||!days.some(d=>d.id===p.active)||!dict(p.cases)||!dict(p.reviews))return false;
   for(const [id,n] of Object.entries(p.cases)){
     const day=days.find(d=>String(d.id)===id);
+    if(n?.trace!==undefined&&(!n.trace||typeof n.trace.draft!=='string'||n.trace.draft.length>120||
+      typeof n.trace.solved!=='boolean'||typeof n.trace.hinted!=='boolean'||!count(n.trace.misses)))return false;
+    if(n?.field!==undefined&&(!n.field||typeof n.field.won!=='boolean'||typeof n.field.hinted!=='boolean'||!count(n.field.misses)))return false;
     if(!day||!n||!strings(n.pins)||!unique(n.pins)||!n.pins.every(s=>day.sources.some(x=>x.id===s))||
       !dict(n.answers)||!Array.isArray(n.solved)||!unique(n.solved)||!n.solved.every(i=>count(i)&&day.checks[i])||
       !Object.entries(n.answers).every(([i,v])=>/^\d+$/.test(i)&&day.checks[+i]&&strings(v))||
@@ -71,6 +80,8 @@ export function evidenceFeedback(day:Day,n:Notebook){
 }
 export function finish(day:Day,n:Notebook,attested:boolean,today=dayKey(new Date())){
   if(!day.checks.every((_,i)=>n.solved.includes(i)))return 'Спершу пройди всі перевірки.';
+  if(!n.finished&&!n.field?.won)return 'Розгадай польове завдання на дошці цієї справи.';
+  if(!n.finished&&!n.trace?.solved)return 'Знайди доказ у файлах закритої теки й перевір його.';
   const gap=evidenceFeedback(day,n);
   if(gap)return gap;
   if(day.report&&(!attested||n.report.trim().length<40))return 'Напиши висновок і звір його з кожним пунктом.';

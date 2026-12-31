@@ -3,12 +3,14 @@ import {claims,inspectBoard,labels,missingLink,newBoard,score,subjects,type Subj
 import {documents,headlines,hints,leads} from './dossier';
 import {portrait} from './portraits';
 import type {Progress} from './progress';
-import {search} from './search';
+import {slots as slotOrder,canPlay} from './missions';
+import {pages} from './press';
+import {createWorkshop,missionTile} from './workshop';
 import {date,esc,icon} from './ui';
 
 const find=(id:string)=>documents.find(d=>d.id===id)!;
 const colors={editor:'#64ded5',artist:'#ff9876',unknown:'#f2d16b'};
-const positions=[1,3,2,5,0,4];
+
 const stars=(n:number)=>'<span class="stars" aria-label="'+n+' з 3">'+'★'.repeat(n)+'☆'.repeat(3-n)+'</span>';
 
 function profile(id:Subject){
@@ -20,9 +22,10 @@ function profile(id:Subject){
     </button>`;
 }
 export function playBoard(container:HTMLElement,p:Progress,save:(later?:boolean)=>void){
+  const workshop=createWorkshop();
   let b=p.board??=newBoard();
   let selected=b.pins[0], tab:'file'|'archive'|'verdict'|'memo'=b.solved?'verdict':'file';
-  let query='',notice='',resetting=false;
+  let notice='',resetting=false;
   const decisions:Subject[]=[];
   const $=<T extends HTMLElement=HTMLElement>(selector:string)=>container.querySelector<T>(selector)!;
   let drag:{id:string;mode:'move'|'cord';startX:number;startY:number;left:number;top:number;moved:boolean}|undefined;
@@ -37,36 +40,29 @@ export function playBoard(container:HTMLElement,p:Progress,save:(later?:boolean)
     </article>`;
   }
   function canvas(){
-    const slots=Array.from({length:6},(_,i)=>{
-      const id=b.pins[positions.indexOf(i)];
-      return id?`<div class="holder">${evidence(id)}</div>`:`<button class="empty-slot" data-tab="archive"><span>＋</span> Знайти доказ</button>`;
-    });
+    const slots=slotOrder.map(id=>b.pins.includes(id)
+      ?`<div class="holder">${evidence(id)}</div>`:missionTile(id,b.pins));
     return `<section class="pinboard" aria-label="Дошка доказів">
       <svg class="strings" width="100%" height="100%" aria-hidden="true"></svg>
       ${slots.slice(0,3).join('')}${subjects.map(profile).join('')}${slots.slice(3).join('')}
     </section>`;
   }
   function file(){
-    const doc=find(selected), onBoard=b.pins.includes(selected);
+    const doc=find(selected);
     return `<div class="case-meta">${doc.kind} <time>${date(doc.date)}</time></div>
-      <h2>${doc.title}</h2><small class="case-url">${doc.url}</small>
+      <h2>${doc.title}</h2><button class="link case-url" data-open="${doc.id}">${doc.url} ↗</button>
       <div class="case-text">${doc.body}</div>
-      ${!onBoard?`<button class="primary game-wide" data-add="${selected}">${icon('pin')} Прикріпити до дошки</button>`:
-      `<div class="cord-title"><strong>Куди веде нитка?</strong>${b.links[selected]&&!b.solved?'<button data-game="unlink">Від’єднати</button>':''}</div>
-      <div class="connect">${subjects.map(s=>`<button style="--string:${colors[s]}" data-link="${s}" aria-pressed="${b.links[selected]===s}" ${b.solved?'disabled':''}><i></i>${labels[s]}</button>`).join('')}</div>`}
+      <div class="cord-title"><strong>Куди веде нитка?</strong>${b.links[selected]&&!b.solved?'<button data-game="unlink">Від’єднати</button>':''}</div>
+      <div class="connect">${subjects.map(s=>`<button style="--string:${colors[s]}" data-link="${s}" aria-pressed="${b.links[selected]===s}" ${b.solved?'disabled':''}><i></i>${labels[s]}</button>`).join('')}</div>
       <div class="keywords"><strong>Шукати в архіві</strong>${leads[selected].map(lead=>`<button data-lead="${lead}">${icon('search')} ${lead}</button>`).join('')}</div>
       ${b.solved?'':b.hints.includes(selected)?`<aside>${hints[selected]}</aside>`:'<button class="link reveal" data-game="hint">Взяти підказку</button>'}`;
   }
   function archive(){
-    const {results,error}=query?search(documents,query):{results:[],error:''};
-    const keys=Array.from(new Set(b.pins.flatMap(id=>leads[id])));
-    return `<form id="archive-search"><input id="clue" aria-label="Пошук в архіві" placeholder="Слово або код документа" value="${esc(query)}" maxlength="120">
+    return `<form id="archive-search"><input id="clue" aria-label="Пошук у теці" placeholder="Слово, назва або код" maxlength="120">
       <button class="primary" aria-label="Шукати">${icon('search')}</button></form>
-      <div class="keywords">${keys.map(key=>`<button data-lead="${key}">${key}</button>`).join('')}</div>
-      <p class="case-meta">${query?'Знайдено · '+results.length:'Зачіпки з твоїх матеріалів'}</p>
-      ${!results.length?`<p>${esc(error||'Спробуй точну назву зупинки, номер маршруту або код зі звороту документа.')}</p>`:''}
-      ${results.map(doc=>`<button class="archive-match" data-read="${doc.id}"><span><small>${doc.kind} · ${date(doc.date)}</small>
-        <strong>${doc.title}</strong></span>${icon(b.pins.includes(doc.id)?'pin':'arrow')}</button>`).join('')}`;
+      <button class="game-wide" data-game="explore">${icon('file')} Відкрити теку · ${pages.length}</button>
+      <p class="case-meta">На дошці · ${b.pins.length}</p>
+      ${b.pins.map(id=>`<button class="archive-match" data-open="${id}"><span><small>${find(id).kind} · ${date(find(id).date)}</small><strong>${find(id).title}</strong></span>${icon('arrow')}</button>`).join('')}`;
   }
   function verdict(){
     if(b.solved)return `<div class="closed-case"><div class="seal">Справу закрито</div>
@@ -89,7 +85,7 @@ export function playBoard(container:HTMLElement,p:Progress,save:(later?:boolean)
       <div class="case-tabs">${Object.entries(tabs).map(([key,label])=>`<button data-tab="${key}" aria-pressed="${tab===key}">${label}</button>`).join('')}</div>
       <div class="case-inside">
       <div role="status">${notice?`<aside>${esc(notice)}</aside>`:''}</div>
-      ${resetting?`<aside>Очистити докази, нитки й записи цієї гри? Рекорд залишиться.<div class="tools"><button data-game="reset">Так, спочатку</button><button data-game="cancel">Скасувати</button></div></aside>`:''}
+      ${resetting?`<aside>Очистити докази, нитки, зіставлення й записи цієї гри? Рекорд залишиться.<div class="tools"><button data-game="reset">Так, спочатку</button><button data-game="cancel">Скасувати</button></div></aside>`:''}
       ${tab==='archive'?archive():tab==='verdict'?verdict():tab==='memo'?memo:file()}</div>
       ${!b.solved&&tab!=='verdict'&&b.pins.length===documents.length&&!missingLink(b)?'<button class="primary finish-game" data-tab="verdict">Дати висновок</button>':''}
       <div class="case-bottom"><small title="Зірка за розв’язання, ще дві — без підказок і з першої спроби">${stars(score(b))} ${b.solved?'Розкрито':'Рейтинг'}</small>
@@ -103,11 +99,11 @@ export function playBoard(container:HTMLElement,p:Progress,save:(later?:boolean)
     container.innerHTML=`<div class="case-intro"><div>
       <div class="kicker">Лиманськ &nbsp; / &nbsp; Вигадана справа № 01</div>
       <h1>Дві Марти</h1>
-      <p>Дві Марти Коваль працювали над схемою Т7. Хтось виклав макет до друку. З’ясуй, хто що зробив і чи є докази витоку з боку однієї з них.</p>
-      </div><div class="case-counts"><span>${icon('pin')} Докази <b>${b.pins.length} / ${total}</b></span>
+      <p>У «Гомоні» пишуть про витік схеми Т7. Досліди профілі, сайти й файли. Що тут справді можна довести?</p>
+      </div><div class="case-counts"><button class="primary" data-game="explore">${icon("file")} Тека справи · ${pages.length}</button><span>${icon('pin')} Докази <b>${b.pins.length} / ${total}</b></span>
       <span><i>⌁</i> Нитки <b>${links} / ${total}</b></span></div></div>
       <div class="game-layout"><div class="board-col">${canvas()}
-      <div class="board-footer"><span>${b.solved?'Можеш ще раз прочитати будь-який доказ.':'Тягни нитку від кнопки на картці або вибери зв’язок у вкладці «Доказ». Пересувай картки за ⠿.'}</span>
+      <div class="board-footer"><span>${b.solved?'Можеш ще раз прочитати будь-який доказ.':'Тягни нитку від кнопки на картці до портрета. Пересувай картки за ⠿.'}</span>
       <button data-game="tidy">Вирівняти картки</button></div>
       </div>${panel()}</div>`;
     observer.observe($('.pinboard'));
@@ -144,20 +140,24 @@ export function playBoard(container:HTMLElement,p:Progress,save:(later?:boolean)
     if(b.solved)return;
     b.links[id]=to;selected=id;tab='file';save();
   }
-  function lookUp(q:string){
-    query=q.trim().replace(/^[tт]7$/i,'Т7').replace(/^b-42$/i,'В-42');
-    tab='archive';notice='';
+  function investigate(id='',query='',page=''){
+    workshop.open(b,id,save,earned=>{
+      if(earned){
+        selected=earned;tab='file';notice='Матеріал додано. Проведи нитку до портрета або до «Не доведено».';
+      }
+      render();
+      const target=earned?`[data-card="${earned}"] [data-read]`:id?`[data-play="${id}"]`:'[data-game="explore"]';
+      $(target).focus({preventScroll:true});
+    },query,page);
   }
   function action(el:HTMLElement){
     const a=el.dataset;
     notice='';resetting=false;
+    if(a.play&&canPlay(b.pins,a.play))return investigate(a.play);
+    if(a.lead||a.open||a.game==='explore')return investigate('',a.lead,a.open);
     if(a.tab)tab=a.tab as typeof tab;
     else if(a.read||a.thread||a.drag){selected=(a.read||a.thread||a.drag)!;tab='file';}
-    else if(a.lead)lookUp(a.lead);
-    else if(a.add){
-      if(!b.pins.includes(a.add)){b.pins.push(a.add);save();}
-      selected=a.add;tab='file';
-    }else if(a.link||a.person){
+    else if(a.link||a.person){
       if(!b.pins.includes(selected))notice='Спершу прикріпи матеріал до дошки.';
       else if(!b.solved)connect(selected,(a.link||a.person) as Subject);
     }else switch(a.game){
@@ -166,10 +166,10 @@ export function playBoard(container:HTMLElement,p:Progress,save:(later?:boolean)
       case 'restart':resetting=true;break;
       case 'cancel':break;
       case 'reset':
-        b=p.board=newBoard(b.best);tab='file';selected=b.pins[0];query='';decisions.length=0;save();break;
+        b=p.board=newBoard(b.best);tab='file';selected=b.pins[0];decisions.length=0;save();break;
       case 'resume':{
         const open=missingLink(b);
-        if(open){tab='file';selected=open;}else lookUp('');
+        if(open){tab='file';selected=open;}else return investigate();
         break;
       }
       case 'submit':{
@@ -197,7 +197,7 @@ export function playBoard(container:HTMLElement,p:Progress,save:(later?:boolean)
     if(el.dataset.claim!==undefined)decisions[+el.dataset.claim]=el.value as Subject;
   };
   container.onsubmit=e=>{
-    e.preventDefault();lookUp($<HTMLInputElement>('#clue').value);render();
+    e.preventDefault();investigate('',$<HTMLInputElement>('#clue').value);
   };
   container.onpointerdown=e=>{
     if(e.button!==0||!e.isPrimary)return;
@@ -234,5 +234,5 @@ export function playBoard(container:HTMLElement,p:Progress,save:(later?:boolean)
   };
   container.onpointercancel=()=>{if(drag){drag=undefined;render();}};
   render();
-  return ()=>observer.disconnect();
+  return ()=>{observer.disconnect();workshop.close();};
 }

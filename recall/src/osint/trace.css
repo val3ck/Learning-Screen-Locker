@@ -1,0 +1,29 @@
+.field-ticket .trace-key{width:100%;margin:11px 0 4px;border:1px solid #ebf5d552;background:#10292740;color:#fffaf1;padding:10px 12px;gap:7px;display:flex;align-items:center;justify-content:start;flex-wrap:wrap;font-size:14px}
+.field-ticket .trace-key b{margin-left:auto;font:600 13px Consolas,monospace;color:var(--accent)}
+.field-ticket .trace-key:hover,.field-ticket .trace-key[data-solved=true]{background:#10292788}
+.field-ticket .trace-key:focus-visible{outline-color:white}
+.field-dialog.trace-dialog{width:min(770px,97vw)}
+.trace-dialog .trace-answer{display:block;margin-bottom:0}
+.trace-dialog .trace-answer[hidden]{display:none}
+.trace-dialog svg,.field-ticket .trace-key svg{width:17px;height:17px;flex:0 0 17px}
+.trace-dialog .trace-command code{padding:0;min-width:0}
+.trace-dialog .trace-guide summary{overflow-wrap:anywhere}
+.trace-dialog .field-work{padding:22px 25px}
+.trace-files,.trace-actions,.trace-answer>div,.trace-command{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.trace-files{margin:13px 0 19px}
+.trace-files code{display:inline-flex;align-items:center;gap:5px;background:#f0efe6;color:#495044;border:1px solid #dfdfd4;padding:5px 8px;border-radius:6px;font:14px Consolas,monospace}
+.trace-actions b{font:700 15px Consolas,monospace;margin-right:6px}
+.trace-dialog .trace-note,.trace-dialog small:not(.field-header small){font-size:13px;line-height:1.45;color:#50675b}
+.trace-note{margin:8px 0 16px}
+.trace-guide{background:#edf1e5;border-radius:10px;padding:0 15px;margin:12px 0 19px;font-size:14px;line-height:1.5}
+.trace-guide[open]{padding-bottom:12px}
+.trace-guide summary{padding:11px 0;justify-content:flex-start;font-weight:700}
+.trace-guide p{margin:0 0 8px}
+.trace-command{padding:11px 12px;border-radius:7px;background:#142f29;color:#fff8e6;margin:9px 0}
+.trace-command code{flex:1 1 260px;user-select:all;font:14px/1.45 Consolas,monospace;color:#fff3bd;background:none;white-space:pre-wrap}
+.trace-command button{background:#ffffff10;color:#edf6ea;border-color:#ffffff48;font-size:13px;padding:6px 10px}
+.trace-answer label{display:block;font-weight:650;margin-bottom:6px}
+.trace-answer input{min-width:0;flex:1 1 210px}
+.trace-dialog .field-tip,.trace-dialog .field-end{flex-wrap:wrap}
+.trace-dialog .field-end>div{flex:1 1 320px}
+@media(max-width:540px){.trace-dialog .field-work{padding:14px}.trace-actions button,.trace-answer button{flex:1 1 100%}.trace-dialog .field-header h2{font-size:20px}}

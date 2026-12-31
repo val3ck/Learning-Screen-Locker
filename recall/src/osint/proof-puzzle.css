@@ -1,0 +1,35 @@
+.proof-lab{container-type:inline-size;line-height:1.4;color:#22372f}
+.proof-lab p{margin:0 0 12px}
+.proof-sheet{padding:14px clamp(10px,3cqw,24px) 18px;background:linear-gradient(130deg,#fffdf6,#f8f2df);border:1px solid #d7c9ad;box-shadow:0 4px 0 -1px #e5d9bf,0 8px 15px #653a1010}
+.proof-mast,.proof-foot,.proof-brief{display:flex;align-items:center;gap:10px}
+.proof-mast,.proof-foot{justify-content:space-between}
+.proof-mast{font:700 31px/1.15 Georgia,serif;border-bottom:3px double #375346;padding-bottom:7px}
+.proof-lab small,.proof-mast span{display:block;font:700 12px/1.4 Consolas,monospace;letter-spacing:.04em;color:#655234;text-transform:uppercase}
+.proof-brief{padding:12px 0;font:17px/1.35 Georgia,serif;border-bottom:1px solid #c8bfa6}
+.proof-brief b{background:#235646;padding:6px 8px;border-radius:5px;color:#fffdf1;font:700 17px Consolas,monospace}
+.proof-old{margin:10px 0;color:#655234;font-size:14px}
+.proof-old del{color:#994033;text-decoration-thickness:2px}
+.proof-slots,.proof-tray{display:grid;grid-template-columns:1.2fr 1fr 1.1fr;gap:7px}
+.proof-slots button,.proof-tray button{font:16px/1.2 Georgia,serif;padding:9px 5px;width:100%;height:100%;min-height:43px;border-radius:3px;text-align:center}
+.proof-slots>div{display:grid;grid-template-rows:auto 1fr;gap:5px}
+.proof-lab button:disabled{cursor:default;opacity:.55}
+.proof-slots button{background:#e4eee0;border:1px dashed #91a488}
+.proof-slots button.proof-next{background:#f0f6e9;border-color:#3e7048;color:#265431;opacity:1}
+.proof-slots button[aria-invalid]{background:#ffdfce;border-color:#944433}
+.proof-tray{margin:16px 0}
+.proof-tray button{background:#fffdf4;border-color:#dcd0b2;box-shadow:1px 2px 1px #76542f30}
+.proof-tray button:nth-child(odd){transform:rotate(-1deg)}
+.proof-foot{margin-top:16px;font-size:14px;color:#486055}
+.proof-foot button{flex:none}
+.proof-final{display:block;font:700 18px/1.3 Georgia,serif}
+.proof-foot [data-proof-seal]{color:#13583f;padding:5px 10px;border:3px double;transform:rotate(-3deg);text-transform:uppercase;white-space:nowrap}
+@container(max-width:520px){
+  .proof-mast{font-size:25px}
+  .proof-brief{font-size:15px}
+  .proof-slots{grid-template-columns:1fr;gap:4px}
+  .proof-slots>div{display:flex;align-items:center}
+  .proof-slots small{width:34%;flex:none;font-size:11px}
+  .proof-tray{grid-template-columns:1fr 1fr}
+  .proof-slots button,.proof-tray button{min-height:36px;font-size:15px;padding:5px 3px}
+  .proof-foot{flex-wrap:wrap}
+}

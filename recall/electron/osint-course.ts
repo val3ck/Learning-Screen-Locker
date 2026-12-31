@@ -1,3 +1,5 @@
+import {briefings,checkTrace} from './osint-traces';
+import {openCaseDisk} from './osint-disk';
 import {BrowserWindow,ipcMain} from 'electron';
 import path from 'node:path';
 import {FocusClock} from '../src/core/learning';
@@ -44,7 +46,20 @@ export class OsintCourse {
     this.progress=await this.options.store.read(file,fresh(),v=>validProgress(v,days));
     ipcMain.handle('recall:osint',async(event,action:unknown,value:unknown)=>{
       if(!this.win||event.sender!==this.win.webContents||event.senderFrame!==event.sender.mainFrame)throw Error('Відкрий OSINT Path у Recall.');
-      if(action==='load')return {progress:this.progress,review:this.reviewing};
+      if(action==='disk'){
+        if(value===undefined)return openCaseDisk();
+        const day=days.find(item=>item.id===value);
+        if(!day)throw Error('Невідома справа.');
+        return openCaseDisk(day);
+      }
+      if(action==='trace-folder'||action==='trace-terminal'||action==='trace-check'){
+        const input=value as {day?:unknown;answer?:unknown};
+        const day=days.find(d=>d.id===input?.day);
+        if(!day)throw Error('Невідома справа.');
+        if(action==='trace-check')return checkTrace(day.id,input.answer);
+        return openCaseDisk(day,action==='trace-folder'?'folder':'terminal');
+      }
+      if(action==='load')return {progress:this.progress,review:this.reviewing,briefings};
       if(action==='save'||action==='draft'){
         if(!validProgress(value,days)||JSON.stringify(value).length>600000)throw Error('Перевір розмір нотаток.');
         this.progress=value;

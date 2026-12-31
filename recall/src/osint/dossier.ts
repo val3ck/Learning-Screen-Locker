@@ -3,7 +3,7 @@ import type {Source} from './types';
 export const documents:Source[]=[
   {
     id:'draft',title:'Т7 · Правки до підпису',kind:'Коректура',
-    url:'visnyk.example/proofs/42',date:'2026-09-09',
+    url:'visnyk.example/proofs/42.txt',date:'2026-09-09',
     body:'Аркуш В-42. У тексті під схемою Т7 замість «маршрут закриють» тепер «на зупинці “Маяк” тимчасово не буде посадки». Правки до тексту внесла М. Коваль. Схему додає студія.',
   },
   {

@@ -44,9 +44,21 @@
       "dist/**/*",
       "dist-main/**/*",
       "integration/**/*",
+      "!node_modules/@vscode/ripgrep-win32-x64/**/*",
+      "!node_modules/exiftool-vendored.exe/**/*",
       "package.json"
     ],
     "extraResources": [
+      {
+        "from": "node_modules/exiftool-vendored.exe",
+        "to": "osint-tools/exif",
+        "filter": ["bin/**/*", "LICENSE", "README.md"]
+      },
+      {
+        "from": "node_modules/@vscode/ripgrep-win32-x64",
+        "to": "osint-tools/rg",
+        "filter": ["bin/**/*", "LICENSE", "README.md"]
+      },
       {
         "from": "resources/runtime.json",
         "to": "runtime.json"
@@ -70,5 +82,9 @@
       "signAndEditExecutable": false
     },
     "asar": true
+  },
+  "optionalDependencies": {
+    "@vscode/ripgrep-win32-x64": "1.18.0",
+    "exiftool-vendored.exe": "13.69.0"
   }
 }

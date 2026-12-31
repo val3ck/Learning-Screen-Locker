@@ -1,4 +1,5 @@
 import {documents} from './dossier';
+import {pages} from './press';
 
 export const subjects=['editor','artist','unknown'] as const;
 export type Subject=typeof subjects[number];
@@ -10,6 +11,7 @@ const proof:Record<string,Subject>={
 };
 export type Position=[number,number];
 export type Board={
+  compare?:string[];
   pins:string[]; links:Record<string,Subject>; layout:Record<string,Position>; notes:string;
   hints:string[]; attempts:number; solved:boolean; best:number;
 };
@@ -40,6 +42,9 @@ export function validBoard(value:unknown):value is Board{
   if(!b||!keys(b.pins)||!b.pins.includes('rumor')||!keys(b.hints)||!object(b.layout)||!object(b.links)||
     typeof b.notes!=='string'||b.notes.length>1200||!Number.isSafeInteger(b.attempts)||b.attempts<0||
     typeof b.solved!=='boolean'||!Number.isInteger(b.best)||b.best<0||b.best>3)return false;
+
+  if(b.compare!==undefined&&(!Array.isArray(b.compare)||b.compare.length>2||new Set(b.compare).size!==b.compare.length||
+    !b.compare.every(id=>pages.some(p=>p.id===id))))return false;
   return Object.entries(b.links).every(([id,to])=>b.pins.includes(id)&&subjects.includes(to))&&
     Object.entries(b.layout).every(([id,xy])=>b.pins.includes(id)&&Array.isArray(xy)&&xy.length===2&&xy.every(x=>Number.isFinite(x)&&x>=0&&x<=1))&&
     (!b.solved||(b.best>0&&!inspectBoard(b,verdict).message));
