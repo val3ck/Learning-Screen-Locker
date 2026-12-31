@@ -9,6 +9,7 @@ import { freshProgress, updateLesson, completeLesson } from '../src/lib/progress
 import { mergeProgress, ProgressConflict } from '../src/lib/progress-merge';
 import { nightPlan } from '../src/lib/night-plan';
 import { createCourseBridge } from '../scripts/course-bridge';
+import { activeNodeDraft, nodeChatAttachment, nodeChatFields, NODE_OUTPUT_LIMIT } from '../../shared/node-chat-context';
 import { applyIndependentReview, isCodeAssessment, makeCodeReviewPrompt, readCodeAssessment } from '../../shared/node-code-review';
 
 test('review deducts only grounded defects and scores independently of the number of notes', () => {
@@ -141,6 +142,53 @@ test('the browser tutor uses the chosen OpenCode Go model and keeps the provider
   assert.deepEqual(sent.slice(1).map(row=>new URL(row.url).hostname),['opencode.ai','api.openai.com']);
 });
  
+test('Luna sends only the active editor or the manual snippet, never side-question drafts', () => {
+  const draft = { lesson: 'one', code: 'function current() {}', testOutput: 'test failed' };
+  assert.equal(activeNodeDraft(draft, 'two', 'check'), null);
+  assert.equal(activeNodeDraft(draft, 'one', 'lecture'), null);
+  assert.equal(activeNodeDraft(null, 'one', 'check'), null);
+  const source = activeNodeDraft(draft, 'one', 'check');
+  assert.deepEqual(nodeChatAttachment(source, '', true, false), {code: draft.code, testOutput: draft.testOutput});
+  assert.deepEqual(nodeChatAttachment(activeNodeDraft(draft, 'one', 'practice'), '', true, false),
+    {code: draft.code, testOutput: undefined});
+  assert.deepEqual(nodeChatAttachment(source, 'manual', true, false), {code: 'manual', testOutput: undefined});
+  assert.deepEqual(nodeChatAttachment(source, 'manual', true, true), {code: ''});
+  assert.deepEqual(nodeChatAttachment(source, '', false, false), {code: ''});
+  const masked = nodeChatFields('const apiKey = "private value";', 'Bearer password123\npostgres://me:private@db example-key', ['example-key']);
+  assert.doesNotMatch(JSON.stringify(masked), /private|password123|example-key/);
+  assert.deepEqual(nodeChatFields(masked.code, masked.testOutput), masked);
+  assert.equal(nodeChatFields('', 'x'.repeat(5000)).testOutput?.length, NODE_OUTPUT_LIMIT);
+});
+
+test('Node course bridge forwards current code and visible test output to the provider', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'backend-path-drafts-'));
+  let prompt: { code?: string; testOutput?: string } = {};
+  const bridge = createCourseBridge(process.cwd(), dir, async ({ user }) => {
+    prompt = JSON.parse(user);
+    return { answer: 'Перевір вхідні дані.' };
+  });
+  const server = createServer((req, res) => bridge(req, res, () => res.writeHead(404).end()));
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise<void>(resolve => server.close(() => resolve())));
+  const address = server.address();
+  assert.ok(address && typeof address === 'object');
+  const origin = 'http://127.0.0.1:' + address.port;
+  const ask = (section: string, btw = false, lesson = lessons[0].id) => fetch(origin + '/api/backend-path/chat', {
+    method: 'POST', headers: { origin, 'Content-Type': 'application/json', 'X-Backend-Path': '1' },
+    body: JSON.stringify({ lesson, section, btw, question: 'А зараз?', code: 'x'.repeat(3000) + 'latest',
+      testOutput: 'Failed: password=private' }),
+  });
+  assert.equal((await ask('check')).status, 200);
+  assert.ok(prompt.code?.endsWith('latest'));
+  assert.equal(prompt.testOutput, 'Failed: password=[secret removed]');
+  assert.equal((await ask('practice')).status, 200);
+  assert.equal(prompt.testOutput, undefined);
+  assert.equal((await ask('check', true)).status, 200);
+  assert.equal(prompt.code, undefined);
+  assert.equal(prompt.testOutput, undefined);
+  assert.equal((await ask('check', false, 'unknown-lesson')).status, 400);
+});
+
 test('backend lectures keep the worked example, self-check and current assignment in both Luna contexts', async t => {
   const dir = await mkdtemp(join(tmpdir(), 'backend-path-lecture-'));
   let promptLesson: { lecture: string; task: string } | undefined;

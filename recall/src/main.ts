@@ -7,12 +7,14 @@ import './focus-controls.css';
 import './motion.css';
 import './dashboard.css';
 import './sql-practice.css';
+import {bindSqlGutter} from './sql-editor';
 import {enterPage} from './motion';
 import {solutionView} from './solution-view';
 import {sqlAISettings} from './sql-ai-view';
 import {SQLChatView} from './sql-chat-view';
 import type {Task} from './core/contracts';
-import {visibleBrief,requirements,wantsWordingEdit} from './modules/postgresql/review-session';
+import {learningExample} from './modules/postgresql/learning-examples';
+import {learningExampleEdit,visibleBrief,requirements,wantsWordingEdit} from './modules/postgresql/review-session';
 import {outputSample} from './modules/postgresql/engine';
 import {EnglishScreen} from './modules/english/view';
 import {FolderCoursesView} from './folder-courses-view';
@@ -27,11 +29,11 @@ import {showAssistHighlight} from './assist-overlay';
 const root=document.querySelector<HTMLDivElement>('#app')!;
 let sampling:Promise<ExecutionResult>|undefined;
 
-const sqlChat=new SQLChatView(async(sessionId,taskId,question,btw)=>{
+const sqlChat=new SQLChatView(async(sessionId,taskId,question,btw,history)=>{
   const current=session;
   if(!current||current.id!==sessionId||current.tasks[current.currentIndex]?.id!==taskId)return;
   const index=current.currentIndex, task=current.tasks[index];
-  if(!btw&&wantsWordingEdit(question))return;
+  if(!btw&&(wantsWordingEdit(question)||(task.learning&&learningExampleEdit(question,history)!==undefined)))return;
   current.hintLevels[index]++;
   await persist();
   // Run the reference only in the isolated worker on the public data. This is not a learner attempt.
@@ -42,13 +44,19 @@ const sqlChat=new SQLChatView(async(sessionId,taskId,question,btw)=>{
   }
   if(session?.id!==sessionId||session.tasks[session.currentIndex]?.id!==taskId)return;
   return {...feedback?.output,expected,actual:feedback?.output?.actual??outputSample(feedback?.tables?.at(-1))};
-},async (sessionId,taskId,wording)=>{
+},async (sessionId,taskId,edit)=>{
   if(!session||session.id!==sessionId||page!=='session'||session.paused||session.endedAt||session.pauseUntil!==undefined)return false;
   const task=session.tasks[session.currentIndex];
   if(task.id!==taskId)return false;
-  task.wording=wording;
-  showWording(task);
-  await persist();
+  if(edit.showLearningExample!==undefined){
+    if(!task.learning||!learningExample(task))return false;
+    setLearningExample(task,edit.showLearningExample);
+  }
+  if(edit.wording){
+    task.wording=edit.wording;
+    showWording(task);
+  }
+  if(!await persist())throw Error('Зміну видно у вправі, але не вдалося зберегти її для наступного запуску.');
   return true;
 });
 let boot:Bootstrap,session:SessionRecord|null=null,runner:Runner|null=null,busy=false,ready=false;
@@ -167,7 +175,10 @@ function paintMotionButton(button:HTMLButtonElement, enabled:boolean){
   button.title=enabled?'Вимкнути анімації':'Увімкнути анімації';
   if(!button.firstChild)button.innerHTML=recallIcon('motion')+' Анімації <span class="motion-track" aria-hidden="true"></span>';
 }
+let releaseSqlGutter:(()=>void)|undefined;
 function shell(content:string){
+  releaseSqlGutter?.();
+  releaseSqlGutter=undefined;
   if(page!=='session')sqlChat.unmount();
   document.body.classList.toggle('focus-session',page==='session'&&!!session&&!session.paused||page==='english'&&boot.activeLearningSession?.moduleId==='english'&&boot.activeLearningSession.status==='active');
 
@@ -313,6 +324,19 @@ function showWording(task:Task) {
   if(undo)undo.hidden=!task.wording;
 }
 
+function setLearningExample(task:Task,visible:boolean) {
+  const panel=$('sql-learning-example'),show=$('sql-show-example');
+  if(!task.learning||!panel||!show)return;
+  const example=learningExample(task);
+  if(visible&&example)task.learning.showExample=true;
+  else delete task.learning.showExample;
+  panel.hidden=!task.learning.showExample;
+  panel.querySelector('code')!.textContent=panel.hidden?'':example!;
+  show.hidden=!example||!panel.hidden;
+  show.onclick=()=>{setLearningExample(task,true);void persist();};
+  $('sql-hide-example')!.onclick=()=>{setLearningExample(task,false);void persist();};
+}
+
 function teamReview(current:SessionRecord,task:Task) {
   if(!task.review)return '';
   const history=requirements(current,task);
@@ -343,16 +367,14 @@ function exercise(){
     return;
   }
   const i=session.currentIndex,task=session.tasks[i];
-  shell(`<section class="session-heading"><div><div class="eyebrow">${session.mode==='daily'?'ЩОДЕННЕ ПОВТОРЕННЯ':session.mode==='demo'?'ДЕМОНСТРАЦІЙНА ПРАКТИКА':'ПРАКТИКА У ПОВНОЕКРАННОМУ РЕЖИМІ'}</div><h1>Одна вправа за раз.</h1></div><div class="session-timing"><span class="session-clock" id="session-clock">${time(session.activeMs)} / ${time(sqlDuration(session)*minuteMs)}</span>${button('sql-break','Пауза · '+englishPauseMinutes(boot.settings.englishPauseMinutes)+' хв','secondary',busy||!ready)}</div></section><div class="step-track" style="grid-template-columns:repeat(${session.tasks.length},minmax(0,1fr))">${session.tasks.map((_,index)=>['Розігрів','Освіжити деталі','Поєднати навички'][index]||`Додаткова ${index-2}`).map((name,index)=>`<div class="step ${index===i?'current':''} ${session!.solved[index]?'done':''}"><span>${session!.solved[index]?'✓':String(index+1).padStart(2,'0')}</span>${name}</div>`).join('')}</div><p class="session-plan">Три основні вправи. Якщо впораєшся швидше ніж за ${Math.min(boot.settings.minPracticeMinutes,sqlDuration(session))} хв — додамо до двох вправ: на слабку тему або один новий навчальний крок.</p><p class="focus-reminder">Заверши вправи або збережи й вийди після 15 активних хвилин.</p><section class="exercise-grid"><article class="task-panel recall-block" data-recall-course="postgresql" data-ai-target="prompt"><div class="section-caption">${recallIcon('task')} ВПРАВА ${i+1} ІЗ ${session.tasks.length}</div><h2>${escape(task.review?task.title.split(' · ')[0]+' · Запит команди':task.title)}</h2>${!task.review&&task.selectionReason?`<p class="bonus-note">${escape(task.selectionReason)}</p>`:''}${task.learning?`<aside class="notice learning-step"><strong>Новий навчальний крок · ${escape(task.learning.title)}</strong><p>${escape(task.learning.explanation)}</p><small>Після правильної перевірки ця тема стане доступною для подальшої практики.</small></aside>`:''}${(task.payload as any)?.ai?`<p class="fine-print">AI · ${escape((task.payload as any).ai.model)} · еталон перевірено локально</p>`:''}<p id="sql-task-brief" class="task-brief">${escape(visibleBrief(task))}</p><button id="sql-undo-wording" class="text-button" ${task.wording?'':'hidden'}>Повернути початкове формулювання</button>${teamReview(session,task)}<details class="schema-panel" open><summary>${escape(module().presentation.contextLabel)} · ${task.tables.length} таблиці</summary>${renderTables(task.tables,true)}</details></article><article class="editor-panel"><div class="editor-header"><span><span class="status-dot ${ready?'':'loading'}"></span> ${escape(module().presentation.answerLabel)}</span><span id="engine-status">${ready?module().manifest.title+' готовий':'Завантажуємо рушій…'}</span></div><div class="editor-wrap"><div class="editor-gutter" id="gutter" aria-hidden="true">${session.answers[i].split('\n').map((_,n)=>n+1).join('<br>')}</div><textarea id="answer" wrap="off" spellcheck="false" aria-label="${escape(module().presentation.answerLabel)}" ${busy||session.solved[i]?'readonly':''}>${escape(session.answers[i])}</textarea></div><div class="editor-actions"><span class="key-hint">Ctrl + Enter — запуск</span><div>${button('run','Запустити','secondary',!ready||busy||session.solved[i])}${button('check',busy?'Перевіряємо…':'Перевірити ↗','primary',!ready||busy||session.solved[i])}</div></div><div class="results-panel"><div class="results-heading">РЕЗУЛЬТАТ <span>${feedback?.tables?.reduce((n,t)=>n+t.rows.length,0)||0} рядків</span></div><div id="feedback" class="feedback ${feedback?.status||''}" role="status" data-ai-target="feedback">${feedback?escape(feedback.message):'Подивися на таблиці, сформулюй запит і перевір результат.'}</div><div id="results">${feedback?.tables?renderTables(feedback.tables):'<div class="result-placeholder"><span>⌘</span><p>Тут буде результат твого запиту.</p></div>'}</div></div>${session.solved[i]?`<div class="next-action">${button('next',i===session.tasks.length-1?'Завершити повторення ✓':'Наступна вправа ↗','primary')}<button class="text-button" id="show-solution">Розбір і варіанти</button>${showSolution?`${solutionView(module(),task,availableTopicIds(boot.module),session.answers[i])}`:''}</div>`:''}</article></section><div class="surrender-bar"><p id="surrender-message">${surrenderMessage(session)||''}</p><button id="surrender" class="text-button" ${!canSurrender(session)?'hidden':''}>Зберегти й вийти ↗</button></div>`);
+  shell(`<section class="session-heading"><div><div class="eyebrow">${session.mode==='daily'?'ЩОДЕННЕ ПОВТОРЕННЯ':session.mode==='demo'?'ДЕМОНСТРАЦІЙНА ПРАКТИКА':'ПРАКТИКА У ПОВНОЕКРАННОМУ РЕЖИМІ'}</div><h1>Одна вправа за раз.</h1></div><div class="session-timing"><span class="session-clock" id="session-clock">${time(session.activeMs)} / ${time(sqlDuration(session)*minuteMs)}</span>${button('sql-break','Пауза · '+englishPauseMinutes(boot.settings.englishPauseMinutes)+' хв','secondary',busy||!ready)}</div></section><div class="step-track" style="grid-template-columns:repeat(${session.tasks.length},minmax(0,1fr))">${session.tasks.map((_,index)=>['Розігрів','Освіжити деталі','Поєднати навички'][index]||`Додаткова ${index-2}`).map((name,index)=>`<div class="step ${index===i?'current':''} ${session!.solved[index]?'done':''}"><span>${session!.solved[index]?'✓':String(index+1).padStart(2,'0')}</span>${name}</div>`).join('')}</div><p class="session-plan">Три основні вправи. Якщо впораєшся швидше ніж за ${Math.min(boot.settings.minPracticeMinutes,sqlDuration(session))} хв — додамо до двох вправ: на слабку тему або один новий навчальний крок.</p><p class="focus-reminder">Заверши вправи або збережи й вийди після 15 активних хвилин.</p><section class="exercise-grid"><article class="task-panel recall-block" data-recall-course="postgresql" data-ai-target="prompt"><div class="section-caption">${recallIcon('task')} ВПРАВА ${i+1} ІЗ ${session.tasks.length}</div><h2>${escape(task.review?task.title.split(' · ')[0]+' · Запит команди':task.title)}</h2>${!task.review&&task.selectionReason?`<p class="bonus-note">${escape(task.selectionReason)}</p>`:''}${task.learning?`<aside class="notice learning-step"><strong>Новий навчальний крок · ${escape(task.learning.title)}</strong><p>${escape(task.learning.explanation)}</p><div id="sql-learning-example" hidden><strong>Приклад синтаксису · інша таблиця</strong><pre><code></code></pre><button type="button" class="text-button" id="sql-hide-example">Прибрати приклад</button></div><button type="button" class="text-button" id="sql-show-example" hidden>Показати приклад синтаксису</button><small>Після правильної перевірки ця тема стане доступною для подальшої практики.</small></aside>`:''}${(task.payload as any)?.ai?`<p class="fine-print">AI · ${escape((task.payload as any).ai.model)} · еталон перевірено локально</p>`:''}<p id="sql-task-brief" class="task-brief">${escape(visibleBrief(task))}</p><button id="sql-undo-wording" class="text-button" ${task.wording?'':'hidden'}>Повернути початкове формулювання</button>${teamReview(session,task)}<details class="schema-panel" open><summary>${escape(module().presentation.contextLabel)} · ${task.tables.length} таблиці</summary>${renderTables(task.tables,true)}</details></article><article class="editor-panel"><div class="editor-header"><span><span class="status-dot ${ready?'':'loading'}"></span> ${escape(module().presentation.answerLabel)}</span><span id="engine-status">${ready?module().manifest.title+' готовий':'Завантажуємо рушій…'}</span></div><div class="editor-wrap"><div class="editor-gutter" id="gutter" aria-hidden="true"></div><textarea id="answer" wrap="soft" spellcheck="false" aria-label="${escape(module().presentation.answerLabel)}" ${busy||session.solved[i]?'readonly':''}>${escape(session.answers[i])}</textarea></div><div class="editor-actions"><span class="key-hint">Ctrl + Enter — запуск</span><div>${button('run','Запустити','secondary',!ready||busy||session.solved[i])}${button('check',busy?'Перевіряємо…':'Перевірити ↗','primary',!ready||busy||session.solved[i])}</div></div><div class="results-panel"><div class="results-heading">РЕЗУЛЬТАТ <span>${feedback?.tables?.reduce((n,t)=>n+t.rows.length,0)||0} рядків</span></div><div id="feedback" class="feedback ${feedback?.status||''}" role="status" data-ai-target="feedback">${feedback?escape(feedback.message):'Подивися на таблиці, сформулюй запит і перевір результат.'}</div><div id="results">${feedback?.tables?renderTables(feedback.tables):'<div class="result-placeholder"><span>⌘</span><p>Тут буде результат твого запиту.</p></div>'}</div></div>${session.solved[i]?`<div class="next-action">${button('next',i===session.tasks.length-1?'Завершити повторення ✓':'Наступна вправа ↗','primary')}<button class="text-button" id="show-solution">Розбір і варіанти</button>${showSolution?`${solutionView(module(),task,availableTopicIds(boot.module),session.answers[i])}`:''}</div>`:''}</article></section><div class="surrender-bar"><p id="surrender-message">${surrenderMessage(session)||''}</p><button id="surrender" class="text-button" ${!canSurrender(session)?'hidden':''}>Зберегти й вийти ↗</button></div>`);
   $<HTMLTextAreaElement>('answer')?.setAttribute('data-ai-target','answer');
   $('check')?.setAttribute('data-ai-target','check');
+  if(task.learning)setLearningExample(task,task.learning.showExample===true);
   $('sql-undo-wording')?.addEventListener('click',()=>{delete task.wording;showWording(task);void persist();});
   if(session.moduleId==='postgresql')sqlChat.mount(session.id,task.id,feedback?.message,boot.chatModels?.postgresql);
-  const gutter = $('gutter')!;
-  $<HTMLTextAreaElement>('answer')?.addEventListener('scroll', e => {
-    gutter.scrollTop = (e.currentTarget as HTMLTextAreaElement).scrollTop;
-  });
-  $<HTMLTextAreaElement>('answer')?.addEventListener('input',e=>{session!.answers[i]=(e.target as HTMLTextAreaElement).value.slice(0,100000);void window.recall.sqlDraft(session!.id,i,session!.answers[i]).catch(error=>{notice=String(error);});gutter.innerHTML=session!.answers[i].split('\n').map((_,n)=>n+1).join('<br>');queueSave();});
+  releaseSqlGutter=bindSqlGutter($<HTMLTextAreaElement>('answer')!, $('gutter')!);
+  $<HTMLTextAreaElement>('answer')?.addEventListener('input',e=>{session!.answers[i]=(e.target as HTMLTextAreaElement).value.slice(0,100000);void window.recall.sqlDraft(session!.id,i,session!.answers[i]).catch(error=>{notice=String(error);});queueSave();});
   $('answer')?.addEventListener('keydown',e=>{if(e.key==='Tab'){e.preventDefault();const text=e.target as HTMLTextAreaElement;const pos=text.selectionStart;text.setRangeText('  ',pos,text.selectionEnd,'end');text.dispatchEvent(new Event('input'));}if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();void run(e.shiftKey);}});
   $('run')?.addEventListener('click',()=>void run(false));$('check')?.addEventListener('click',()=>void run(true));
   $('next')?.addEventListener('click',()=>{
@@ -588,7 +610,7 @@ function bindImport(){$('import-progress')?.addEventListener('click',()=>void ac
 async function refresh(){boot=await window.recall.bootstrap();setRecallMotion(boot.settings.interfaceMotion===true);}
 async function action(fn:()=>Promise<void>){try{await fn();}catch(error){notice=String(error);render();}}
 function queueSave(){if(saveTimer)clearTimeout(saveTimer);saveTimer=setTimeout(()=>{saveTimer=null;void persist();},400);}
-async function persist(){if(session&&!session.endedAt){try{await window.recall.saveSession(session);lastSavedAt=Date.now();}catch(error){notice=`Не вдалося зберегти сесію: ${String(error)}`;}}}
+async function persist(){if(session&&!session.endedAt){try{await window.recall.saveSession(session);lastSavedAt=Date.now();return true;}catch(error){notice=`Не вдалося зберегти сесію: ${String(error)}`;}}return false;}
 function tick(active:boolean,clock?:{id:string;activeMs:number;taskElapsedMs:number[]}){
   const now=Date.now();const delta=Math.min(1500,Math.max(0,now-previousTick));previousTick=now;
   if(session?.pauseUntil!==undefined){const label=$('sql-break-clock');if(label)label.textContent=time(Math.max(0,session.pauseUntil-now));return;}

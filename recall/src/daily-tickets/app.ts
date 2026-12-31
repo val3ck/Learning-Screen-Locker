@@ -40,7 +40,8 @@ const getTicket=()=>getProject()?.tickets.find(t=>t.id===view?.state.active?.tic
 const chat=tutorChat(()=>{
   const ticket=getTicket(),report=ticket&&view?.state.results[ticket.id]?.report;
   return {id:ticket?.id??'tickets',text:[getProject()?.repo,ticket?.title,ticket?.description,...ticket?.checks??[],
-    ...report?.rows.map(row=>row.label+' — '+row.detail)??[]].filter(Boolean).join('\n').slice(0,4800)};
+  ].filter(Boolean).join('\n'),work:report?'Остання перевірка тікета (зміни після неї невідомі):\n'+
+    report.rows.map(row=>row.label+' — '+(row.ok?'пройдено':'не пройдено')+' · '+row.detail).join('\n'):undefined};
 },undefined,{rememberScopes:true});
 if(chat){
   luna.innerHTML='<button type="button" class="secondary" data-do="hide-chat">Закрити чат</button>';
@@ -142,7 +143,7 @@ root.addEventListener('click',async event=>{
   const control=(event.target as HTMLElement).closest<HTMLButtonElement>('button[data-do]');
   if(!control||pending)return;
   const action=control.dataset.do!;
-  if(action==='show-chat'||action==='hide-chat'){luna.hidden=action==='hide-chat';return;}
+  if(action==='show-chat'||action==='hide-chat'){luna.hidden=action==='hide-chat';if(!luna.hidden)chat?.refresh();return;}
   let value:unknown=control.dataset.value;
   if(action==='live-take')value=Number(value);
   if(action==='live-pr')value=root.querySelector<HTMLInputElement>('#fork')?.value.trim();
@@ -158,7 +159,7 @@ root.addEventListener('click',async event=>{
     if(action==='live-search')suggestions=response as typeof suggestions;
     if(response&&typeof response==='object'&&'projects' in response)view=response as TicketView;
     if(action==='next-series')suggestions=undefined;
-    if(action==='take'||action==='next-series')chat?.refresh();
+    chat?.refresh();
   }catch(failure){
     error=(failure instanceof Error?failure.message:String(failure)).replace(/^Error invoking remote method .*?: Error: /s,'');
   }finally{

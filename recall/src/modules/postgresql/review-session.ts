@@ -33,6 +33,26 @@ export function wordingParts(task:Task) {
 }
 const quotedChange = /["«“„']([^"»“”]{1,220}?)["»“”']\s*(?:на|→|->|to|with|замість)\s*["«“„']([^"»“”]{1,220}?)["»“”']/iu;
 
+// Only a request to edit the lesson can pin an example. A follow-up such
+// as “поміняй це у вправі” refers to the immediately preceding exchange.
+export function learningExampleEdit(question:string,history:readonly {role:'user'|'assistant';text:string}[]=[]):boolean|undefined {
+  if(quotedChange.test(question)||/(?:не\s+(?:треба\s+)?(?:змін|міня|дода|встав|видал|приб|хов)|do not|don't|у мій запит|в мій запит|у чат|в чат)/iu.test(question))return;
+  if(/(?:як|как|how (?:do i|to))\s+(?:додати|добавить|змінити|прибрати|add|remove)/iu.test(question))return;
+  const example=/(?:^|[^\p{L}])(?:приклад(?!н)|зразок|пример|example)/iu;
+  const lesson=/(?:вправ|завдан|умов|пояснен|навчальн|уро[кц]|карт[цк]|текст|опис|lesson|exercise|explanation)/iu;
+  const insert=/(?:^|[^\p{L}])(?:додай|додати|добав|встав|впиши|прикріпи|допиши|add|include|pin)(?!\p{L})/iu;
+  const edit=/(?:зміни|змінити|поміняй|поміняти|перепиши|відредаг|онови|застосуй|внеси|зроби|change|edit|update|apply)/iu;
+  if(example.test(question)){
+    if(/(?:прибери|видали|сховай|забери|remove|hide)/iu.test(question))return false;
+    if(insert.test(question)||lesson.test(question)&&edit.test(question))return true;
+    return;
+  }
+  if(!lesson.test(question)||!(edit.test(question)||insert.test(question))||!/(?:^|[^\p{L}])(?:це|так|його|цей|сюди|it|this|that)(?!\p{L})/iu.test(question))return;
+  const previous=history.at(-1);
+  const request=previous?.role==='assistant'?history.at(-2):previous;
+  if(example.test(request?.text??'')||example.test(previous?.text??''))return true;
+}
+
 export function wantsWordingEdit(question:string) {
   if(/(?:не\s+(?:треба\s+)?(?:змін|міня|редаг|замін|виправ|перепис|переформул)|do not (?:edit|rewrite|replace))/iu.test(question))return false;
   if(!/(?:переформул|перепиш|перепис|уточни|виправ|відредаг|редагу|поміня|змін|замін|спрости|поправ|rewrite|replace|rephrase)/iu.test(question))return false;

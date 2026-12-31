@@ -5,7 +5,7 @@ import {scoreBadge,scorePattern,scoreTone} from './answer-enhancements';
 import * as Learning from './vendor/learning';
 import type {EnglishReadingStep,EnglishView} from './types';
 import {renderLiveSpeaking} from './live-speaking-view';
-import {topicConnection} from './dialogue';
+import {creditedSpeaking,topicConnection} from './dialogue';
 import {answerCorrections,renderCheckedText} from './correction-highlights';
 const e=(v:unknown)=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
 const button=(action:string,text:string,attrs='')=>`<button class="button secondary" data-en-action="${action}" ${attrs}>${text}</button>`;
@@ -46,6 +46,10 @@ function referencePanel(reference:any,label?:string){
 }
 function answerName(v:EnglishView,key:string){const index=Number(key.split('-')[1]);if(key.startsWith('review-'))return (v.attempt as any)?.reviews?.[index]?.answerLabel||'Review answer '+(index+1);if(key.startsWith('vocab-')&&Number.isInteger(index))return 'Sentence with “'+(v.lesson?.vocabulary?.[index]?.en||'lesson word')+'”';if(key.startsWith('reading-')&&Number.isInteger(index))return 'Reading task '+(index+1);if(key.startsWith('listening-')&&Number.isInteger(index))return 'Listening task '+(index+1);if(key.startsWith('grammar-')&&Number.isInteger(index))return 'Grammar sentence '+(index+1);return ({retell:'Your summary',monologue:'Your first explanation',retry:'Your improved explanation',writing:'Your message'} as Record<string,string>)[key]||key;}
 function checkSummary(v:EnglishView,a:any,edited:(row:any)=>boolean,count:number,stale:boolean){
+  const run=v.run;
+  const canGoNext=!stale&&a.passed&&count>0&&count===a.answers.length&&v.canAdvance&&!v.readonly&&
+    v.attempt&&v.lesson.blocks[v.attempt.blockIndex]?.id===a.area&&run?.status==='active'&&!run.endedAt&&
+    run.payload.phase==='lesson'&&run.payload.pauseUntil===undefined&&run.payload.overtimeBlock===undefined;
   const date=new Date(a.checkedAt);
   const time=Number.isFinite(date.getTime())?date.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}):'';
   const rows=a.answers.map((row:any,index:number)=>{
@@ -55,7 +59,10 @@ function checkSummary(v:EnglishView,a:any,edited:(row:any)=>boolean,count:number
       <span>${a.answers.length>1?'#'+(index+1):'Feedback'}</span><b>${e(row.score)}/100</b><small>${state}</small></button>`;
   }).join('');
   return `<section class="en-ai-report en-check-report">
-    <h3>${a.taskRevision!==v.attempt?.taskRevisions?.[a.area]?'Task updated · check again':stale?'Draft changed · check again':a.passed?'Ready for the next block':count+' of '+a.answers.length+' answers passed'}</h3>
+    <div class="en-check-heading">
+      <h3>${a.taskRevision!==v.attempt?.taskRevisions?.[a.area]?'Task updated · check again':stale?'Draft changed · check again':canGoNext?count+'/'+a.answers.length+' passed':a.passed?'Ready for the next block':count+' of '+a.answers.length+' answers passed'}</h3>
+      ${canGoNext?'<button type="button" class="button primary en-check-next" data-en-action="advance">Next block →</button>':''}
+    </div>
     <div class="en-check-summary"><strong>${e(a.score)}<small> / 100</small></strong>
       <div>Last block average${time?' · '+e(time):''}
       ${typeof a.previousScore==='number'?'<span>Previous average '+e(a.previousScore)+'/100</span>':''}
@@ -187,7 +194,7 @@ export function renderAIBlock(v:EnglishView,recordingKey:string){const s=v.attem
  }
  if(area==='speaking')return renderLiveSpeaking(v,recordingKey);
  if(area==='writing'){const b=Learning.writingBrief(l);html=b?.version===2?writingCard(v,b):'<h3>Layer 5 · Practical Implementation &amp; Workflow in English</h3>'+(b?'<p>'+e(b.task)+'</p><div class="en-writing-brief"><strong>'+e(b.layerTitle||'Practical engineering workflow & commands')+'</strong><p>'+e(b.situation)+'</p>'+(b.proposal?'<strong>Practical approach / commands to describe</strong><p>'+e(b.proposal)+'</p>':'')+((l as any).progressionStage>=2&&b.alternative?'<strong>Alternative to compare</strong><p>'+e(b.alternative)+'</p>':'')+'<p><em>'+e(b.purpose)+'</em></p></div><strong>Include these points in your explanation:</strong><ol>'+b.requirements.map((q:string)=>'<li>'+e(q)+'</li>').join('')+'</ol>':'<p>'+e(l.writing.prompt)+'</p>')+framesBox('Writing patterns',l.writing.frames,'Use these patterns to connect the steps in your explanation.')+'<p>Suggested length: '+e(l.writing.targetWords)+' words. Write in your own words.</p>'+answer(v,'writing','Your practical explanation to '+(b?.recipient||'the team'));}
- if(area==='summary'){const reports=Object.values(s.aiAssessments||{}) as any[];return '<h3>Your lesson review</h3>'+(s.liveSpeaking?.status==='ready'?'<p>✓ Speaking goal reached · '+e(s.liveSpeaking.feedback)+'</p>':s.liveSpeaking?.status==='wrapped'?'<p>✓ Speaking completed with feedback · '+e(s.liveSpeaking.feedback)+'</p>':'')+reports.filter(a=>a.taskRevision===s.taskRevisions?.[a.area]&&(a.area!=='speaking'||!s.liveSpeaking)).map(a=>`<p>${e(a.area)}: ${a.score}/100 · ${a.passed?'requirements met':'revision needed'}</p>`).join('')+'<p>AI grades are estimates of this work. Review the individual feedback; there is no automatic CEFR certification.</p>'+reports.map(a=>blockLearning(v,a.area)).join('')+coachingTools(v);}
+ if(area==='summary'){const dialogue=creditedSpeaking(s);const reports=Object.values(s.aiAssessments||{}) as any[];return '<h3>Your lesson review</h3>'+(dialogue?.status==='ready'?'<p>✓ Speaking goal reached · '+e(dialogue.feedback)+'</p>':dialogue?.status==='wrapped'?'<p>✓ Speaking completed with feedback · '+e(dialogue.feedback)+'</p>':'')+reports.filter(a=>a.taskRevision===s.taskRevisions?.[a.area]&&(a.area!=='speaking'||!dialogue)).map(a=>`<p>${e(a.area)}: ${a.score}/100 · ${a.passed?'requirements met':'revision needed'}</p>`).join('')+'<p>AI grades are estimates of this work. Review the individual feedback; there is no automatic CEFR certification.</p>'+reports.map(a=>blockLearning(v,a.area)).join('')+coachingTools(v);}
  const graded=['review','vocabulary','reading','listening','grammar','speaking','writing'].includes(area)&&
    (area!=='grammar'||l.grammar.exercises.some(q=>q.openPrompt));
  return html+(graded?`<section class="en-section-results"><p class="en-pass-rule">${area==='listening'&&l.listening.version===2?'Each detail needs at least 50/100 and task fulfilment 3/4.':'Every answer needs at least 50/100 and task fulfilment 3/4.'}</p>${button('ai-grade','Check new or edited answers',`data-area="${area}"`)}${assessment(v,area,true)}</section>`:'')+blockLearning(v,area);

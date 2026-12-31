@@ -347,14 +347,14 @@ function mount(){
       root.style.cssText='flex-shrink:0;margin-top:6px';form.hidden=!ready||interpreting();
     }
   }
-  const editor=(el:unknown):el is HTMLTextAreaElement=>el instanceof HTMLTextAreaElement&&!el.closest('.sql-chat-widget,[role=dialog],#recall-live');
+  const editor=(el:unknown):el is HTMLTextAreaElement=>el instanceof HTMLTextAreaElement&&!el.closest('.sql-chat-widget,.node-chat-widget,.tutor-luna,.notes-label,[role=dialog],#recall-live');
   function current(){
     const el=field?.isConnected?field:document.querySelector<HTMLTextAreaElement>('textarea[data-en-answer],textarea[data-ai-target],textarea#sql');
     if(field!==el){point=undefined;field=el??undefined}
     return el;
   }
   function context():LiveContext{
-    const el=current(),answer=el?.value??'',key=el?.dataset.enAnswer??el?.dataset.aiTarget??el?.id??'';
+    const el=current(),answer=el?.value??'',key=el?.matches('textarea#answer[data-ai-target="answer"]')?'sql':el?.dataset.enAnswer??el?.dataset.aiTarget??el?.id??'';
     const card=el?.closest('.en-prompt-card,.en-reading-question,article');
     const task=[card?.querySelector('h3, label')?.textContent,card?.querySelector('h3 + p')?.textContent,card?.querySelector('.en-writing-brief')?.textContent,card?.querySelector('.en-writing-brief + strong + ol')?.textContent].filter(Boolean).join(' ').slice(0,1800);
     const scope=(document.querySelector('h1')?.textContent??'')+'|'+(document.querySelector('.en-route .current')?.textContent??location.pathname);

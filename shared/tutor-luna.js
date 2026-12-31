@@ -1,6 +1,25 @@
-const api = window.recallTutorChat;
+// Keep the cursor (or the beginning and end) visible when a long field exceeds the context budget.
+export function tutorExcerpt(value, limit, cursor) {
+  const text = String(value ?? '');
+  if (text.length <= limit) return text;
+  const gap = '\n[… omitted …]\n';
+  if (limit <= gap.length * 2) return '';
+  if (Number.isFinite(cursor)) {
+    const size = limit - 2 * gap.length;
+    const start = Math.max(0, Math.min(text.length - size, Math.floor(cursor - size / 2)));
+    return (start ? gap : '') + text.slice(start, start + size) + (start + size < text.length ? gap : '');
+  }
+  const head = Math.floor((limit - gap.length) / 2);
+  return text.slice(0, head) + gap + text.slice(head + gap.length - limit);
+}
+
+export function tutorPayload(current, includeWork) {
+  const work = includeWork && current.work ? tutorExcerpt(current.work, 3700) + '\n' : '';
+  return work + tutorExcerpt(current.text, 5000 - work.length);
+}
 
 export function tutorChat(context, onName, {rememberScopes=false}={}) {
+  const api = window.recallTutorChat;
   if (!api) return null;
 
   const root = document.createElement('section');
@@ -12,6 +31,7 @@ export function tutorChat(context, onName, {rememberScopes=false}={}) {
     <aside class="tutor-luna-side" aria-label="Побічне запитання" hidden></aside>
     <form>
       <label>Твоє запитання<textarea rows="3" maxlength="1400" placeholder="Що робить ця команда?"></textarea></label>
+      <label data-work-option hidden><input type="checkbox" checked> Додати поточний текст і результат із вправи</label>
       <div class="tutor-luna-actions">
         <button type="button" data-chat="btw">/btw</button>
         <label>Контекст <select aria-label="Кількість повідомлень у контексті"></select></label>
@@ -24,6 +44,8 @@ export function tutorChat(context, onName, {rememberScopes=false}={}) {
 
   const form = root.querySelector('form');
   const input = form.querySelector('textarea');
+  const workOption = form.querySelector('[data-work-option]');
+  const attach = workOption.querySelector('input');
   const limit = form.querySelector('select');
   const concise = form.querySelector('[data-chat="minimal"]');
   const clear = form.querySelector('[data-chat="clear"]');
@@ -119,6 +141,7 @@ export function tutorChat(context, onName, {rememberScopes=false}={}) {
   input.addEventListener('input',()=>{conversation.draft=input.value;});
   function refresh() {
     const current = context();
+    workOption.hidden = !current.work;
     if(scope!==current.id){
       scope=current.id;
       conversation=rememberScopes?(scopes.get(scope)??fresh()):fresh();
@@ -144,7 +167,7 @@ export function tutorChat(context, onName, {rememberScopes=false}={}) {
     sent.status='Чекаємо на відповідь…';
     status.textContent=sent.status;
     try {
-      const reply = await api.ask({question,context:current.text.slice(0,5000),
+      const reply = await api.ask({question,context:tutorPayload(current, attach.checked && !isBtw),
         luna:{...prefs,history:isBtw?[]:sent.messages.slice(1-prefs.limit).map(({role,text})=>({role,text:text.slice(0,450)}))}});
       sent.identity=reply.identity??configured;
       if(isBtw)sent.sideReply={question,reply};

@@ -1,4 +1,4 @@
-import type {EnglishLesson} from './types';
+import type {EnglishAttempt,EnglishLesson} from './types';
 
 export const LUNA_CONTEXT_LIMIT = 5;
 export const LUNA_INPUT_LIMIT = 1200;
@@ -76,7 +76,11 @@ export function canWrapSpeaking(state?:SpeakingDialogue):state is SpeakingDialog
   return !!state&&!speakingDone(state)&&(state.answerReplies??state.turn)>=SPEAKING_FINISH_AVAILABLE;
 }
 
-export function dialogueKey(state?: SpeakingDialogue) { return `live-speaking-${state?.turn ?? 0}`; }
+export function creditedSpeaking(attempt:Pick<EnglishAttempt,'liveSpeaking'|'completedSpeaking'>) {
+  return speakingDone(attempt.liveSpeaking)?attempt.liveSpeaking:attempt.completedSpeaking??attempt.liveSpeaking;
+}
+
+export function dialogueKey(state?: SpeakingDialogue,offset=0) { return `live-speaking-${offset+(state?.turn??0)}`; }
 export function speakingQuestion(lesson:EnglishLesson,state?:SpeakingDialogue) {
   return state?.currentQuestion||state?.messages.at(-1)?.text||speakingBrief(lesson).opening;
 }

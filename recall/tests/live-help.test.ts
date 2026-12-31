@@ -106,6 +106,13 @@ test('Live handles partial transcripts, ignores late events, classifies quota an
 });
 
 import {editRequested,quickCheck,watchRequest,livePrompt} from '../src/core/live-help';
+test('Live keeps the pointed word inside a long draft or includes its latest ending',()=>{
+  const answer='x'.repeat(5700)+' target '+'y'.repeat(6100)+' final-edit';
+  const point={word:'target',offset:answer.indexOf('target')};
+  assert.match(livePrompt({...ctx,answer,point},'Why?'),/⟦target⟧/);
+  assert.match(livePrompt({...ctx,answer},'Why?'),/final-edit/);
+});
+
 test('Live respects selection and opt-in requests without mixing in a draft',()=>{
   const payload=livePrompt({...ctx,selection:'Share the result',answer:'solutions was'},'Поясни');
   assert.match(payload,/Share the result/);assert.doesNotMatch(payload,/solutions was/);

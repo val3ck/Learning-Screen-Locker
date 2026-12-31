@@ -6,7 +6,7 @@ import * as EngineModule from './vendor/engine';
 import * as Course from './vendor/course';
 import * as Learning from './vendor/learning';
 import {PRACTICE_VERSION,practiceTask,practiceMessage} from './practice';
-import {canWrapSpeaking,isSpeakingDialogue,speakingBrief,speakingQuestion,speakingDone,type SpeakingDialogue} from './dialogue';
+import {canWrapSpeaking,creditedSpeaking,dialogueKey,isSpeakingDialogue,speakingBrief,speakingQuestion,speakingDone,type SpeakingDialogue} from './dialogue';
 import {kyivDayKey} from '../../core/calendar';
 import {envelopeValid,type LearningAction,type LearningController,type LearningEnvelope,type LearningOutcome,type ActivityState} from '../../core/learning';
 import type {EnglishDocument,EnglishCourseState,EnglishDay,EnglishRunPayload,EnglishView,EnglishAttempt,EnglishPractice,EnglishChoice,EnglishLanguageReport,EnglishLesson} from './types';
@@ -26,7 +26,14 @@ export function validateEnglishDocument(value:unknown):EnglishDocument {
   }
   if(d.primaryAttemptId!==undefined&&!d.parkedAttempts?.some(a=>a.id===d.primaryAttemptId))throw Error('Invalid English lesson bookmark.');
   for(const attempt of [d.course.activeSession,...d.course.sessions,...d.parkedAttempts??[]]){
-    if(attempt?.liveSpeaking!==undefined&&(!isSpeakingDialogue(attempt.liveSpeaking)||!!attempt.liveSpeaking.pilot!==!!attempt.lesson.connectedPilot))throw Error('Invalid saved conversation.');
+    if(!attempt)continue;
+    for(const dialogue of [attempt.liveSpeaking,attempt.completedSpeaking]){
+      if(dialogue!==undefined&&(!isSpeakingDialogue(dialogue)||!!dialogue.pilot!==!!attempt.lesson.connectedPilot))throw Error('Invalid saved conversation.');
+    }
+    const {completedSpeaking,speakingTurnOffset:offset}=attempt;
+    if(completedSpeaking!==undefined||offset!==undefined){
+      if(!completedSpeaking||!speakingDone(completedSpeaking)||offset===undefined||!Number.isSafeInteger(offset)||offset<=completedSpeaking.turn)throw Error('Invalid Speaking retry.');
+    }
   }
   for(const [day,item] of Object.entries(d.days))if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!item||!Number.isFinite(item.activeMs)||item.activeMs<0||item.activeMs>120*minuteMs||item.targetMinutes!==undefined&&!validDuration('english',item.targetMinutes)||['dismissed','fulfilled','learningComplete'].some(k=>typeof item[k as keyof EnglishDay]!=='boolean'))throw new Error('Invalid daily English progress.');
   for(const run of d.runs)if(!envelopeValid(run)||run.moduleId!=='english'||!run.payload||!['lesson','break','reinforcement'].includes(run.payload.phase)||!Number.isFinite(run.payload.breakRemainingMs)||run.payload.breakRemainingMs<0||run.payload.breakRemainingMs>300000||!Number.isInteger(run.payload.practiceIndex)||run.payload.practiceIndex<0)throw new Error('Invalid English session.');
@@ -79,7 +86,7 @@ export class EnglishController implements LearningController {
     if(checked?.role==='user'&&review&&grading?.source==='ai'){
       const brief=speakingBrief(attempt.lesson);
       this.engine.recordGrade({attemptId:attempt.id,lesson:attempt.lesson,lessonId:attempt.lessonId,block:'speaking',
-        taskId:`live-speaking-${next.turn}`,task:previousQuestion,context:{facts:brief.facts,goal:brief.goal,question:previousQuestion},
+        taskId:dialogueKey(next,attempt.speakingTurnOffset),task:previousQuestion,context:{facts:brief.facts,goal:brief.goal,question:previousQuestion},
         checkedAnswer:checked.text,source:'ai',criterion:'speaking-reply-relevance-clarity-language',checkedAt:grading.checkedAt,
         provider:grading.provider,model:grading.model,systemPrompt:grading.systemPrompt,gradingInput:grading.gradingInput,
         result:{correct:null,score:review.score},rubric:review.criteria,
@@ -268,6 +275,15 @@ export class EnglishController implements LearningController {
     if(key.length>150||action.value&&action.value.length>20000)throw new Error('The answer is too long.');
     if(['__proto__','prototype','constructor'].includes(key))throw new Error('Invalid answer key.');
     switch(action.type){
+      case 'restart-speaking':{
+        const previous=s.liveSpeaking;
+        if(s.lesson.blocks[s.blockIndex]?.id!=='speaking'||!previous||!speakingDone(previous)||run.payload.pauseUntil!==undefined||run.payload.overtimeBlock!==undefined)throw Error('Complete the Speaking dialogue before restarting.');
+        // Keep the last completed conversation and reserve fresh keys for drafts, audio and reviews.
+        s.completedSpeaking=previous;
+        s.speakingTurnOffset=(s.speakingTurnOffset??0)+previous.turn+1;
+        delete s.liveSpeaking;
+        break;
+      }
       case 'finish-speaking':{
         if(s.lesson.blocks[s.blockIndex]?.id!=='speaking'||!canWrapSpeaking(s.liveSpeaking))throw Error('Finish a few Speaking replies first.');
         s.liveSpeaking={...s.liveSpeaking,status:'wrapped'};
@@ -466,6 +482,6 @@ export class EnglishController implements LearningController {
     const run=this.snapshot(),attempt=this.current(),lesson=attempt?.lesson||Course.getLesson(run?.payload.lessonId)||this.document.course.sessions.at(-1)?.lesson||Course.lessons[0];
     const canAdvance=!!attempt&&this.engine.requirements(),canCompleteLesson=this.lessonReady(),blockStatus=lesson.blocks.map((b:any)=>({id:b.id,title:b.title,done:!!attempt&&(b.id==='summary'?canCompleteLesson:!!this.engine.requirements(b.id))})),currentBlock=attempt?lesson.blocks[attempt.blockIndex]?.id:'',advanceBlocker=!attempt?undefined:currentBlock==='summary'?(!canCompleteLesson?'To finish the lesson, complete these sections: '+blockStatus.filter((b:any)=>b.id!=='summary'&&!b.done).map((b:any)=>b.title).join(', ')+'.':undefined):!canAdvance?(currentBlock==='speaking'&&lesson.productionMode==='ai-opinion-v1'?'Continue the conversation until you reach its goal.':currentBlock==='listening'&&!(attempt.listens>=1||attempt.listeningUnavailable)?'Listen to the dialogue once or use the text alternative.':currentBlock==='listening'&&lesson.listening.version===2&&!CoachingLearning.listeningGistPassed(attempt)?'Check your short summary first. Get 3/4 for understanding to open the detail cards.':'Fill in the answers in this section, then select “Check new or edited answers”.'):undefined;
     const progress=this.courseProgress();
-    return {insights:buildEnglishInsights(this.document,this.now(),this.recordedGrades),revision:this.document.revision,targetMs:this.targetMs(),courseVersion:Course.VERSION,lesson,attempt,run,canExtend:this.canExtend(),blockStatus,advanceBlocker,day:clone(this.day()),completedLessons:progress.done,totalLessons:progress.total,familiarWords:this.document.course.familiarWords.length,reviewsDue:Object.values(this.document.course.reviews).filter(r=>!!r.dueDay&&r.dueDay<=kyivDayKey(this.now())).length,readonly,canAdvance,canCompleteLesson,canSurrender:this.canExitEarly(run),canFinish:!!run&&!run.endedAt&&(run.payload.overtimeBlock!==undefined||run.payload.phase==='reinforcement'||!!run.payload.revisit),exitQuestions:this.exitQuestions(),topics:run?.status==='active'&&!run.endedAt?undefined:this.topics(),savedWork:run?.status==='active'&&!run.endedAt?undefined:this.savedAttempts().map(s=>({id:s.id,liveSpeaking:s.liveSpeaking,title:s.lesson.title+(s.advancedByRequestAt&&s.status!=='completed'&&!s.resumedFromArchive?' · skipped at your request, unfinished':''),at:s.endedAt||s.startedAt,tasks:this.savedTasks(s),answers:clone(s.answers),checks:clone(s.languageChecks||{}),assessments:clone((s as any).aiAssessments||{}),coachingPrompt:s.status==='completed'?CoachingLearning.handoffPrompt(s,undefined):undefined})),history:this.document.course.sessions.slice(-20).reverse().map(s=>({id:s.id,title:s.lesson.title,at:s.endedAt||s.startedAt,activeMs:s.activeMs,selfReported:s.attempts.filter(a=>a.selfReported).length,assisted:s.attempts.filter(a=>a.assisted&&!a.selfReported&&!a.ungraded&&a.scope!=='ai').length,independent:s.attempts.filter(a=>a.correct&&!a.assisted&&!a.selfReported&&!a.ungraded).length,listeningUnavailable:!!s.listeningUnavailable}))};
+    return {insights:buildEnglishInsights(this.document,this.now(),this.recordedGrades),revision:this.document.revision,targetMs:this.targetMs(),courseVersion:Course.VERSION,lesson,attempt,run,canExtend:this.canExtend(),blockStatus,advanceBlocker,day:clone(this.day()),completedLessons:progress.done,totalLessons:progress.total,familiarWords:this.document.course.familiarWords.length,reviewsDue:Object.values(this.document.course.reviews).filter(r=>!!r.dueDay&&r.dueDay<=kyivDayKey(this.now())).length,readonly,canAdvance,canCompleteLesson,canSurrender:this.canExitEarly(run),canFinish:!!run&&!run.endedAt&&(run.payload.overtimeBlock!==undefined||run.payload.phase==='reinforcement'||!!run.payload.revisit),exitQuestions:this.exitQuestions(),topics:run?.status==='active'&&!run.endedAt?undefined:this.topics(),savedWork:run?.status==='active'&&!run.endedAt?undefined:this.savedAttempts().map(s=>({id:s.id,liveSpeaking:creditedSpeaking(s),title:s.lesson.title+(s.advancedByRequestAt&&s.status!=='completed'&&!s.resumedFromArchive?' · skipped at your request, unfinished':''),at:s.endedAt||s.startedAt,tasks:this.savedTasks(s),answers:clone(s.answers),checks:clone(s.languageChecks||{}),assessments:clone((s as any).aiAssessments||{}),coachingPrompt:s.status==='completed'?CoachingLearning.handoffPrompt(s,undefined):undefined})),history:this.document.course.sessions.slice(-20).reverse().map(s=>({id:s.id,title:s.lesson.title,at:s.endedAt||s.startedAt,activeMs:s.activeMs,selfReported:s.attempts.filter(a=>a.selfReported).length,assisted:s.attempts.filter(a=>a.assisted&&!a.selfReported&&!a.ungraded&&a.scope!=='ai').length,independent:s.attempts.filter(a=>a.correct&&!a.assisted&&!a.selfReported&&!a.ungraded).length,listeningUnavailable:!!s.listeningUnavailable}))};
   }
 }

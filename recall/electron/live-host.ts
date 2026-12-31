@@ -117,7 +117,7 @@ export class LiveHost{
     setInterval(()=>this.tick(),400).unref();
   }
   private context(c:any):c is LiveContext{
-    return c&&['key','scope','answer','task'].every(k=>typeof c[k]==='string'&&c[k].length<=20000)
+    return c&&['key','scope','answer','task'].every(k=>typeof c[k]==='string'&&c[k].length<=(k==='answer'&&c.key==='sql'?100000:20000))
       &&(!c.lesson||typeof c.lesson==='string'&&c.lesson.length<=1300)
       &&(!c.profile||typeof c.profile==='string'&&c.profile.length<=420)
       &&(!c.selection||typeof c.selection==='string'&&c.selection.length<=1400)

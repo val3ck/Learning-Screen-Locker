@@ -4,6 +4,8 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import '../../shared/tutor-luna.css';
 import type { Step } from './lib/progress';
 import {chatMarkup} from './chat-markup';
+import {activeNodeDraft, nodeChatAttachment, type NodeDraft} from '../../shared/node-chat-context';
+import {NODE_REVIEW_LIMIT} from '../../shared/node-code-review';
 
 export const NODE_CHAT_LIMIT = 5;
 export const NODE_CHAT_QUESTION_LIMIT = 1100;
@@ -71,6 +73,7 @@ export function LunaChat({
   section,
   rememberHistory,
   configuredModel,
+  chatDraft,
   open,
   setOpen,
 }: {
@@ -79,6 +82,7 @@ export function LunaChat({
   section: Step;
   rememberHistory: boolean;
   configuredModel?:string;
+  chatDraft: NodeDraft | null;
   open: boolean;
   setOpen: (open: boolean) => void;
 }) {
@@ -109,7 +113,10 @@ export function LunaChat({
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const launcherRef = useRef<HTMLButtonElement>(null);
 
+  const [attachDraft,setAttachDraft]=useState(true);
   const current = tabs[section];
+  const source=activeNodeDraft(chatDraft,lessonId,section);
+  const manual=!!current.code.trim();
   const messages = history[section];
   const last = messages.at(-1);
   const identity = chatIdentity(current.model ?? (last?.role === 'assistant' ? last.model : undefined) ?? configuredModel, 'Luna');
@@ -149,6 +156,7 @@ export function LunaChat({
       let provider:string|undefined;
       let model = configuredModel;
 
+      const attachment = nodeChatAttachment(source, current.code, attachDraft, btw);
       const payloadQuestion = btw ? `/бтв ${effectiveQuestion}` : effectiveQuestion;
 
       const luna:LunaOptions={...prefs,history:btw?[]:messages.slice(1-prefs.limit).map(message=>
@@ -159,7 +167,7 @@ export function LunaChat({
           lesson: lessonId,
           section,
           question: payloadQuestion,
-          code: current.code,
+          ...attachment,
           btw,
           luna,
         });
@@ -181,7 +189,7 @@ export function LunaChat({
             lesson: lessonId,
             section,
             question: payloadQuestion,
-            code: current.code,
+            ...attachment,
             btw,
             luna,
           }),
@@ -385,12 +393,17 @@ export function LunaChat({
                 }}
               />
 
-              <details className="node-chat-code-details" open={section === 'practice' || undefined}>
-                <summary>Додати фрагмент коду або помилку</summary>
+              {source&&!manual&&!isBtwActive&&<label className="node-chat-source">
+                <input type="checkbox" checked={attachDraft} onChange={e=>setAttachDraft(e.target.checked)} />
+                <span>Додати з перевірки · {[source.code&&'твій код',source.testOutput&&'вивід тесту'].filter(Boolean).join(' і ')}
+                  {source.code.length>NODE_REVIEW_LIMIT&&' (перші '+NODE_REVIEW_LIMIT+' символів коду)'}</span>
+              </label>}
+              <details hidden={isBtwActive} className="node-chat-code-details" open={section === 'practice' || undefined}>
+                <summary>{manual?'До чату додано власний фрагмент':'Додати фрагмент коду або помилку'}</summary>
                 <textarea
                   id="node-chat-code"
                   rows={3}
-                  maxLength={2600}
+                  maxLength={NODE_REVIEW_LIMIT}
                   readOnly={!!pendingQuestion}
                   value={current.code}
                   onChange={e => updateCurrent({ code: e.target.value })}

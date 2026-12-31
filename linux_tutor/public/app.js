@@ -1,3 +1,4 @@
+import {tutorExcerpt} from '/luna-chat.js';
 import {recallIcon,watchRecallMotion} from '/recall-interface/design.mjs';
 watchRecallMotion();
 
@@ -46,16 +47,21 @@ function tutorContext(){
   const step=guideSteps()[position()], lab=workspace();
   const failures=report?.checks?.filter(row=>!row.passed).slice(0,3)
     .map(row=>`${row.name}: очікували ${row.expected}; отримали ${row.actual}`).join('\n');
-  const source=report?.source;
-  return {id:selected,text:[current().title,'Мета вправи: '+current().task,
+  const source=report?.source, draft=drafts.get(selected);
+  const work=[
+    draft!==undefined?'Поточна чернетка команди у Recall:\n'+
+      (tutorExcerpt(draft,source?2050:2600,root.querySelector('#solution')?.selectionStart)||'Порожнє поле.'):'',
+    source&&source!==draft?'Версія останньої перевірки:\n'+tutorExcerpt(source,draft?690:2100):'',
+    source&&source===draft?'Перевірено поточну чернетку.':'',
+    failures?'Остання перевірка:\n'+tutorExcerpt(failures,610):'',
+    report?.technical?tutorExcerpt(report.message,200):'',
+  ].filter(Boolean).join('\n');
+  return {id:selected,work,text:[current().title,'Мета вправи: '+current().task,
     lab?`Підготовлена папка: ${lab.folder}. WSL: ${view.distro}. Користувач WSL: ${lab.user}. Навчальні файли: ${lab.files.join(', ')||'без вхідних файлів'}.`
       :'Курс ще не підтвердив підготовку файлів. Перший крок: натиснути «Підготувати файли» в Recall. Проєктний README.md не є навчальним файлом.',
     `Поточний крок: ${step.title}\n${step.instruction}`,
     step.command?'Команда для поточного кроку: '+step.command:'',
     step.expected?'Що очікувати: '+step.expected:'',
-    failures?.slice(0,1500),report?.technical?report.message:'',
-    source?'Перевірений код:\n'+source.slice(0,1600):'',
-    drafts.get(selected)?'Поточна чернетка команди:\n'+drafts.get(selected).slice(0,800):'',
   ].filter(Boolean).join('\n').slice(0,5000)};
 }
 function syncTutor(){
@@ -246,8 +252,13 @@ function bindLesson(){
   for(const button of root.querySelectorAll('[data-copy]'))button.onclick=()=>void copyCommand(button.dataset.copy);
   const answer=root.querySelector('#solution');
   if(answer){
-    answer.oninput=()=>drafts.set(selected,answer.value);
-    answer.onblur=syncTutor;
+    let timer;
+    answer.oninput=()=>{
+      drafts.set(selected,answer.value);
+      clearTimeout(timer);
+      timer=setTimeout(syncTutor,160);
+    };
+    answer.onblur=()=>{clearTimeout(timer);syncTutor();};
   }
   for(const action of ['test','submit']){
     const button=root.querySelector('#'+action);

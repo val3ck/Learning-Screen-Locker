@@ -88,6 +88,7 @@ async function publish(directory){
   const env={...process.env,RECALL_TEST_EXE:executable};
   delete env.ELECTRON_RUN_AS_NODE;
   await run(['scripts/smoke-desktop.mjs'],env);
+  await run(['scripts/test-sql-learning.mjs'],env);
   await run(['scripts/test-english-reading-ui.mjs'],env);
   await run(['scripts/test-english-checks.mjs'],env);
   await run(['scripts/test-english-case-resume.mjs'],env);

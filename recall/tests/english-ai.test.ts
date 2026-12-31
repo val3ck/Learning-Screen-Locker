@@ -1,8 +1,60 @@
 import {forLunaModel,lunaModel} from '../../shared/luna-chat';
+import Coaching from '../integration/english-coaching.cjs';
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import AI from '../integration/english-ai.cjs';import P from '../integration/english-ai-prompts.cjs';import * as C from '../src/modules/english/vendor/course';import * as L from '../src/modules/english/vendor/learning';import {EnglishController,newEnglishDocument} from '../src/modules/english/controller';
 const fixture=()=>new AI.EnglishAI({statisticsPath:fs.mkdtempSync(path.join(os.tmpdir(),'recall-ai-test-')),env:{}});
 const bundle=()=>P.context((C as any).lessons[0],'writing',[{key:'writing',task:'Explain your own view about project introductions, with a reason.',text:'I prefer to introduce the users first because their needs shape the project.'}]);
 const reply=(b:any,off=false)=>({answers:b.answers.map((a:any)=>({key:a.key,relevance:off?'off_task':'on_task',scores:{task:off?0:3,grammar:3,vocabulary:3,clarity:3,coherence:3},summary:'Your reasoning is clear for this task.',strengths:['A reason is given.'],conclusion:{skill:'maintain',focus:'Закріпи зрозумілу відповідь.',rule:'Збережи головну думку та додай причину за потреби.',example:'This tool helps our team.',practice:'Name one helpful tool.',solution:'Any relevant tool is acceptable.'},corrections:[],nextStep:'Explain one limitation.'}))});
+
+test('Lesson 8 Writing sends the latest draft to the provider even on a brief follow-up, without a stale grade',async()=>{
+  const ai=fixture();
+  ai.save({provider:'openai',key:'mock'});
+  const controller=new EnglishController();
+  controller.start('demo');
+  const s:any=controller.document.course.activeSession!;
+  s.lesson=structuredClone(C.getLesson('daily-008'));
+  s.lessonId=s.lesson.id;
+  s.blockIndex=6;
+  const checked='Greetings team, please run the test.';
+  s.aiAssessments={writing:{snapshot:JSON.stringify([['writing',checked]]),answers:[
+    {key:'writing',score:60,passed:false,scores:{task:2},summary:'Earlier check.',corrections:[]}
+  ]}};
+  const sent:any[]=[];
+  ai.fetch=async(_url:string,options:RequestInit)=>{
+    const request=JSON.parse(String(options.body));
+    sent.push({input:JSON.parse(request.input),system:request.instructions});
+    const response={clarification:'Перевір умову перед оновленням.',hint:'',nextStep:''};
+    return Response.json({status:'completed',output:[{type:'message',content:[{type:'output_text',text:JSON.stringify(response)}]}]});
+  };
+  function context(text:string,minimal=true){
+    controller.dispatch({type:'answer',key:'writing',value:text});
+    const items=L.areaItems(s,'writing').map((item:any)=>({...item,text:s.answers[item.key]}));
+    const b=Coaching.tutorContext(P.context(s.lesson,'writing',items),s,'writing');
+    b.lunaMinimal=minimal;
+    b.conversation=[{role:'assistant',text:'I cannot see your previous message.'}];
+    return b;
+  }
+  const first='The calendar opened with the unlabeled appointment.';
+  const edited=first+'\nSupport, please load it in the test system before switching releases.';
+  const ask='Ну а тепер?';
+  await ai.hint(context(first),ask);
+  await ai.hint(context(edited),ask);
+  await ai.hint(context(edited),ask);
+  assert.deepEqual(sent.map(r=>r.input.coaching.currentDraft),[first,edited]);
+  assert.match(sent[1].system,/latest text in the active field/);
+  assert.equal(sent[1].input.coaching.feedback,undefined);
+  assert.equal(sent[1].input.coaching.lastCheckedDraft,undefined);
+  for(const question of ['Глянь мій текст','Is my message ready?','Ти бачиш, що я написав?']){
+    await ai.hint(context(edited,false),question);
+    assert.equal(sent.at(-1).input.coaching.currentDraft,edited);
+  }
+  const grade=JSON.parse(P.helpPrompt(context(edited),'Чому така оцінка?').user).coaching;
+  assert.equal(grade.currentDraft,edited);
+  assert.equal(grade.lastCheckedDraft,checked);
+  assert.equal(grade.feedback.appliesToCurrentDraft,false);
+  const side=JSON.parse(P.helpPrompt({...context(edited),lunaBtw:true},'Що таке Git?').user);
+  assert.equal(side.coaching.currentDraft,undefined);
+  assert.deepEqual(side.conversation,[]);
+});
 
 test('English Luna receives the selected sentence, keeps points through the cache, and drops ungrounded targets',async()=>{
   const ai=fixture();
@@ -19,6 +71,7 @@ test('English Luna receives the selected sentence, keeps points through the cach
     calls++;
     assert.equal(data.selectedLessonText,'report');
     assert.equal(data.selectionContext,sentence);
+    assert.equal(data.coaching.currentDraft,undefined);
     assert.deepEqual(data.instructions.map((item:any)=>item.key),['grammar-2']);
     assert.match(prompt.system,/IPA/);
     assert.match(prompt.system,/optional point/);
@@ -36,7 +89,7 @@ test('English Luna receives the selected sentence, keeps points through the cach
   const regular={...context,selectionContext:undefined,selectionHelp:false,selectedLessonText:undefined};
   assert.equal(P.validateHint({...response,point:{quote:'saved'}},regular,'Where is the verb?').point.quote,'saved');
   assert.equal(P.validateHint({...response,point:{quote:'My draft'}},regular,'Check my answer').point.quote,'My draft');
-  for(const question of ['Покажи, де тут помилка', 'Highlight my mistake']){
+  for(const question of ['Покажи, де тут помилка', 'Highlight my mistake','І зараз як?']){
     assert.equal(JSON.parse(P.helpPrompt(regular,question).user).coaching.currentDraft,'My draft');
   }
   assert.equal(JSON.parse(P.helpPrompt(regular,'Where is the verb?').user).coaching.currentDraft,undefined);

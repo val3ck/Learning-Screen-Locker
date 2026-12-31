@@ -1,5 +1,5 @@
 import {chatIdentity,paintChatIdentity,lunaSendKey} from '../../shared/luna-chat';
-import {LUNA_MAX,lunaQuestion} from '../../shared/luna-chat';
+import {LUNA_MAX,lunaQuestion,type LunaTurn} from '../../shared/luna-chat';
 import {localLunaPreferences,lunaControls,showLunaBtw} from './luna-controls';
 import {SQL_CHAT_QUESTION_LIMIT, type SQLChatReply, type SQLChatRequest, type SQLComparison} from './core/contracts';
 import './sql-chat.css';
@@ -19,8 +19,8 @@ export class SQLChatView {
   private update:()=>void=()=>{};
 
   constructor(
-    private onSend:(sessionId:string,taskId:string,question:string,btw:boolean)=>Promise<SQLComparison|undefined>,
-    private onWording:(sessionId:string,taskId:string,wording:string)=>Promise<boolean>,
+    private onSend:(sessionId:string,taskId:string,question:string,btw:boolean,history:LunaTurn[])=>Promise<SQLComparison|undefined>,
+    private onEdit:(sessionId:string,taskId:string,edit:SQLChatReply)=>Promise<boolean>,
   ){}
 
   unmount(){
@@ -132,12 +132,13 @@ export class SQLChatView {
     chat.error='';
     this.update();
     try {
-      const output=await this.onSend(request.sessionId,request.taskId,parsed.question,parsed.btw);
-      if(this.conversation!==chat)return;
-      const reply=await window.recall.sqlChat({...request,output,luna:{...this.prefs,history:parsed.btw?[]:chat.messages.slice(1-this.prefs.limit).map(message=>
+      const history:LunaTurn[]=parsed.btw?[]:chat.messages.slice(1-this.prefs.limit).map(message=>
         'question' in message?{role:'user',text:message.question}:{role:'assistant',text:message.answer}
-      )}});
-      if(reply.wording&&!(await this.onWording(request.sessionId,request.taskId,reply.wording))){
+      );
+      const output=await this.onSend(request.sessionId,request.taskId,parsed.question,parsed.btw,history);
+      if(this.conversation!==chat)return;
+      const reply=await window.recall.sqlChat({...request,output,luna:{...this.prefs,history}});
+      if((reply.wording||reply.showLearningExample!==undefined)&&!(await this.onEdit(request.sessionId,request.taskId,reply))){
         throw Error('Вправа вже змінилася. Текст залишився без змін.');
       }
       chat.model=reply.model;

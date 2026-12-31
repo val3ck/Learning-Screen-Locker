@@ -759,7 +759,7 @@ probe|A limited check used to test whether a service has recovered.`.split('\n')
       lesson[area]=updated;
       invalidate(area);
     }
-    if(available('speaking')&&!session.liveSpeaking&&!session.answers?.monologue){
+    if(available('speaking')&&!session.liveSpeaking&&!session.completedSpeaking&&!session.answers?.monologue){
       lesson.speaking=copy(current.speaking);
       for(const key of ['facts','opening','goal'])lesson.connectedPilot[key]=current.connectedPilot[key];
       invalidate('speaking');

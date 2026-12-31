@@ -111,7 +111,7 @@ export function clarificationTopic(question:string){
 
 function started(attempt:EnglishAttempt,area:FutureBlock['area']){
   if((attempt.aiAssessments as Record<string,unknown>|undefined)?.[area])return true;
-  if(area==='speaking')return !!attempt.liveSpeaking||Object.keys(attempt.answers).some(key=>
+  if(area==='speaking')return !!attempt.liveSpeaking||!!attempt.completedSpeaking||Object.keys(attempt.answers).some(key=>
     /^(?:monologue|retry|live-speaking-|turn-)/.test(key)&&attempt.answers[key].trim());
   if(area==='writing')return !!attempt.answers.writing?.trim();
   if(area==='listening'&&(attempt.listens||attempt.listeningUnavailable||attempt.listeningGist))return true;

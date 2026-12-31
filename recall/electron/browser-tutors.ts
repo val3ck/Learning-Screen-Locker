@@ -22,7 +22,7 @@ type Progress={done:number;total:number};
 type Endpoint={version:1;id:BrowserTutorId;pid:number;origin:string;token?:string};
 type Offer={day:string;offered:boolean;snoozedUntil?:number};
 type Schedule={version:1;offers:Partial<Record<BrowserTutorId,Offer>>};
-type ChatContext={id:string;text:string};
+type ChatContext={id:string;text:string;work?:string};
 type LinuxChat={origin:string;window?:BrowserWindow;context?:ChatContext;loading?:Promise<void>};
 type Session={id:string;tutor:Tutor;window:BrowserWindow;site:WebContentsView;timer:PracticeTimer;closing:boolean;ready:boolean;terminal?:LinuxTerminalFocus;linuxChat?:LinuxChat};
 const file='schedules/browser-tutors.json';
@@ -96,8 +96,9 @@ export class BrowserTutors {
       }else if(action==='context'||action==='open'){
         const payload=value as Partial<ChatContext>|undefined;
         if(typeof payload?.id!=='string'||!/^[a-z0-9][a-z0-9-]{0,80}$/.test(payload.id)||
-           typeof payload.text!=='string'||payload.text.length>5000)throw Error('Некоректний контекст вправи.');
-        chat.context={id:payload.id,text:payload.text};
+           typeof payload.text!=='string'||payload.text.length>5000||
+           payload.work!==undefined&&(typeof payload.work!=='string'||payload.work.length>5000))throw Error('Некоректний контекст вправи.');
+        chat.context={id:payload.id,text:payload.text,work:payload.work};
         if(action==='open')await this.showLinuxChat(run,chat,review===true);
         else this.publishChatContext(chat,false);
         return;

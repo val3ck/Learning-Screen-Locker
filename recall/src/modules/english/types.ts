@@ -43,6 +43,8 @@ export interface EnglishReview {id:string;kind:string;prompt:string;answer:strin
 export interface EnglishFeedback {source:'self'|'ai'|'local';summary:string;corrections:{original:string;improved:string;explanation:string}[];rewrite?:string;skills?:Record<string,number|null>|null}
 export interface EnglishAttempt {
   liveSpeaking?:SpeakingDialogue;
+  completedSpeaking?:SpeakingDialogue;
+  speakingTurnOffset?:number;
   taskRevisions?:Record<string,string>;
   lessonAdaptations?:LessonAdaptation[];
   revisedGrades?:Record<string,{old:number;next:number;revision:string}>;

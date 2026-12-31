@@ -27,7 +27,7 @@ export interface NightView {
   chatModel?:string;
   practice?:{remainingMs:number;pausedUntil?:number;canExit:boolean;pauseMinutes:number};
 }
-type Ask = { lesson: string; section: Step; question: string; code: string; btw?: boolean; luna?:LunaOptions };
+type Ask = { lesson: string; section: Step; question: string; code: string; testOutput?: string; btw?: boolean; luna?:LunaOptions };
 declare global {
   interface Window {
     recallNode?: {

@@ -17,6 +17,51 @@ function createSession():SessionRecord {
     activeMs:0,tasks:[task,{...task,id:'b'},{...task,id:'c'}],answers:['select id from items','',''],attempts:[],hintLevels:[0,0,0],solved:[false,false,false],taskElapsedMs:[0,0,0]};
 }
 
+test('Luna pins and removes one lesson example locally, including after a chat-only example',async()=>{
+  const session=createSession();
+  session.tasks[0]={...task,learning:{topicId:'upsert',title:'Upsert',explanation:'Handle a conflicting key.'}};
+  const before=structuredClone(session);
+  const chat=new SQLChat({
+    async generate(){throw Error('Unexpected provider call');},
+    async chain(){throw Error('Unexpected provider call');}
+  },()=>({keys:{},models:{}}),()=>true);
+  const ask=(question:string,luna?:unknown)=>chat.ask(session,{sessionId:session.id,taskId:task.id,question,luna});
+  const direct=await ask('зміни текст так, щоб пілся пояснення йшов один приклад синтаксису');
+  assert.equal(direct.showLearningExample,true);
+  assert.equal(direct.wording,undefined);
+  assert.equal(direct.provider,'local');
+  assert.equal((await ask('Так - поміняй це у навчальній вправі')).showLearningExample,true);
+  assert.equal((await ask('Так - поміняй це у навчальній вправі',{history:[
+    {role:'user',text:'Покажи приклад синтаксису'},
+    {role:'assistant',text:'INSERT INTO tasks ...'},
+  ]})).showLearningExample,true);
+  assert.equal((await ask('Прибери приклад з уроку')).showLearningExample,false);
+  assert.deepEqual(session,before);
+});
+
+test('SQL help stays conversational and uses the currently displayed lesson example',async()=>{
+  const session=createSession();
+  session.tasks[0]={...task,learning:{topicId:'upsert',title:'Upsert',explanation:'Handle a conflicting key.',showExample:true}};
+  const prompts:string[]=[];
+  const chat=new SQLChat({
+    async generate(_provider,prompt){prompts.push(prompt.user);return {answer:'Look at the key.'};},
+    async chain(work,providers,_kind,config){return work(providers[0],config);}
+  },()=>({keys:{openai:'fake-key'},models:{openai:'configured-model'}}),()=>true);
+  for(const question of ['Поясни приклад','Не додавай приклад','Як змінити умову WHERE у запиті?','/btw додай приклад синтаксису']){
+    const reply=await chat.ask(session,{sessionId:session.id,taskId:task.id,question});
+    assert.equal(reply.showLearningExample,undefined);
+    assert.equal(reply.wording,undefined);
+  }
+  assert.equal(prompts.length,4);
+  const {lesson}=JSON.parse(prompts[0]).exercise;
+  assert.equal(lesson.explanation,session.tasks[0].learning!.explanation);
+  assert.match(lesson.exampleOnOtherTable,/ON CONFLICT/);
+  session.currentIndex=1;
+  const reply=await chat.ask(session,{sessionId:session.id,taskId:'b',question:'Додай приклад'});
+  assert.equal(reply.showLearningExample,undefined);
+  assert.equal(JSON.parse(prompts.at(-1)!).exercise.lesson,undefined);
+});
+
 test('SQL chat asks Luna with five messages and resets context for the next exercise',async()=>{
   const session=createSession();
   recordAttempt(session,{status:'incorrect',message:'Wrong column'},true);
@@ -37,6 +82,13 @@ test('SQL chat asks Luna with five messages and resets context for the next exer
   assert.match(prompt.messages[4].text,/Question 4/);
   assert.doesNotMatch(prompts.at(-1)!,/fake-config-key|test row|answer key|local hint/);
   assert.match(prompts.at(-1)!,/items/);
+  session.answers[0]='SELECT name /* '+ 'x'.repeat(5000)+' fake-config-key */ FROM items ORDER BY name';
+  await chat.ask(session,{sessionId:session.id,taskId:task.id,question:'Глянь тепер'});
+  const latest=JSON.parse(prompts.at(-1)!);
+  assert.equal(latest.lastExecution.draftChanged,true);
+  assert.ok(latest.draft.length<=4500);
+  assert.match(latest.draft,/^SELECT name[\s\S]+omitted[\s\S]+ORDER BY name$/);
+  assert.doesNotMatch(latest.draft,/fake-config-key/);
   session.currentIndex=1;
   await assert.rejects(chat.ask(session,{sessionId:session.id,taskId:'a',question:'Stale task'}),/поточну SQL-вправу/);
   await chat.ask(session,{sessionId:session.id,taskId:'b',question:'New exercise'});

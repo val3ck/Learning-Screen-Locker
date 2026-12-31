@@ -55,8 +55,8 @@ const chat = tutorChat(()=>{
   return {id:'docker-day-' + day,text:[
     dockerDays[day - 1].title, lesson.task, lesson.prompt, 'Папка у WSL: ' + (progress?.directory ?? ''),
     ...lesson.steps.map(step=>[step.title,step.description,step.command,step.result].filter(Boolean).join('\n')),
-    ...(report?.checks.map(item=>item.label + ' — ' + (item.passed ? 'готово. ' : 'потрібна дія. ') + item.detail) ?? []),
-  ].join('\n')};
+  ].join('\n'),work:report?'Остання перевірка Docker у WSL (зміни після неї невідомі):\n'+
+    report.checks.map(item=>item.label + ' — ' + (item.passed ? 'готово. ' : 'потрібна дія. ') + item.detail).join('\n'):undefined};
 },undefined,{rememberScopes:true});
 
 if (chat) {

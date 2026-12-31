@@ -1,4 +1,4 @@
-import {tutorChat} from './luna-chat.js';
+import {tutorChat,tutorExcerpt} from './luna-chat.js';
 import { VimEngine } from './engine.js';
 import { chapters, sandboxText } from './course.js';
 import { ui, dialogueText, chapterTitle, missionTitle, localizedWiki, terminalMessage } from './i18n.js';
@@ -62,20 +62,16 @@ function persist() {
 }
 
 $('#app').innerHTML = `
-  <main class="console silent" data-recall-course="vim" aria-label="">
-    <header class="quest-header">
-      <div class="quest-brand"><span class="recall-course-icon" aria-hidden="true">${recallIcon('vim')}</span>Neovim Quest</div>
-      <div class="quest-lesson" id="quest-lesson"></div>
-      <button id="checklist-toggle" class="checklist-toggle" aria-controls="practice-panel" hidden></button>
-      <div data-recall-live-dock></div>
-      <button class="burger" id="menu-toggle" aria-label="" aria-expanded="false" aria-controls="drawer">${recallIcon('courses')}<span></span><kbd>F2</kbd></button>
-    </header>
+  <main class="console silent" aria-label="">
     <div class="editor" id="editor" tabindex="0" role="textbox" aria-label="" aria-multiline="true" spellcheck="false"><div class="buffer" id="buffer"></div></div>
     <div id="file-tabs" class="file-tabs" hidden></div>
+    <button id="checklist-toggle" aria-controls="practice-panel" class="checklist-toggle" hidden></button>
     <aside id="practice-panel" class="practice-panel recall-block recall-enter" aria-label="Practice checklist" hidden></aside>
     <div class="terminal-footer"><div class="terminal-status"><span id="mode"></span><span id="pending"></span><span id="position"></span></div><div id="command-line" class="command-line" aria-live="polite"></div></div>
     <svg class="coordinate-pointer" id="coordinate-pointer" aria-hidden="true"><path id="pointer-path" pathLength="1"/><circle id="pointer-ring" r="15"/><circle id="pointer-dot" r="2"/></svg>
     <section class="dialogue" id="dialogue" aria-label="" aria-live="polite" aria-atomic="true"><p id="dialogue-text"><span class="text-reserve" aria-hidden="true"></span><span class="text-visual" aria-hidden="true"></span></p></section>
+    <div data-recall-live-dock></div>
+    <button class="burger" id="menu-toggle" aria-keyshortcuts="F2" aria-label="" aria-expanded="false" aria-controls="drawer"><span></span><span></span><span></span></button>
   </main>
   <div class="menu-shade" id="menu-shade" hidden></div>
   <aside class="drawer" id="drawer" role="dialog" aria-label="Menu" aria-modal="true" hidden>
@@ -108,6 +104,16 @@ function recallMenu(){
 const chatTab=$('[data-tab="luna"]');
 const luna=tutorChat(()=>({
   id:examSession?'exam:'+chapter:sandbox?'sandbox':chapter+':'+step,
+  work:engine?[
+    examSession?.coding&&'Active file: '+examSession.activeFile,
+    'Cursor (row,column; one-based): '+(engine.row+1)+','+(engine.col+1),
+    'Current line: '+tutorExcerpt(engine.lines[engine.row],350,engine.col),
+    engine.selection()&&'Selected: '+tutorExcerpt(engine.text.slice(...engine.selection()),350),
+    (engine.command||engine.pending||engine.count)&&'Pending input: '+tutorExcerpt(engine.count+engine.pending+engine.command,140),
+    engine.message&&(engine.error?'Error: ':'Status: ')+tutorExcerpt(engine.message,220),
+    examSession?.coding&&runnerState?.error&&'Last test error: '+tutorExcerpt(runnerState.error,300),
+    'Active buffer near cursor:\n'+tutorExcerpt(engine.text,1950,engine.offset),
+  ].filter(Boolean).join('\n'):undefined,
   text:JSON.stringify({
     topic:chapterTitle(language,chapter),
     task:$('#dialogue').textContent,
@@ -117,17 +123,7 @@ const luna=tutorChat(()=>({
 }),(identity,paint)=>paint(chatTab,identity));
 chatTab.hidden=!luna;
 
-function describeLesson() {
-  const label = sandbox ? t('sandbox') : examIndex === null
-    ? missionTitle(language, chapter, step) : examName(chapter, examIndex, language);
-  const current = $('#quest-lesson');
-  current.textContent = sandbox ? label : `${String(chapter + 1).padStart(2, '0')} · ${chapterTitle(language, chapter)} / ${label}`;
-  current.title = current.textContent;
-}
-
 function localizeChrome() {
-  $('#menu-toggle span').textContent = language === 'uk' ? 'Меню' : 'Menu';
-  describeLesson();
   document.documentElement.lang = language;
   $('.console').setAttribute('aria-label',t('console')); $('#editor').setAttribute('aria-label',t('editor'));
   $('#dialogue').setAttribute('aria-label',t('dialogue')); $('#menu-toggle').setAttribute('aria-label',t('menu')); $('#menu-toggle').title = `${t('menu')} · F2`;
@@ -200,7 +196,6 @@ function prepareScene(c,s,isSandbox=false,exam=null,restore=null){
   else {engine=new VimEngine(mission().text,mission().cursor);if(mission().modified)engine.savedText='';}
   $('#editor').dataset.scene=isSandbox?'sandbox':c===0?'move':exam!==null?'exam':chapters[c].id;
   $('.console').classList.toggle('exam-mode',exam!==null);
-  describeLesson();
   $('#editor').scrollTop=0;$('#editor').scrollLeft=0;renderBuffer(true);renderExam();persist();
 }
 function scenePoint(){return sandbox||!engine?null:examSession?(goal()?{cell:goal()}:null):pointerFor(chapter,step,mission(),engine,context,goal());}
@@ -420,7 +415,7 @@ document.addEventListener('keydown',e=>{
   if(engine&&phase==='playing'&&(engine.mode==='normal'||engine.mode.startsWith('visual'))&&/^[а-яіїєґё]$/i.test(e.key)){e.preventDefault();speak({kind:'keyboard'});return;}
   e.preventDefault();sendKey(e.ctrlKey&&e.key==='r'?'C-r':e.ctrlKey&&e.key==='['?'Escape':e.key);
 });
-// Header wrapping, a checklist toggle and live hints all move the target without resizing the window.
+// Keep the pointer aligned as the dialogue or the game area changes size.
 const pointerLayout = new ResizeObserver(requestPointerUpdate);
 for (const element of [$('#editor'), $('#dialogue')]) pointerLayout.observe(element);
 $('#editor').addEventListener('click',focusEditor);$('#editor').addEventListener('scroll',requestPointerUpdate);window.addEventListener('resize',requestPointerUpdate);

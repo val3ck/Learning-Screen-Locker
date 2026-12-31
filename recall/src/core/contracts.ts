@@ -7,7 +7,7 @@ export interface Task {
   moduleId:string; contentVersion:string; id:string; templateId:string; topicIds:string[];
   seed:number; difficulty:number; title:string; brief:string; hints:string[];
   starter:string; tables:DataTable[]; payload:unknown; selectionReason?:string;
-  learning?:{topicId:string;title:string;explanation:string};
+  learning?:{topicId:string;title:string;explanation:string;showExample?:boolean};
   review?:{brief:string;completed:number};
   wording?:string;
 }
@@ -45,7 +45,7 @@ export interface SQLAIStatus {enabled:boolean;lunaConfigured:boolean;fallbackEna
 export const SQL_CHAT_LIMIT = 5;
 export const SQL_CHAT_QUESTION_LIMIT = 1200;
 export interface SQLChatRequest {sessionId:string;taskId:string;question:string;feedback?:string;output?:SQLComparison;luna?:LunaOptions}
-export interface SQLChatReply {answer:string;model:string;provider:string;wording?:string}
+export interface SQLChatReply {answer:string;model:string;provider:string;wording?:string;showLearningExample?:boolean}
 export interface SharedAISettings {
   providers:{id:LunaProvider;configured:boolean;model:string;effort?:LunaEffort}[];
   order?:LunaProvider[];automaticFallback?:boolean;hybridRouting?:boolean;

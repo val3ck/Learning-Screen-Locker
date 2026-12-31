@@ -1,4 +1,5 @@
-import { Fragment, useEffect, useId, useRef, useState, type FormEvent, type MouseEvent } from 'react';
+import { NODE_OUTPUT_LIMIT, type NodeDraft } from '../../shared/node-chat-context';
+import { Fragment, useLayoutEffect, useEffect, useId, useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { FileCode2 } from 'lucide-react';
 import {
@@ -108,7 +109,8 @@ function AnnotatedCode({ code, findings }: { code: string; findings: CodeFinding
   </>;
 }
 
-export function CodeReview({ lesson, onDraft, onAssessment }: {
+export function CodeReview({ lesson, onDraft, onAssessment, onChatDraft }: {
+  onChatDraft: (draft: NodeDraft | null) => void;
   lesson: string;
   onDraft: (draftId: string) => void;
   onAssessment: (assessment: ReviewEvidence) => void;
@@ -145,6 +147,11 @@ export function CodeReview({ lesson, onDraft, onAssessment }: {
   }
   const [testOutput,setTestOutput]=useState('');
   const [testHint,setTestHint]=useState('');
+  const [testsOpen,setTestsOpen]=useState(false);
+  useLayoutEffect(() => {
+    onChatDraft({lesson, code, testOutput: testsOpen ? testOutput : ''});
+    return () => onChatDraft(null);
+  }, [lesson, code, testOutput, testsOpen, onChatDraft]);
   const assist=window.recallNode as (typeof window.recallNode & {assistClear?:()=>Promise<void>;assistTest?:(output:string)=>Promise<void>;assistTarget?:(fn:(target:{test?:boolean;line?:number})=>void)=>()=>void;reviewFeedback?:(request:{auditId:string;lessonId:string;feedback:'fair'|'unfair'})=>Promise<{feedback:'fair'|'unfair';fair:number;unfair:number}>;applyReview?:(request:{auditId:string;lessonId:string})=>Promise<{score:number}>});
   useEffect(()=>assist?.assistTarget?.(target=>{
     const field=target.test?document.getElementById(inputId+'-tests'):document.querySelector<HTMLElement>(`[data-review-line="${target.line}"]`);
@@ -202,7 +209,7 @@ export function CodeReview({ lesson, onDraft, onAssessment }: {
     <p>Встав реалізацію для перевірки. Для завершення уроку потрібно щонайменше {NODE_REVIEW_PASS}/100.</p>
     <form onSubmit={submit}>
       <label htmlFor={inputId}>Твій код</label>
-      <textarea id={inputId} rows={8} spellCheck={false} autoCapitalize="off"
+      <textarea id={inputId} data-ai-target="editor" rows={8} spellCheck={false} autoCapitalize="off"
         aria-describedby={inputId + '-hint'} value={code} onChange={event => {editCode(event.target.value);void assist?.assistClear?.().catch(()=>{});}} />
       <div className="code-review-actions">
         <button className="button primary" type="submit" disabled={pending || !!current || !code.trim() || code.length > NODE_REVIEW_LIMIT}>
@@ -213,8 +220,8 @@ export function CodeReview({ lesson, onDraft, onAssessment }: {
         </small>
       </div>
     </form>
-    {assist?.assistTest&&<details><summary>Результат тесту з термінала</summary>
-      <textarea id={inputId+'-tests'} data-ai-target="feedback" aria-label="Вивід тесту" rows={4} maxLength={4000} value={testOutput} onChange={event=>{
+    {assist?.assistTest&&<details onToggle={event=>setTestsOpen(event.currentTarget.open)}><summary>Результат тесту з термінала</summary>
+      <textarea id={inputId+'-tests'} data-ai-target="feedback" aria-label="Вивід тесту" rows={4} maxLength={NODE_OUTPUT_LIMIT} value={testOutput} onChange={event=>{
         setTestOutput(event.target.value);setTestHint('');void assist.assistClear?.().catch(()=>{});
       }}/>
       <button className="button secondary" type="button" disabled={!testOutput.trim()} onClick={()=>void assist.assistTest!(testOutput)

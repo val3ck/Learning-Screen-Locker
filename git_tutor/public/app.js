@@ -1,4 +1,4 @@
-import {tutorChat} from './luna-chat.js';
+import {tutorChat,tutorExcerpt} from './luna-chat.js';
 import {addRecallIcon, watchRecallMotion} from '/recall-interface/design.mjs';
 
 watchRecallMotion();
@@ -159,10 +159,23 @@ function nextMission() {
 }
 
 const chatTab=drawer.querySelector('[data-drawer-tab="luna"]');
-const luna = tutorChat(() => ({
-  id: view.mission.id,
-  text: [view.mission.title,view.mission.description,...(view.mission.goals||[])].join('\n'),
-}),(identity,paint)=>paint(chatTab,identity));
+const luna = tutorChat(() => {
+  const last = view.terminal.at(-1);
+  const failed = view.checks.filter(check=>!check.done).map(check=>check.label);
+  return {
+    id: view.mission.id,
+    text: [view.mission.title,view.mission.description,...(view.mission.goals||[])].join('\n'),
+    work: [
+      'Branch: ' + view.state.branch + (view.state.operation ? ' · ' + view.state.operation : ''),
+      prompt.value && 'Not executed yet: ' + tutorExcerpt(prompt.value, 300, prompt.selectionStart),
+      currentFile && 'Open file ' + tutorExcerpt(currentFile, 120) + (dirty ? ' (unsaved)' : '') + ':\n' +
+        tutorExcerpt(editor.value, 1850, editor.selectionStart),
+      last && 'Previous terminal command: ' + tutorExcerpt(last.command, 230) +
+        (last.failed ? ' (failed)' : '') + '\n' + tutorExcerpt(last.output, 600),
+      failed.length && 'Pending in saved state: ' + tutorExcerpt(failed.join(' · '), 300),
+    ].filter(Boolean).join('\n'),
+  };
+},(identity,paint)=>paint(chatTab,identity));
 chatTab.hidden = !luna;
 
 function drawMenu() {

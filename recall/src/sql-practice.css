@@ -23,6 +23,18 @@
 .task-panel h2 { margin: 10px 0; font-size: 22px; letter-spacing: -.02em; line-height: 1.25; }
 .task-panel .task-brief { font-size: 15px; line-height: 1.65; color: #314e43; overflow-wrap: anywhere; }
 .task-panel :is(.fine-print,.bonus-note) { font-size: 13px; color: var(--sql-muted); }
+.learning-step .text-button:not([hidden]) { display: block; margin-bottom: 8px; font-size: 13px; }
+#sql-learning-example pre {
+  margin: 8px 0 0;
+  padding: 12px 14px;
+  background: #fffef9;
+  color: #163e33;
+  border: 1px solid var(--sql-line);
+  border-radius: 8px;
+  font: 14px/1.55 "Cascadia Mono", Consolas, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .team-review { margin: 16px 0; padding: 13px 16px; background: #eff6ec; border-left: 3px solid #498563; border-radius: 4px 12px 12px 4px; color: #204c3e; overflow-wrap: anywhere; }
 .team-review-title { font-size: 13px; font-weight: 700; }
 .team-review h3 { margin: 12px 0 5px; font-size: 15px; }
@@ -47,7 +59,22 @@
 .exercise-grid .editor-wrap:focus-within { box-shadow: inset 0 0 0 2px #5e9275; }
 .exercise-grid :is(.editor-gutter,#answer) { font: 15px/24px "Cascadia Mono", Consolas, monospace; padding-block: 16px; }
 .exercise-grid .editor-gutter { position: absolute; inset: 2px auto 2px 2px; padding: 14px 10px 34px; width: calc(3.4rem - 2px); overflow: hidden; color: #617669; background: #f4f7f2; border-color: var(--sql-line); }
-.exercise-grid #answer { min-width: 0; min-height: 148px; height: clamp(190px,29vh,340px); background: transparent; color: #163e33; }
+.exercise-grid .editor-gutter > span { display: block; position: relative; }
+.exercise-grid .editor-gutter > span > b { position: absolute; right: 0; top: 0; font-weight: normal; }
+.exercise-grid .editor-gutter > span::after {
+  content: attr(data-line);
+  display: block;
+  min-height: 1lh;
+  width: var(--sql-content-width, 100%);
+  visibility: hidden;
+  text-align: left;
+}
+.exercise-grid .editor-gutter > span::after, .exercise-grid #answer {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  tab-size: 2;
+}
+.exercise-grid #answer { overflow-x: hidden; min-width: 0; min-height: 148px; height: clamp(190px,29vh,340px); background: transparent; color: #163e33; }
 .exercise-grid .editor-actions { gap: 8px; flex-wrap: wrap; }
 .exercise-grid .editor-actions > div { flex-wrap: wrap; margin-left: auto; }
 .exercise-grid .key-hint { font-size: 12px; color: var(--sql-muted); }

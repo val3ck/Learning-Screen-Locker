@@ -36,8 +36,8 @@ function recap(dialogue?:SpeakingDialogue){
   return facts.length?`<section class="en-speaking-recap"><h3>What you’ve covered</h3><dl>${facts.join('')}</dl></section>`:'';
 }
 
-export function savedDialogue(dialogue:EnglishAttempt['liveSpeaking']){
-  return dialogue?`<details class="en-task-source"><summary>Speaking conversation</summary>${recap(dialogue)}<div class="en-dialogue-log">${dialogue.messages.map(turn).join('')}</div><p>${escape(dialogue.feedback)}</p></details>`:'';
+export function savedDialogue(dialogue:EnglishAttempt['liveSpeaking'],label='Speaking conversation'){
+  return dialogue?`<details class="en-task-source"><summary>${escape(label)}</summary>${recap(dialogue)}<div class="en-dialogue-log">${dialogue.messages.map(turn).join('')}</div><p>${escape(dialogue.feedback)}</p></details>`:'';
 }
 
 export function renderLiveSpeaking(view:EnglishView,recordingKey:string){
@@ -45,7 +45,7 @@ export function renderLiveSpeaking(view:EnglishView,recordingKey:string){
   const lastModel=dialogue?.messages.filter(message=>message.role==='assistant'&&!!message.model).at(-1)?.model;
   const identity=chatIdentity(lastModel??view.speakingModel,'AI tutor');
   const name=escape(identity.name);
-  const brief=speakingBrief(view.lesson),key=dialogueKey(dialogue);
+  const brief=speakingBrief(view.lesson),key=dialogueKey(dialogue,attempt.speakingTurnOffset);
   const ready=speakingDone(dialogue),wrapped=dialogue?.status==='wrapped';
   const exhausted=!ready&&(dialogue?.answerReplies??dialogue?.turn??0)>=SPEAKING_MAX_REPLIES;
   const clarification=dialogue?.status==='clarify'&&dialogue.currentQuestion?dialogue.messages.at(-1):undefined;
@@ -58,6 +58,12 @@ export function renderLiveSpeaking(view:EnglishView,recordingKey:string){
   const words=!view.lesson.connectedPilot&&view.lesson.id==='daily-004'?'<p><strong>Specify</strong> means say exactly what you mean. An <strong>attendance measure</strong> is something you count to see how many patients showed up.</p>':'';
   const listen='<button class="button secondary" data-en-action="luna-say">Listen to '+name+'</button>';
   const finish='<button class="button secondary" data-en-action="finish-speaking">Finish Speaking</button>';
+  const canContinue=view.canAdvance&&!view.readonly&&view.run?.status==='active'&&!view.run.endedAt&&
+    view.run.payload.phase==='lesson'&&view.run.payload.pauseUntil===undefined&&view.run.payload.overtimeBlock===undefined;
+  const actions=canContinue&&(ready||attempt.completedSpeaking)?`<div class="en-inline en-dialogue-actions">
+    ${ready?'<button class="button secondary" data-en-action="restart-speaking">Restart dialogue</button>':''}
+    <button class="button primary" data-en-action="advance">Next block →</button>
+  </div>`:'';
   return `<section class="en-live-speaking">
     <h2>Talk it through with ${badge(identity)}</h2>
     <div class="en-speaking-layout">
@@ -73,8 +79,11 @@ export function renderLiveSpeaking(view:EnglishView,recordingKey:string){
           <p id="en-speaking-question">${wrapped?'Your replies are saved with their feedback.':exhausted?'You have already practised this conversation. Finish Speaking to continue.':escape(speakingQuestion(view.lesson,dialogue))}</p>
           ${dialogue?.feedback?`<small>${escape(dialogue.feedback)}</small>`:''}
         </div>
-        ${view.canAdvance&&!dialogue?'<p>Your earlier Speaking work already counts. You can continue or try this conversation.</p>':''}
-        ${ready?(wrapped?'<p>✓ Speaking complete with feedback. You can move on to Writing.</p>':'<p>✓ Speaking goal reached. You can move on to Writing.</p>')+listen:exhausted?finish+listen:`
+        ${ready?`<p>✓ ${wrapped?'Speaking complete with feedback.':'Speaking goal reached.'} You can move on to Writing. Restarting keeps your progress.</p>`:
+          attempt.completedSpeaking?'<p>✓ Speaking already counts. This retry is optional. You can move on to Writing at any time.</p>':
+          view.canAdvance&&!dialogue?'<p>Your earlier Speaking work already counts. You can continue or try this conversation.</p>':''}
+        ${actions}
+        ${ready?listen:exhausted?finish+listen:`
           <label for="en-live-reply">Your reply in English</label>
           <textarea id="en-live-reply" lang="en" rows="3" maxlength="${SPEAKING_INPUT_LIMIT}" data-en-answer="${key}" aria-describedby="en-speaking-question" placeholder="Reply as you would to a colleague…">${escape(attempt.answers[key]?.startsWith('[Local audio recording')?'':attempt.answers[key]||'')}</textarea>
           <div class="en-inline en-dialogue-actions">
@@ -88,6 +97,7 @@ export function renderLiveSpeaking(view:EnglishView,recordingKey:string){
         `}
         ${lastReply>=0?`<section class="en-speaking-latest"><h3>${clarification?'Your question':'Feedback on your last reply'}</h3>${turn(dialogue!.messages[lastReply])}</section>`:''}
         ${earlier.length?`<details class="en-speaking-earlier"><summary>Earlier turns</summary><div class="en-dialogue-log">${earlier.map(turn).join('')}</div></details>`:''}
+        ${savedDialogue(attempt.completedSpeaking,'Previous completed dialogue')}
         ${legacy.length?`<details class="en-task-source"><summary>Earlier Speaking drafts</summary>${legacy.map(text=>`<blockquote>${escape(text)}</blockquote>`).join('')}</details>`:''}
       </div>
     </div>

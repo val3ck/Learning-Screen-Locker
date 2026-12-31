@@ -4,7 +4,8 @@ import { applyNodeReviewDecision, applyNodeReviewVote, NodeIdlePause, type NodeH
 import type {LunaModel} from '../../shared/luna-chat';
 import type {StudyAssist} from './study-assist';
 import type {ExerciseContext} from '../src/core/study-assist';
-import {applyIndependentReview,isReviewCode,makeCodeReviewPrompt,readCodeAssessment,type CodeAssessment} from '../../shared/node-code-review';
+import {NODE_OUTPUT_LIMIT} from '../../shared/node-chat-context';
+import {applyIndependentReview,NODE_REVIEW_LIMIT,isReviewCode,makeCodeReviewPrompt,readCodeAssessment,type CodeAssessment} from '../../shared/node-code-review';
 import {cleanLunaText} from '../../shared/luna-chat';
 import { app, BrowserWindow, ipcMain, screen, shell, type IpcMainInvokeEvent } from 'electron';
 import { execFile, spawn } from 'node:child_process';
@@ -885,7 +886,8 @@ export class NodeNight {
       this.site(event);
       if (!this.running || !input || typeof input.lesson !== 'string' || !/^[a-z0-9-]{1,100}$/.test(input.lesson) ||
           !['lecture','practice','check'].includes(input.section) || typeof input.question !== 'string' ||
-          input.question.length > 1100 || typeof input.code !== 'string' || input.code.length > 2600 ||
+          input.question.length > 1100 || typeof input.code !== 'string' || input.code.length > NODE_REVIEW_LIMIT ||
+          input.testOutput !== undefined && (typeof input.testOutput !== 'string' || input.testOutput.length > NODE_OUTPUT_LIMIT) ||
           input.btw !== undefined && typeof input.btw !== 'boolean' ||
           !input.question.trim() && input.btw !== true)
         throw Error('Введи коротке запитання.');
@@ -894,7 +896,9 @@ export class NodeNight {
       const context = await this.request('context?lesson=' + encodeURIComponent(lesson) + '&section=' + input.section);
       const plan = this.running.steps.map(step => step.lesson + ': ' + step.title).join(' → ');
       if(this.preview)return {answer:'Демо Luna. Скористайся підказками до поточного завдання та перевір один приклад.',provider:'demo',model:this.ai.selectedModel()};
-      return this.ai.ask(input.question, input.code, context, plan, lesson, input.btw === true, input.luna, this.options.helper().adaptive);
+      if (input.lesson !== lesson && (input.code || input.testOutput)) throw Error('Відкрий урок із цією чернеткою.');
+      return this.ai.ask(input.question, input.code, context, plan, lesson, input.btw === true, input.luna, this.options.helper().adaptive,
+        input.section === 'check' ? input.testOutput : undefined);
     });
     app.on('before-quit', () => this.closeInvitation());
   }

@@ -89,6 +89,9 @@ try{
   assert.deepEqual(initialChecks.flat().map(a=>a.text),drafts);
   const scores=a=>a.aiAssessments.grammar.answers.map(row=>row.score);
   assert.deepEqual(scores(original),[90,90,90,80]);
+  const next=page.locator('.en-check-report .en-check-next');
+  assert.equal(original.aiAssessments.grammar.answers.filter(row=>row.passed).length,3);
+  assert.equal(await next.count(),0);
 
   await page.locator('[aria-controls=en-luna-panel]').click();
   const panel=page.locator('#en-luna-panel');
@@ -115,6 +118,20 @@ try{
   assert.deepEqual(updated.revisedGrades[target],{old:80,next:90,revision});
 
   await panel.locator('.sql-chat-close').click();
+  await next.waitFor();
+  assert.match(await page.locator('.en-check-heading').innerText(),/4\/4 passed/);
+  await next.click();
+  await page.locator('#en-live-reply').waitFor();
+  await page.locator('[data-en-action=select-block][data-index="4"]').click();
+  await next.waitFor();
+  await fields.last().fill(drafts[3]+' Another idea.');
+  assert.equal(await next.count(),0);
+  assert.equal(await page.locator('.en-navigation [data-en-action=advance]').isDisabled(),true);
+  await fields.last().fill(drafts[3]);
+  await page.locator('[data-en-action=select-block][data-index="5"]').click();
+  await page.locator('[data-en-action=select-block][data-index="4"]').click();
+  await next.waitFor();
+  console.log('PASS Only a current 4/4 result offers a shortcut to Speaking. Editing removes it immediately.');
   await card.locator('[data-en-action=rollback-task]').click();
   await criteria.waitFor({state:'detached'});
   assert.equal(await card.locator('h3').innerText(),prompt);
@@ -152,6 +169,57 @@ try{
   });
   await page.locator('[data-en-action=ai-grade]').filter({hasText:'Checking in the background'}).waitFor({state:'detached'});
   console.log('PASS Edited words lose their own underline, untouched words and their links move with the draft.');
+  await page.locator('[data-en-action=select-block][data-index="5"]').click();
+  const speaking=page.locator('.en-speaking-main');
+  const reply=speaking.locator('#en-live-reply');
+  const opening=await speaking.locator('#en-speaking-question').innerText();
+  const restart=speaking.locator('[data-en-action=restart-speaking]');
+  const writing=speaking.locator('[data-en-action=advance]');
+  const send=async text=>{
+    await reply.fill(text);
+    await speaking.locator('[data-en-action=dialogue]').click();
+  };
+  assert.equal(await restart.count(),0);
+  await send('I would restore the old version so support can use the calendar today.');
+  await speaking.locator('[data-en-answer="live-speaking-1"]').waitFor();
+  await send('I would check whether the old version can load appointments without a label.');
+  await restart.click();
+  await speaking.locator('[data-en-answer="live-speaking-3"]').waitFor();
+  assert.equal(await reply.inputValue(),'');
+  assert.equal(await speaking.locator('#en-speaking-question').innerText(),opening);
+  assert.equal(await speaking.locator('.en-speaking-latest').count(),0);
+  assert.equal(await writing.isEnabled(),true);
+  assert.match(await speaking.locator('.en-task-source').filter({hasText:'Previous completed dialogue'}).textContent(),/restore the old version/);
+  await send('I would test the new release on a copy of the calendar first.');
+  await speaking.locator('[data-en-answer="live-speaking-4"]').waitFor();
+  assert.equal(await writing.isEnabled(),true);
+  assert.equal(await page.locator('.en-navigation [data-en-action=advance]').isEnabled(),true);
+  await writing.click();
+  await page.locator('textarea[data-en-answer=writing]').waitFor();
+  assert.equal((await attempt()).blockIndex,6);
+  console.log('PASS Speaking restarts at the first question and Writing stays available after a new reply.');
+  // Real renderer -> IPC -> prompt. Edit the answer while the question panel stays open.
+  await app.evaluate(()=>{
+    globalThis.writingRequests=[];
+    globalThis.__recallInspectHint=input=>globalThis.writingRequests.push(JSON.parse(input));
+  });
+  const message=page.locator('textarea[data-en-answer=writing]');
+  await message.fill('The original support update.');
+  await page.locator('[aria-controls=en-luna-panel]').click();
+  const askWriting=async(text,scope)=>{
+    const before=await app.evaluate(()=>globalThis.writingRequests.length);
+    await panel.locator('#en-luna-target').selectOption(scope);
+    await message.fill(text);
+    await panel.locator('#en-luna-question').fill('Глянь тепер');
+    await panel.locator('form button[type=submit]').click();
+    await panel.locator('form button[type=submit]:enabled').waitFor();
+    const request=await app.evaluate((_,index)=>globalThis.writingRequests[index],before);
+    assert.ok(request,'Expected a request to the tutor');
+    assert.equal(scope==='auto'?request.coaching.currentDraft:request.instructions[0].draft,text);
+  };
+  await askWriting('The test passed. Support should check the old appointment.','auto');
+  await askWriting('The appointment now loads and the calendar opens.','__block__');
+  console.log('PASS Lesson 8 Writing · Luna received the latest draft in automatic and whole-block mode.');
   assert.deepEqual(errors,[]);
   console.log('PASS Lesson 8 Grammar · optional reason, one automatic regrade, draft preserved, rollback.');
 }finally{

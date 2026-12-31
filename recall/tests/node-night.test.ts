@@ -3,6 +3,21 @@ import assert from 'node:assert/strict';
 import {
   invitationNight, nodeInvitationResolved, NIGHT_LIMIT, nightLessonGoal, reviewNightProgress, type NightRun, type NightStep,
 } from '../src/core/node-night';
+import { makeNodePrompt } from '../electron/node-night-ai';
+
+test('desktop Luna receives a fresh code attachment, never keys or side-question drafts', () => {
+  const context = { section: 'check', starter: 'starter()' };
+  const ask = (btw: boolean) => makeNodePrompt('А що тепер?', 'x'.repeat(3200) + 'current()', context,
+    'Practice', [], undefined, btw, true, true, 'Error: key-abc; password=hidden', ['key-abc']);
+  const normal = ask(false);
+  assert.doesNotMatch(normal.user, /key-abc|hidden/);
+  const payload = JSON.parse(normal.user);
+  assert.ok(payload.code.endsWith('current()'));
+  assert.ok(payload.testOutput.startsWith('Error:'));
+  const side = JSON.parse(ask(true).user);
+  assert.equal(side.code, undefined);
+  assert.equal(side.testOutput, undefined);
+});
 
 test('22:59 in Kyiv starts one night key through midnight and ends at 00:40', () => {
   for (const [utc,key] of [

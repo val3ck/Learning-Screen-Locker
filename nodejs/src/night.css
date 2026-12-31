@@ -300,6 +300,18 @@
   font-size: 0.86rem;
 }
 
+.node-chat-source {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 7px;
+  font-size: .8rem;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.node-chat-source input { width: auto; accent-color: var(--accent); }
+
 .node-chat-code-details {
   margin-top: 7px;
   font-size: 0.78rem;
