@@ -14,6 +14,7 @@
     "test:content": "tsx --test tests/content.test.ts",
     "courses:validate": "tsx scripts/validate-courses.ts",
     "start": "electron .",
+    "start:osint": "electron . --osint",
     "demo": "electron . --demo",
     "package": "npm run build && electron-builder --win dir",
     "test:ui": "node scripts/ui-test.mjs",

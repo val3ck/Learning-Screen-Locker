@@ -53,7 +53,7 @@ export interface SharedAISettings {
   openaiRegularModel?:string;openaiHeavyModel?:string;openaiMiniBudget?:number;openaiStandardBudget?:number;
   openaiUsage?:{used?:{mini:number;standard:number}};
 }
-export interface Bootstrap {settings:Settings;aiSettings?:SharedAISettings;chatModels?:{postgresql?:string;english?:string;englishComplex?:string;speaking?:string}; tracks:TrackProgress; startTimes:Record<TrackId,TrackStart>; module:ModuleState; sessions:SessionRecord[]; schedule:ScheduleState; demo:boolean; recoveryMessages:string[]; activeSession:SessionRecord|null; shortcutAvailable:boolean;english?:import('../modules/english/types').EnglishView;activeLearningSession?:import('./learning').LearningEnvelope|null;sqlAI?:SQLAIStatus}
+export interface Bootstrap {osint?:import('../osint/progress').Summary;settings:Settings;aiSettings?:SharedAISettings;chatModels?:{postgresql?:string;english?:string;englishComplex?:string;speaking?:string}; tracks:TrackProgress; startTimes:Record<TrackId,TrackStart>; module:ModuleState; sessions:SessionRecord[]; schedule:ScheduleState; demo:boolean; recoveryMessages:string[]; activeSession:SessionRecord|null; shortcutAvailable:boolean;english?:import('../modules/english/types').EnglishView;activeLearningSession?:import('./learning').LearningEnvelope|null;sqlAI?:SQLAIStatus}
 export interface DesktopAPI {
   recallCalendar(value:import('./calendar').RecallCalendar):Promise<void>;
   assistMcp(enabled:boolean):Promise<{url:string;token:string}|null>;
@@ -78,6 +78,7 @@ export interface DesktopAPI {
   studyStatistics():Promise<import('./study-statistics').StudyStatistics>;
   focusFolderCourse(id:string|null):Promise<void>;
   folderCourses():Promise<import('./folder-courses').FolderCourseLibrary>;
+  openOsint(review?:boolean|'board'):Promise<void>;
   openDockerCourse():Promise<void>;
   openDailyTickets():Promise<void>;
   openRustWorkshop():Promise<void>;

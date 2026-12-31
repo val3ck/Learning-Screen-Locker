@@ -1,0 +1,11 @@
+.osint-banner {
+  display:flex; gap:24px; align-items:center; margin:20px 0; padding:20px 26px;
+  background:linear-gradient(110deg,#eaf3e6,#f9f8ed); border:1px solid #c8dac7; border-radius:18px; color:#164235;
+}
+.osint-banner h2 { font-size:24px; margin:3px 0; letter-spacing:-.6px; }
+.osint-banner small {font:700 11px/1.4 "Segoe UI",sans-serif; color:#426c58; letter-spacing:1.4px;}
+.osint-banner p {margin:0; color:#466558; font-size:15px;}
+.osint-actions {display:flex; margin-left:auto; align-items:center; gap:10px; flex-wrap:wrap;}
+.osint-actions .button {font-size:14px; padding:13px 16px;}
+@media(max-width:1160px){.osint-banner{flex-wrap:wrap; gap:14px}.osint-actions{margin-left:0;}}
+@media(max-width:620px){.osint-banner svg{width:70px;height:62px}.osint-banner{padding:16px;}}

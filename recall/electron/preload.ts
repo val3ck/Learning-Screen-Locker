@@ -5,6 +5,7 @@ let assistContextEnabled=false;
 const api:DesktopAPI={
   setInterfaceMotion:enabled=>ipcRenderer.invoke('recall:interface-motion',enabled),
   folderCourses:()=>ipcRenderer.invoke('recall:folder-courses'),
+  openOsint:review=>ipcRenderer.invoke('recall:open-osint',review),
   openDockerCourse:()=>ipcRenderer.invoke('recall:open-docker-course'),
   openDailyTickets:()=>ipcRenderer.invoke('recall:open-daily-tickets'),
   openRustWorkshop:()=>ipcRenderer.invoke('recall:open-rust-workshop'),

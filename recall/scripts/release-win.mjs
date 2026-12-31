@@ -89,6 +89,7 @@ async function publish(directory){
   delete env.ELECTRON_RUN_AS_NODE;
   await run(['scripts/smoke-desktop.mjs'],env);
   await run(['scripts/test-sql-learning.mjs'],env);
+  await run(['scripts/test-osint.mjs'],env);
   await run(['scripts/test-english-reading-ui.mjs'],env);
   await run(['scripts/test-english-checks.mjs'],env);
   await run(['scripts/test-english-case-resume.mjs'],env);
@@ -120,7 +121,7 @@ async function release(){
     await run([npm,'run','build']);
     await run([path.join(modules,'tsx','dist','cli.mjs'),'--test','--test-concurrency=1',
       'tests/core.test.ts','tests/live-help.test.ts','tests/daily-focus.test.ts','tests/english*.test.ts','tests/curriculum-quality.test.ts','tests/learning-duration.test.ts','tests/track-clock.test.ts',
-      'tests/local-release.test.ts','tests/node-night.test.ts','tests/progress.test.ts','tests/storage.test.ts','tests/folder-courses.test.ts','tests/docker-practice.test.ts','tests/study-assist.test.ts','tests/recall-followup.test.ts',
+      'tests/osint*.test.ts','tests/local-release.test.ts','tests/node-night.test.ts','tests/progress.test.ts','tests/storage.test.ts','tests/folder-courses.test.ts','tests/docker-practice.test.ts','tests/study-assist.test.ts','tests/recall-followup.test.ts',
     ]);
     await run(['--test','../linux_tutor/tests/course.test.mjs']);
     directory=await mkdtemp(path.join(root,localPrefix));

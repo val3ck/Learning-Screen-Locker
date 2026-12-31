@@ -52,6 +52,8 @@ import {FocusGuard} from './focus-guard';
 import {NodeNight} from './node-night';
 import {sharedStatisticsPath,resolveCoursePath,resolveEnglishPath,resolveNodePath,resolveBrowserTutorPath,readRecallAiEnv,legacyStatisticsRoots,configureCourseStorage,folderCoursesPath} from './locations';
 import {FolderCourseLibrary} from './folder-courses';
+import {reviewReport} from './osint-mentor';
+import {OsintCourse,osintId} from './osint-course';
 import {DockerCourseWindow} from './docker-course-window';
 import {DailyTicketsWindow} from './daily-tickets-window';
 import {ticketTrackTitle} from '../src/core/daily-tickets';
@@ -100,6 +102,7 @@ let sqlPrepareTimer:ReturnType<typeof setTimeout>|undefined;
 let focusSurface=false;
 let nodeNight:NodeNight;
 let browserTutors:BrowserTutors;
+let osint:OsintCourse;
 let dockerCourse:DockerCourseWindow;
 let dailyTickets:DailyTicketsWindow;
 let studyTime:StudyTimeLog;
@@ -223,7 +226,10 @@ let warningPanel:WarningPanel,shortcutAvailable=false,warningPreview=false,previ
 const SNOOZE_SHORTCUT='Control+Shift+A';
 const launchLock=demo||smoke||app.requestSingleInstanceLock();
 if(!launchLock)app.quit();
-app.on('second-instance',(_event,args)=>{if(!args.includes('--background'))showDashboard();});
+app.on('second-instance',(_event,args)=>{
+  if(args.includes('--osint')&&osint&&!taskBusy())void osint.open().catch(reportBackgroundError);
+  else if(!args.includes('--background'))showDashboard();
+});
 function reportBackgroundError(error:unknown){
   const message=String(error);
   if(store&&!store.messages.includes(message))store.messages.push(message);
@@ -414,7 +420,7 @@ function englishChatModel(area:string){
   const automatic=englishAI?.requestConfig({area},englishAI.config());
   return demo||smoke?choice?.model??'gpt-6-luna':automatic&&chatRouteModel(forLunaModel(automatic,choice));
 }
-async function bootstrap():Promise<Bootstrap>{await pollProgress();return {settings,aiSettings:englishAI?.settings(),chatModels:{postgresql:sqlChat?.selectedModel(),english:englishChatModel('reading'),englishComplex:englishChatModel('writing'),speaking:englishChatModel('speaking')},tracks:await trackProgress(),startTimes:startTimes(),module:moduleState,schedule,sessions,demo,sqlAI:sqlAI?.status(),recoveryMessages:store.messages,activeSession:activeSession&&!activeSession.endedAt?activeSession:null,shortcutAvailable,english:englishHost?.view(),activeLearningSession:englishNative?englishHost.controller.snapshot():activeSession&&!activeSession.endedAt?getModule(activeSession.moduleId).controller?.restore(activeSession).snapshot():null};}
+async function bootstrap():Promise<Bootstrap>{await pollProgress();return {settings,osint:osint?.stats,aiSettings:englishAI?.settings(),chatModels:{postgresql:sqlChat?.selectedModel(),english:englishChatModel('reading'),englishComplex:englishChatModel('writing'),speaking:englishChatModel('speaking')},tracks:await trackProgress(),startTimes:startTimes(),module:moduleState,schedule,sessions,demo,sqlAI:sqlAI?.status(),recoveryMessages:store.messages,activeSession:activeSession&&!activeSession.endedAt?activeSession:null,shortcutAvailable,english:englishHost?.view(),activeLearningSession:englishNative?englishHost.controller.snapshot():activeSession&&!activeSession.endedAt?getModule(activeSession.moduleId).controller?.restore(activeSession).snapshot():null};}
 async function beginEnglish(mode:'daily'|'practice'|'demo'='practice',notify=true,extend=false,lessonId?:string,resumeRunId?:string){
   if(!trackEnabled('english')){if(mode==='daily'||resumeRunId!==undefined)return;requireTrack('english');}
   if((mode==='daily'||resumeRunId!==undefined)&&!dailyTrack('english'))return;
@@ -476,6 +482,9 @@ async function studyStatistics(courses:FolderCourseLibrary):Promise<StudyStatist
   const tickets=dailyTickets.progress;
   subjects.push({id:'tickets',title:ticketTrackTitle,activeMs:studyTime.time('tickets'),
     progress:tickets.done+' / '+tickets.total+' тікетів зараховано',highlights:dailyTickets.highlights});
+  const investigations=osint.stats;
+  subjects.push({id:osintId,title:'OSINT Path',activeMs:studyTime.time(osintId),
+    progress:investigations.done+' / '+investigations.total+' справ · правильних повторень '+investigations.correct+' / '+investigations.attempts});
   const dockerDone=dockerCourse.done;
   subjects.push({id:'folder:docker-compose',title:dockerCourseTitle,activeMs:studyTime.time('folder:docker-compose'),
     progress:dockerDone+' / '+dockerDays.length+' практичних вправ'});
@@ -506,6 +515,10 @@ async function installHandlers(){
     return {...library,dockerPracticeDone:dockerCourse.done};
   });
   handle('recall:open-daily-tickets',()=>openTrackCourse('tickets'));
+  handle('recall:open-osint',(_review:unknown)=>{
+    if(taskBusy())throw Error('Спершу заверши або збережи поточне заняття.');
+    return osint.open(_review==='board'?'board':_review===true);
+  });
   handle('recall:open-docker-course',()=>{
     if(taskBusy())throw Error('Спершу заверши або збережи поточне заняття.');
     return dockerCourse.open();
@@ -1134,6 +1147,7 @@ async function tick(){
     if(folderAssistPauseUntil&&Date.now()>=folderAssistPauseUntil){folderAssistPauseUntil=0;folderClock.reset();}
     const folderMs=folderClock.sample(performance.now(),active&&!pausePending&&Date.now()>=folderAssistPauseUntil&&!!openFolderCourse&&!!window?.isFocused()&&!taskBusy());
     if(openFolderCourse)studyTime.add(`folder:${openFolderCourse}`,folderMs);
+    osint?.tick(active&&!pausePending&&!taskBusy());
     dockerCourse?.tick(active&&!pausePending&&!taskBusy());
     assistCoordinator?.tickIdle();
     dailyTickets?.tick(now,active&&!pausePending&&!taskBusy());
@@ -1188,6 +1202,7 @@ async function shutdown(){
     ()=>disarmShortcut(),
     ()=>nodeNight?.stop(),
     ()=>browserTutors?.close(),
+    ()=>osint?.close(),
     ()=>dockerCourse?.close(),
     ()=>dailyTickets?.close(),
     ()=>englishHost?.release(),
@@ -1347,6 +1362,11 @@ if(launchLock)void app.whenReady().then(async()=>{
     chat:value=>tutorChat('docker',value),preferences:value=>tutorPreferences('docker',value),updated:()=>emit('progress'),assist:studyAssist,
     assistContext:context=>assistCoordinator?.updateContext(context),assistContextEnabled:()=>{const a=normalizeAssistSettings(settings.studyAssist);return a.enabled&&a.features.hints;}});
   await dockerCourse.init();
+  osint=new OsintCourse({store,studyTime,scheduled:calendarActive,changed:()=>emit('progress'),review:async context=>{
+    if(demo||smoke)throw Error('Офлайн-перевірка');
+    return reviewReport(englishAI,context);
+  }});
+  await osint.init();
   dailyTickets=new DailyTicketsWindow({store,studyTime,preloadRoot:__dirname,motion:()=>settings.interfaceMotion===true,
     enabled:()=>trackEnabled('tickets'),
     minutes:()=>dailyTrack('tickets')?trackDuration('tickets',settings.durationMinutes):null,
@@ -1388,6 +1408,7 @@ if(launchLock)void app.whenReady().then(async()=>{
     __recallDesktopReady:()=>focusSurface&&englishNative&&focusGuard.allowsOtherApps,
   });
   await installHandlers();makeWindow();
+  if(process.argv.includes('--osint')&&!taskBusy())void osint.open().catch(reportBackgroundError);
   window!.webContents.session.setPermissionRequestHandler((contents,permission,callback,details)=>{
     const audioOnly=permission==='media'&&'mediaTypes' in details&&details.mediaTypes?.join(',')==='audio';
     if(!audioOnly||!details.isMainFrame){callback(false);return;}
