@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {syntaxFor,syntaxEdit} from '../src/modules/postgresql/learning-examples';
 import {SQLChat} from '../electron/sql-chat';
 import {validSession} from '../electron/store';
 import type {SessionRecord, Task} from '../src/core/contracts';
@@ -16,6 +17,27 @@ function createSession():SessionRecord {
   return {version:1,id:'chat-session',moduleId:'postgresql',contentVersion:'1',dayKey:'2026-11-18',mode:'practice',startedAt:'2026-11-18T10:00:00Z',currentIndex:0,
     activeMs:0,tasks:[task,{...task,id:'b'},{...task,id:'c'}],answers:['select id from items','',''],attempts:[],hintLevels:[0,0,0],solved:[false,false,false],taskElapsedMs:[0,0,0]};
 }
+
+test('A request about syntax edits an ordinary exercise without sending the draft or changing criteria',async()=>{
+  const session=createSession();
+  session.tasks[0]={...task,templateId:'delete:1',topicIds:['delete'],brief:'Видали запис та залежні рядки.'};
+  const before=structuredClone(session);
+  const chat=new SQLChat({
+    async generate(){throw Error('Unexpected provider call');},
+    async chain(){throw Error('Unexpected provider call');}
+  },()=>({keys:{},models:{}}),()=>true);
+  const ask=(question:string)=>chat.ask(session,{sessionId:session.id,taskId:task.id,question});
+  for(const question of ['Можеш в завдання додати цей синтакс','Маю на увазі в умову додати, щоб я бачив','Замінити тіпа пусте поле на синтаксис під умовою','Я мав на увазі синтаксис DELETE FROM назва_таблиці WHERE умова;']){
+    const edit=await ask(question);
+    assert.ok(edit.syntaxTopic);
+    assert.equal(syntaxFor(session.tasks[0],edit.syntaxTopic),'DELETE FROM назва_таблиці WHERE умова;');
+    assert.equal(edit.wording,undefined);
+  }
+  assert.equal((await ask('Сховай синтаксис')).syntaxTopic,null);
+  assert.deepEqual(before,session);
+  for(const q of ['Я не помню syntax','Покажи синтаксис','Не додавай синтаксис в умову','Як змінити умову WHERE у запиті?','Поясни цей приклад'])assert.equal(syntaxEdit(q,[]),undefined);
+  assert.equal(syntaxEdit('Встав цей синтаксис у завдання',[{text:'UPDATE t SET city=... WHERE id=...'}]),'update');
+});
 
 test('Luna pins and removes one lesson example locally, including after a chat-only example',async()=>{
   const session=createSession();

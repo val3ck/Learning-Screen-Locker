@@ -12,7 +12,7 @@ const {makeTask}=await tsImport('../src/modules/postgresql/templates.ts',import.
 const {nextLesson}=await tsImport('../src/modules/postgresql/continuation.ts',import.meta.url);
 const {dayKey}=await tsImport('../src/core/calendar.ts',import.meta.url);
 const index=catalog.findIndex(topic=>topic.id==='upsert');
-const task=makeTask(index,0,14,1);
+const task=makeTask(index,0,14,1,'support');
 const {topicId,title,explanation}=nextLesson(catalog.slice(0,index).map(topic=>topic.id));
 assert.equal(topicId,'upsert');
 assert.match(task.brief,/\bclients\b/);
@@ -127,6 +127,9 @@ try{
   const visibleCode='.learning-step #sql-learning-example pre code:visible';
   assert.equal(await page.locator(visibleCode).count(),0);
   await page.locator('.sql-chat-launcher').click();
+  await ask(page,'Можеш в завдання додати цей синтакс DELETE FROM');
+  await page.locator('#sql-syntax code').waitFor();
+  assert.equal(await page.locator('#sql-syntax code').innerText(),'DELETE FROM назва_таблиці WHERE умова;');
   await ask(page,'зміни текст так, щоб пілся пояснення йшов один приклад синтаксису');
   const first=await example(page);
   await ask(page,'Так - поміняй це у навчальній вправі');
@@ -134,6 +137,10 @@ try{
   await closeSession();
   page=await resume();
   assert.equal(await example(page),first);
+  assert.match(await page.locator('#sql-syntax code').innerText(),/DELETE FROM/);
+  await page.locator('#sql-syntax-toggle').click();
+  await page.locator('#sql-syntax').waitFor({state:'hidden'});
+  console.log('PASS SQL syntax pinned by Luna, restored and removed.');
   await page.locator('#sql-hide-example').click();
   await page.locator(visibleCode).waitFor({state:'hidden'});
   assert.equal(await page.locator('#answer').inputValue(),draft);

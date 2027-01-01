@@ -10,6 +10,7 @@ contextBridge.exposeInMainWorld('recallAppearance', {
 });
 
 contextBridge.exposeInMainWorld('recallTutorChat', {
+  practice: () => ipcRenderer.invoke('recall:tutor-practice'),
   ask: (input: unknown) => ipcRenderer.invoke('recall:tutor-chat', input),
   preferences: (input?: unknown) => ipcRenderer.invoke('recall:tutor-chat-preferences', input),
 });

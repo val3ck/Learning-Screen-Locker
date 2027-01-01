@@ -1,14 +1,19 @@
 import type {Task,GenerationContext} from '../../core/contracts';
 import {catalog,CONTENT_VERSION,expandSkills,topicIds} from './catalog';
 import {domains,fixture,random} from './fixtures';
+import {reportScenario} from './report-scenarios';
+import {writeScenario} from './write-scenarios';
 import {additionalVariant} from './additional-variants';
 import {distinctPractice,functionReviews,practiceProfile} from './practice-profile';
+import {sqlPracticeNeeds} from './adaptive';
 import type {SQLPayload} from './types';
 export type {SQLPayload} from './types';
 export const VARIANTS_PER_TOPIC=4;
-export function makeTask(index:number,variant:number,seed:number,difficulty=1):Task {
+export function makeTask(index:number,variant:number,seed:number,difficulty=1,domainId?:string):Task {
   if(!Number.isInteger(variant)||variant<0||variant>=VARIANTS_PER_TOPIC)throw new Error('Невідомий варіант вправи.');
-  const r=random(seed);const d=domains[Math.floor(r()*domains.length)];
+  const r=random(seed),picked=domains[Math.floor(r()*domains.length)];
+  const d=domainId===undefined?picked:domains.find(domain=>domain.id===domainId);
+  if(!d)throw new Error('Невідома навчальна база.');
   const a=d.actors,p=d.items,o=d.events,l=d.lines,b=variant%2===1;
   const n=[20,30,40,50][Math.floor(r()*4)], tax=b?1.1:1.2, threshold=b?60:80;
   let brief='',solution='',ordered=false,verify:string|undefined,metadata:string|undefined;
@@ -63,11 +68,58 @@ export function makeTask(index:number,variant:number,seed:number,difficulty=1):T
   const templateId=`${topicIds[index]}:${variant}`;
   return {moduleId:'postgresql',contentVersion:CONTENT_VERSION,id:`${templateId}:${seed}`,templateId,topicIds:required,seed,difficulty,title:`${d.title} · ${catalog[index].title}`,brief:`${d.title}: потрібен невеликий робочий результат.\n\n${brief}`,hints:[],starter:'-- Напиши свій запит тут\n',tables:fixture(d,seed,0).tables,payload:{domainId:d.id,solution,ordered,verify,catalog:metadata,probes,transaction} satisfies SQLPayload};
 }
+function applyScenario(task:Task,known:Set<string>):boolean {
+  const payload=task.payload as SQLPayload;
+  const [topic,v]=task.templateId.split(':');
+  const domain=domains.find(d=>d.id===payload.domainId);
+  if(!domain||task.review||task.learning||payload.ai||payload.scenario)return false;
+  const definition=writeScenario(topic,Number(v),domain,known)??reportScenario(topic,Number(v),domain,known);
+  if(!definition)return false;
+  const {title,key,brief,extraSkills=[],...sql}=definition;
+  const required=expandSkills([topic,...extraSkills]);
+  if(!required.every(id=>known.has(id)))return false;
+  task.topicIds=required;
+  task.title=domain.title+' · '+title;
+  task.brief=brief;
+  task.templateId+=':mix:'+key;
+  task.id=task.templateId+':'+task.seed;
+  task.payload={domainId:domain.id,ordered:false,...sql,scenario:{key,kind:sql.verify?'write':'report'}} satisfies SQLPayload;
+  return true;
+}
+
+export function scenarioTask(topic:string,variant:number,seed:number,known:Set<string>,domainId:string):Task|undefined {
+  const index=topicIds.indexOf(topic);
+  if(index<0||!known.has(topic)||!domains.some(d=>d.id===domainId))return;
+  const task=makeTask(index,variant,seed,1,domainId);
+  if(applyScenario(task,known))return task;
+}
+
+export function practiceCandidates(known:Set<string>,r:()=>number,difficulty=1):Task[]{
+  const tasks:Task[]=[];
+  for(const [index,topic] of catalog.entries()){
+    if(!known.has(topic.id))continue;
+    for(let v=0;v<VARIANTS_PER_TOPIC;v++){
+      const task=makeTask(index,v,Math.floor(r()*0xffffffff),difficulty);
+      applyScenario(task,known);
+      if(task.topicIds.every(id=>known.has(id)))tasks.push(task);
+    }
+  }
+  return tasks;
+}
+
+export const family=(id:string)=>id.split(':').slice(0,2).join(':');
+const scenario=(task:Task)=>(task.payload as SQLPayload)?.scenario;
+export function differentExercises(pool:Task[],used:Task[]){
+  const unused=pool.filter(t=>!used.some(old=>family(old.templateId)===family(t.templateId)));
+  const choices=unused.length?unused:pool;
+  const unique=choices.filter(t=>!scenario(t)||!used.some(old=>scenario(old)?.key===scenario(t)?.key));
+  return unique.length?unique:choices;
+}
+
 export function generateTasks(context:GenerationContext):Task[] {
   const known=new Set(context.confirmedTopicIds);const r=random(context.seed);
-  const candidates=catalog.map((_,i)=>i).flatMap(i=>Array.from({length:VARIANTS_PER_TOPIC},(_,v)=>makeTask(i,v,Math.floor(r()*0xffffffff)))).filter(t=>t.topicIds.every(id=>known.has(id)));
+  const candidates=practiceCandidates(known,r);
   if(!candidates.length)throw new Error('Ще немає підтверджених тем для повторення. Спочатку здай вправу в тренажері.');
-  const family=(id:string)=>id.split(':').slice(0,2).join(':');
   const recent=context.sessions.filter(s=>Date.parse(s.startedAt)>Date.parse(context.now)-7*86400000).flatMap(s=>s.tasks.map(t=>family(t.templateId)));
   const score=(t:Task)=>Math.min(...t.topicIds.map(id=>{const h=context.history[id];return !h||!h.lastReviewedAt?-1e15:Date.parse(h.dueAt)<=Date.parse(context.now)?Date.parse(h.dueAt):1e15+Date.parse(h.lastReviewedAt);}));
   const primaryIndex=(t:Task)=>topicIds.indexOf(t.templateId.split(':')[0]);
@@ -76,10 +128,25 @@ export function generateTasks(context:GenerationContext):Task[] {
   const last=context.sessions.filter(s=>s.outcome==='completed'&&s.mode!=='demo').slice(-5);
   const average=last.length?last.reduce((s,x)=>s+x.activeMs,0)/last.length:600000;
   const easier=average>15*60000, harder=average<5*60000;
+  // Reserve one slot for a difficult skill. Keep the other slots on the
+  // usual spaced schedule, including the rotation of functions and writes.
+  const target=sqlPracticeNeeds(context.sessions,known).find(row=>candidates.some(t=>t.topicIds[0]===row.taskId));
+  const focus=target&&candidates.filter(t=>t.topicIds[0]===target.taskId);
+  const focusSlot=!focus?-1:primaryIndex(focus[0])<=9?0:
+    focus.some(t=>scenario(t)?.kind==='report'&&practiceProfile(t).focus.length)?1:2;
   for(let slot=0;slot<3;slot++){
-    let pool=candidates.filter(t=>!chosen.some(c=>family(c.templateId)===t.templateId));
-    if(!pool.length)pool=[...candidates];
-    if(slot===1){
+    let pool=differentExercises(candidates,chosen);
+    const targeted=slot===focusSlot;
+    if(targeted&&focus)pool=differentExercises(focus,chosen);
+    else if(target){
+      const others=pool.filter(t=>t.topicIds[0]!==target.taskId);
+      if(others.length)pool=others;
+    }
+    if(!targeted&&slot===2&&!last.at(-1)?.tasks.some(t=>scenario(t)?.kind==='write')){
+      const changes=pool.filter(t=>scenario(t)?.kind==='write'&&['insert','update','delete'].includes(t.topicIds[0]));
+      if(changes.length)pool=changes;
+    }
+    if(!targeted&&slot===1){
       const alreadyChosen=new Set(chosen.flatMap(task=>practiceProfile(task).focus));
       const functionPractice=pool.map(task=>({task,focus:practiceProfile(task).focus.filter(name=>!alreadyChosen.has(name))}))
         .filter(candidate=>candidate.focus.length)
@@ -87,26 +154,32 @@ export function generateTasks(context:GenerationContext):Task[] {
       if(functionPractice.length){
         const oldest=Math.min(...functionPractice.map(candidate=>candidate.age));
         pool=functionPractice.filter(candidate=>candidate.age===oldest).map(candidate=>candidate.task);
+        const reports=pool.filter(t=>scenario(t)?.kind==='report'&&t.topicIds.includes('joins'));
+        if(reports.length)pool=reports;
       }
     }
     const differentTopics=pool.filter(t=>!chosen.some(c=>c.topicIds[0]===t.topicIds[0]));
     if(differentTopics.length)pool=differentTopics;
-    if(slot===0){
+    if(!targeted&&slot===0){
       const cap=Math.min(easier?4:9,Math.max(...candidates.map(primaryIndex)));
       const warm=pool.filter(t=>primaryIndex(t)>=Math.min(2,cap)&&primaryIndex(t)<=cap);if(warm.length)pool=warm;
     }
     pool=distinctPractice(pool,chosen);
-    const fresh=pool.filter(t=>!recent.includes(t.templateId));if(fresh.length)pool=fresh;
+    const fresh=pool.filter(t=>!recent.includes(family(t.templateId)));if(fresh.length)pool=fresh;
+    const newDomain=pool.filter(t=>!chosen.some(c=>(c.payload as SQLPayload).domainId===(t.payload as SQLPayload).domainId));
+    if(newDomain.length)pool=newDomain;
     pool.sort((a,b)=>score(a)-score(b)||(slot===2&&easier?primaryIndex(a)-primaryIndex(b):primaryIndex(b)-primaryIndex(a)));
-    const base=pool[0];const index=primaryIndex(base);
-    // New seed also for a repeated family when the curriculum is very small.
-    const task=makeTask(index,Number(base.templateId.split(':')[1]),Math.floor(r()*0xffffffff),slot===0?0:harder?2:1);
-    if(slot===2||harder&&slot===1)combineTask(task,known);
+    const task=pool[0];
+    task.difficulty=slot===0?0:harder&&!targeted?2:1;
+    if(targeted&&target){
+      task.selectionReason='Luna підібрала ще одну вправу на тему «'+target.label+'». Невдалих спроб — '+target.misses+', підказок — '+target.hints+'.';
+    }else if(slot===2||harder&&slot===1)combineTask(task,known);
     chosen.push(task);
   }
   return chosen;
 }
 export function combineTask(task:Task,known:Set<string>):void {
+  if(task.learning||task.review||(task.payload as SQLPayload).scenario||applyScenario(task,known))return;
   const index=topicIds.indexOf(task.templateId.split(':')[0]);const payload=task.payload as SQLPayload;
   const domain=domains.find(d=>d.id===payload.domainId)!;
   const stockCase=index===13&&[1,3].includes(Number(task.templateId.split(':')[1]));

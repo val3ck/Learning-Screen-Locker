@@ -8,13 +8,18 @@ import { makeNodePrompt } from '../electron/node-night-ai';
 test('desktop Luna receives a fresh code attachment, never keys or side-question drafts', () => {
   const context = { section: 'check', starter: 'starter()' };
   const ask = (btw: boolean) => makeNodePrompt('А що тепер?', 'x'.repeat(3200) + 'current()', context,
-    'Practice', [], undefined, btw, true, true, 'Error: key-abc; password=hidden', ['key-abc']);
+    'Practice', [], undefined, btw, true, true, 'Error: key-abc; password=hidden', ['key-abc'],[
+      {taskId:'private',label:'Streams',checks:3,misses:2,hints:1,latestScore:67,lastAt:'do not export',basis:'history'},
+    ]);
   const normal = ask(false);
   assert.doesNotMatch(normal.user, /key-abc|hidden/);
   const payload = JSON.parse(normal.user);
+  assert.deepEqual(payload.practiceFocus,[{task:'Streams',checks:3,misses:2,hints:1,score:67}]);
+  assert.doesNotMatch(normal.user,/do not export|private/);
   assert.ok(payload.code.endsWith('current()'));
   assert.ok(payload.testOutput.startsWith('Error:'));
   const side = JSON.parse(ask(true).user);
+  assert.equal(side.practiceFocus, undefined);
   assert.equal(side.code, undefined);
   assert.equal(side.testOutput, undefined);
 });

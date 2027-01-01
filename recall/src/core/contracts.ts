@@ -10,6 +10,8 @@ export interface Task {
   learning?:{topicId:string;title:string;explanation:string;showExample?:boolean};
   review?:{brief:string;completed:number};
   wording?:string;
+  syntaxTopic?:string;
+  diagnosis?:{line?:number;kind?:string};
 }
 export interface SQLOutputSample { columns:string[]; rows:string[][]; count:number }
 export interface SQLComparison { expected?:SQLOutputSample; actual?:SQLOutputSample; otherData?:boolean }
@@ -45,7 +47,7 @@ export interface SQLAIStatus {enabled:boolean;lunaConfigured:boolean;fallbackEna
 export const SQL_CHAT_LIMIT = 5;
 export const SQL_CHAT_QUESTION_LIMIT = 1200;
 export interface SQLChatRequest {sessionId:string;taskId:string;question:string;feedback?:string;output?:SQLComparison;luna?:LunaOptions}
-export interface SQLChatReply {answer:string;model:string;provider:string;wording?:string;showLearningExample?:boolean}
+export interface SQLChatReply {answer:string;model:string;provider:string;wording?:string;showLearningExample?:boolean;syntaxTopic?:string|null}
 export interface SharedAISettings {
   providers:{id:LunaProvider;configured:boolean;model:string;effort?:LunaEffort}[];
   order?:LunaProvider[];automaticFallback?:boolean;hybridRouting?:boolean;
@@ -96,7 +98,7 @@ export interface DesktopAPI {
   openCourse():Promise<{ok:boolean; message:string}>;
   importProgress():Promise<{ok:boolean; message:string}>;
   openStatistics():Promise<void>;
-  start(mode:'practice'|'demo'):Promise<Bootstrap>;
+  start(mode:'practice'|'demo'|'sql-review'):Promise<Bootstrap>;
   saveSession(session:SessionRecord):Promise<void>;
   sqlDraft(sessionId:string,index:number,answer:string):Promise<void>;
   finishSession(session:SessionRecord):Promise<void>;

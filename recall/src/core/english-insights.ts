@@ -1,4 +1,5 @@
 import type {EnglishDocument,EnglishGradeJournalEntry as Check} from '../modules/english/types';
+import {englishDifficulty} from './difficulty';
 import {kyivDayKey} from './calendar';
 import {englishStudyTime} from './study-statistics';
 
@@ -114,7 +115,7 @@ export function summarizeEnglishGrades(entries:readonly Check[]){
     }),
     recent:count>=3?{count,average:mean(scores.slice(-count)),previous:mean(scores.slice(-count*2,-count))}:null,
   };
-  return {grades,byLesson};
+  return {grades,byLesson,difficulty:englishDifficulty(entries)};
 }
 
 export type EnglishGradeSummary=ReturnType<typeof summarizeEnglishGrades>;

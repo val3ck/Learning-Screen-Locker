@@ -2,6 +2,8 @@ export interface SQLPayload {
   domainId:string;
   solution:string;
   ordered:boolean;
+  bug?:{line:number;kind:string;explanation:string};
+  scenario?:{key:string;kind:'write'|'report'};
   ai?:{version:number;provider:string;model:string;generatedAt:string;plan:unknown};
   verify?:string;
   catalog?:string;

@@ -76,6 +76,11 @@ h1,h2,h3,h4,.review-summary b,.progress-ring b { font-family: inherit; font-weig
 /* The sticky timer changes height when practice actions and warnings appear. */
 .workspace { --session-offset: var(--session-height, 0px); }
 .lesson-page { padding-top: 24px; }
+.page.luna-warmup { padding-block: 18px 0; }
+.luna-warmup>.section-heading { flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
+.luna-warmup h2 { margin: 4px 0 0; font-size: 18px; line-height: 1.4; }
+.luna-warmup .quiz-card { margin: 0; border-left: 4px solid var(--green); }
+.luna-warmup .quiz-card h3 { font-size: 16px; line-height: 1.5; }
 .back-link { margin-bottom: 17px; }
 .lesson-heading h1 { font-size: clamp(28px,2.65vw,36px); letter-spacing: -.035em; margin-bottom: 10px; }
 .lesson-meta { color: var(--muted); font-size: 13px; margin: 14px 0 18px; }

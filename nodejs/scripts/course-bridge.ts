@@ -8,6 +8,8 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { lessons, lessonById } from '../src/content/catalog';
+import { lunaPracticeContext, practiceGuidance } from '../../recall/src/core/adaptive-practice';
+import { nodeDifficulties } from '../src/lib/adaptive-review';
 import { freshProgress, parseProgress, type Progress } from '../src/lib/progress';
 import { mergeProgress, ProgressConflict } from '../src/lib/progress-merge';
 import { nightPlan, relevantTopics } from '../src/lib/night-plan';
@@ -432,8 +434,10 @@ export function createCourseBridge(
           ? [{ role: 'user', text: clean(parsedBtw.question, NODE_CHAT_QUESTION_LIMIT) }]
           : [...(body.luna?options.history.map(turn=>({...turn,text:clean(turn.text,450)})):chatMessages.slice(1-NODE_CHAT_LIMIT)), { role: 'user', text: clean(parsedBtw.question, NODE_CHAT_QUESTION_LIMIT) }];
 
+        const practiceFocus=parsedBtw.btw?undefined:lunaPracticeContext(nodeDifficulties(progress));
         const system = [
           'You are Luna, a Ukrainian Node.js and Backend mentor in Backend Path.',
+          ...(practiceFocus?[practiceGuidance]:[]),
           'Answer in Ukrainian unless asked otherwise.',
           parsedBtw.btw
             ? 'This is a /btw ("до речі") side question. Answer it directly, clearly, and practically in 2–4 sentences (with a short code snippet if useful), even if it explores under-the-hood Node.js/V8 internals or compares tools outside the current exercise checklist.'
@@ -445,6 +449,7 @@ export function createCourseBridge(
 
         const user = JSON.stringify({
           mode: parsedBtw.btw ? 'btw' : 'lesson',
+          practiceFocus,
           lesson: {
             id: lesson.id,
             title: clean(lesson.title, 240),

@@ -85,7 +85,7 @@ export const ticketProjects: Project[] = [
 
 export type TicketProject = Project;
 export type PracticeTicket = Ticket;
-export type TicketReport = {passed:boolean; rows:{label:string; ok:boolean; detail:string}[]};
+export type TicketReport = {history?:import('./check-history').CheckHistory; passed:boolean; rows:{label:string; ok:boolean; detail:string}[]};
 export type LiveTicket = {repo:string; number:number; title:string; base:string; revision:string;
   status:'available'|'published'|'merged'|'closed'|'claimed'; pr?:number; verifiedCommit?:string;
   report?:TicketReport; issueState?:'open'|'closed'};

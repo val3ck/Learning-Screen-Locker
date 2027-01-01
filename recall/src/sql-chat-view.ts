@@ -47,11 +47,11 @@ export class SQLChatView {
           <button class="sql-chat-close" type="button" aria-label="Згорнути чат">×</button>
         </header>
         <div class="sql-chat-content">
-          <p class="sql-chat-note">Питання про розв’язання рахується як підказка. Luna бачить умову, схему, твій SQL і зразки результатів. Щоб змінити текст вправи, напиши «Заміни “…” на “…”».</p>
+          <p class="sql-chat-note">Питання про розв’язання рахується як підказка. Luna бачить умову, схему, твій SQL і зразки результатів. Напиши «Додай цей синтаксис в умову» або уточни, який текст змінити.</p>
           <div class="sql-chat-messages" role="log" aria-label="Діалог із тренером" hidden></div>
           <div class="luna-btw" role="status" hidden></div>
           <form>
-            <label for="sql-chat-question">Твоє запитання</label>
+            <div class="sql-edit-actions"><label for="sql-chat-question">Твоє запитання</label><button type="button" class="text-button" data-edit-brief>Змінити умову</button></div>
             <textarea id="sql-chat-question" rows="2" maxlength="${SQL_CHAT_QUESTION_LIMIT}" placeholder="Наприклад, чому в результаті дублікати?"></textarea>
             <div class="sql-chat-actions"><p class="sql-chat-status" role="status"></p><button class="button primary" type="submit" title="Enter — надіслати · Shift+Enter — новий рядок" aria-keyshortcuts="Enter">Запитати</button></div>
           </form>
@@ -65,7 +65,15 @@ export class SQLChatView {
     const form=panel.querySelector<HTMLFormElement>('form')!;
     const question=form.querySelector('textarea')!;
     question.addEventListener('keydown',event=>{if(lunaSendKey(event,'code')){event.preventDefault();form.requestSubmit();}});
-    const button=form.querySelector('button')!;
+    const button=form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    const edit=form.querySelector<HTMLButtonElement>('[data-edit-brief]')!;
+    edit.onclick=()=>{
+      const prefix='Зміни текст умови. ';
+      if(!chat.draft.startsWith(prefix))chat.draft=prefix+chat.draft;
+      this.update();
+      question.focus();
+      question.setSelectionRange(question.value.length,question.value.length);
+    };
     const status=form.querySelector<HTMLElement>('[role="status"]')!;
     const side=panel.querySelector<HTMLElement>('.luna-btw')!;
     form.before(lunaControls(this.prefs,value=>{this.prefs=localLunaPreferences('postgresql',value);this.update();},()=>{
@@ -114,6 +122,7 @@ export class SQLChatView {
       log.hidden=!messages.length;
       log.scrollTop=log.scrollHeight;
       question.readOnly=!!chat.pending;
+      edit.disabled=!!chat.pending;
       if(question.value!==chat.draft)question.value=chat.draft;
       button.disabled=!chat.draft.trim()||!!chat.pending;
       status.textContent=chat.pending?'Чекаємо на відповідь…':chat.error;
@@ -138,7 +147,7 @@ export class SQLChatView {
       const output=await this.onSend(request.sessionId,request.taskId,parsed.question,parsed.btw,history);
       if(this.conversation!==chat)return;
       const reply=await window.recall.sqlChat({...request,output,luna:{...this.prefs,history}});
-      if((reply.wording||reply.showLearningExample!==undefined)&&!(await this.onEdit(request.sessionId,request.taskId,reply))){
+      if((reply.wording||reply.syntaxTopic!==undefined||reply.showLearningExample!==undefined)&&!(await this.onEdit(request.sessionId,request.taskId,reply))){
         throw Error('Вправа вже змінилася. Текст залишився без змін.');
       }
       chat.model=reply.model;

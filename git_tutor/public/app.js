@@ -152,6 +152,7 @@ function drawRepo() {
   get('repo-status').replaceChildren(...parts);
 }
 
+let practiceIds = [];
 function nextMission() {
   const course = view.chapters.flatMap(chapter => chapter.items);
   const i = course.findIndex(item => item.id === view.mission.id);
@@ -195,6 +196,8 @@ function drawMenu() {
     }));
     return;
   }
+  const items = view.chapters.flatMap(chapter=>chapter.items);
+  const suggested = practiceIds.map(id=>items.find(item=>item.id===id)).find(item=>item&&item.id!==view.mission.id);
   content.replaceChildren(...view.chapters.flatMap(({ title, items }) => [
     node('h3', title),
     ...items.map(item => {
@@ -205,6 +208,12 @@ function drawMenu() {
       return button;
     }),
   ]));
+  if(suggested){
+    const button=node('button',suggested.title,'lesson');
+    button.type='button';
+    button.dataset.mission=suggested.id;
+    content.prepend(node('h3','Luna радить повторити'),button);
+  }
 }
 
 function criteria(checks, announceState = false) {
@@ -291,6 +300,9 @@ async function perform(input, { save = true, focus = false, after } = {}) {
     if (save) await flushEditor();
     const data = input ? await api(input) : view;
     if (input?.type === 'reset') { dirty = false; currentFile = ''; }
+    if(input?.type==='state'||input?.type==='check'){
+      practiceIds=await window.recallTutorChat?.practice?.().catch(()=>[])??[];
+    }
     if (data) load(data);
     if (input?.type === 'reset') {
       get('check-result').hidden = true;

@@ -3,6 +3,8 @@ import path from 'node:path';
 import {clockDue,kyivDayKey,type ClockTime} from '../src/core/calendar';
 import {FocusClock} from '../src/core/learning';
 import {ticketProjects,ticketTrackTitle,type TicketView,type TicketState} from '../src/core/daily-tickets';
+import {ticketDifficulty} from '../src/core/difficulty';
+import {recordCheck} from '../src/core/check-history';
 import {TicketWorkspace} from './ticket-workspace';
 import {liveSuggestions,pullForm,recheckIssue,refreshLive,takeLive,verifyFork} from './ticket-github';
 import type {Store} from './store';
@@ -40,6 +42,7 @@ export class DailyTicketsWindow {
     this.workspace=new TicketWorkspace(path.join(options.store.root,'ticket-workspaces'));
   }
 
+  get difficulty(){return ticketDifficulty(this.state);}
   get progress(){
     return {done:ticketProjects.flatMap(p=>p.tickets).filter(t=>this.state.results[t.id]?.report.passed).length,
       total:ticketProjects.reduce((sum,p)=>sum+p.tickets.length,0)};
@@ -130,8 +133,12 @@ export class DailyTicketsWindow {
       const previous=this.state.results[ticket.id];
       const earlier=ticket.historical?[]:project.tickets.slice(0,project.tickets.indexOf(ticket)).filter(t=>!t.historical);
       const report=await this.workspace.check(project,ticket,earlier);
-      if(!this.state.results[ticket.id]?.report.passed||report.passed)
-        this.state.results[ticket.id]={report,assisted:this.state.assisted.includes(ticket.id),at:new Date().toISOString()};
+      const at=new Date().toISOString();
+      const history=recordCheck(previous?.report,report.passed,at);
+      // A failed recheck counts as practice but must not undo a completed ticket.
+      this.state.results[ticket.id]=previous?.report.passed&&!report.passed
+        ? {...previous,report:{...previous.report,history}}
+        : {report:{...report,history},assisted:this.state.assisted.includes(ticket.id),at};
       const failed=report.rows.find(row=>!row.ok);
       this.options.assistContext?.({course:'Daily Tickets',lessonId:project.id,lessonTitle:ticket.title,taskId:ticket.id,scope:'ticket:'+project.id+':'+ticket.id,
         prompt:ticket.description,answer:report.rows.map(row=>`${row.label}: ${row.detail}`).join('\n').slice(0,12000),
@@ -163,7 +170,8 @@ export class DailyTicketsWindow {
     }else if(action==='live-check'&&this.state.live){
       const live=this.state.live,source=ticketProjects.find(p=>p.repo===live.repo)!;
       const result=await this.workspace.checkLive(source,live.revision,live.number);
-      this.state.live={...live,report:result.report,verifiedCommit:result.report.passed?result.head:undefined};
+      const history=recordCheck(live.report,result.report.passed,new Date().toISOString());
+      this.state.live={...live,report:{...result.report,history},verifiedCommit:result.report.passed?result.head:undefined};
     }else if(action==='live-pr'&&this.state.live&&typeof value==='string'){
       const live=this.state.live,source=ticketProjects.find(p=>p.repo===live.repo)!;
       const folder=this.workspace.liveFolder(source,live.number);

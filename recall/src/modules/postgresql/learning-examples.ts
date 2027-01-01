@@ -42,6 +42,61 @@ const examples:Record<string,string>={
   'product-report': "SELECT c.id, COALESCE(SUM(t.seats), 0) AS sold,\n       COALESCE(SUM(t.seats * t.price), 0) AS revenue\nFROM concerts c\nLEFT JOIN tickets t ON t.concert_id = c.id AND t.paid\nGROUP BY c.id ORDER BY c.id;",
 };
 
+// Generic forms only. Never paste the current exercise's answer into the hint.
+const patterns:Record<string,string>={
+  delete:'DELETE FROM назва_таблиці WHERE умова;',
+  insert:'INSERT INTO назва_таблиці (поле_1, поле_2)\nVALUES (значення_1, значення_2),\n       (значення_3, значення_4);',
+  update:'UPDATE назва_таблиці SET поле = значення WHERE умова;',
+  upsert:'INSERT INTO назва_таблиці (ключ, поле) VALUES (id, значення)\nON CONFLICT (ключ) DO UPDATE SET поле = EXCLUDED.поле;',
+  'create-table':'CREATE TABLE назва_таблиці (\n  id integer PRIMARY KEY,\n  поле text NOT NULL UNIQUE\n);',
+  indexes:'CREATE INDEX назва_індексу ON назва_таблиці (поле);',
+  joins:'SELECT a.поле, b.поле FROM таблиця_1 a\nJOIN таблиця_2 b ON b.ключ = a.id;',
+  'left-join':'SELECT a.поле, b.поле FROM таблиця_1 a\nLEFT JOIN таблиця_2 b ON b.ключ = a.id;',
+  grouping:'SELECT поле, COUNT(*) FROM назва_таблиці\nGROUP BY поле;',
+  having:'SELECT поле, COUNT(*) FROM назва_таблиці\nGROUP BY поле HAVING COUNT(*) > число;',
+  ordering:'SELECT поле FROM назва_таблиці ORDER BY поле ASC;',
+};
+export function syntaxFor(task:Task,topic=task.syntaxTopic??'auto'):string|undefined{
+  if(task.moduleId!=='postgresql')return;
+  const main=task.learning?.topicId??task.topicIds[0];
+  if(topic==='auto'){
+    const payload=task.payload as import('./types').SQLPayload;
+    if(payload?.scenario?.kind==='write'&&!payload.bug){
+      const steps=['create-table','insert','update','delete','indexes'].filter(id=>task.topicIds.includes(id));
+      if(steps.length>1&&main!=='upsert')return steps.map(id=>patterns[id]).join('\n\n');
+    }
+    topic=main;
+  }
+  return Object.hasOwn(patterns,topic)?patterns[topic]:Object.hasOwn(examples,topic)?examples[topic]:undefined;
+}
+
+const operators:[RegExp,string][]=[
+  [/\bon\s+conflict\b|upsert/iu,'upsert'],[/\bdelete\b|видален/iu,'delete'],[/\bupdate\b/iu,'update'],
+  [/\bcreate\s+index\b/iu,'indexes'],[/\bcreate\b/iu,'create-table'],[/\binsert\b/iu,'insert'],
+  [/\bleft\s+join\b/iu,'left-join'],[/\bjoin\b/iu,'joins'],[/\bhaving\b/iu,'having'],
+  [/\bgroup\s+by\b/iu,'grouping'],[/\border\s+by\b/iu,'ordering'],[/\bwhere\b/iu,'where'],
+  [/\b(?:sum|avg|min|max|count)\b/iu,'aggregates'],
+];
+export function syntaxEdit(question:string,history:readonly {text:string}[]):string|null|undefined {
+  if(/(?:не\s+(?:треба\s+)?(?:показ|міня|змін|замін|дода|встав|приб|видал)|do not|don't|(?:в|у) (?:чат|мій запит)|як (?:додати|змінити|прибрати)|[«"].+[»"]\s+на\s+[«"])/iu.test(question))return;
+  const syntax=/синтакс|сінтакс|syntax|шаблон|зразок|приклад/iu;
+  const pin=/прикріп|закріп|дода[йт]|добав|встав|внеси|допиш|впиш|поміня|замін|змін|pin\b|\badd\b/iu;
+  const target=/умов|завдан|вправ|під\s+опис|закріп|прикріп|exercise|task|pin\b/iu;
+  const hide=/прибери|забери|сховай|видали|remove|hide/iu;
+  const context=history.slice(-3).map(m=>m.text).reverse();
+  const explicit=syntax.test(question);
+  const followup=context.some(t=>syntax.test(t))&&/(?:це|його|сюди|мав на увазі|видно|бачив|під умов|в умову|у вправ)/iu.test(question);
+  if(!explicit&&!followup)return;
+  if(hide.test(question))return null;
+  const clarification=/мав на увазі|маю на увазі|тобто/iu.test(question)&&context.some(t=>pin.test(t)&&target.test(t));
+  if(!clarification&&!(pin.test(question)&&(target.test(question)||/с[иі]нтакс|syntax/iu.test(question))))return;
+  for(const text of [question,...(followup||/це[йю]? |його/iu.test(question)?context:[])]){
+    const op=operators.find(([regex])=>regex.test(text));
+    if(op)return op[1];
+  }
+  return 'auto';
+}
+
 export function learningExample(task:Task):string|undefined {
   const topic=task.learning?.topicId;
   if(task.moduleId!=='postgresql'||!topic||!Object.hasOwn(examples,topic))return undefined;

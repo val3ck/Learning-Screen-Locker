@@ -152,7 +152,9 @@ function wslMarkup(lesson){
   </details>`;
 }
 
+let practiceIds=[];
 function lessonMarkup(lesson){
+  const reviewId=practiceIds.find(id=>id!==selected&&view.lessons.slice(0,view.available+1).some(item=>item.id===id));
   const inline=lesson.kind==='command', lab=workspace();
   const done=view.lessons.filter(row=>row.passed).length;
   const atReview=position()===guideSteps().length-1;
@@ -161,6 +163,7 @@ function lessonMarkup(lesson){
       <select id="lesson">${view.lessons.map((row,index)=>`<option value="${escape(row.id)}" ${row.id===selected?'selected':''} ${index>view.available?'disabled':''}>
         ${index+1}. ${escape(row.title)}${row.passed?' ✓':''}</option>`).join('')}</select>
     </label>
+    ${reviewId?`<button type="button" id="luna-review" data-id="${escape(reviewId)}">Luna радить повторити · ${escape(view.lessons.find(item=>item.id===reviewId).title)}</button>`:''}
     <div class="progress"><progress value="${done}" max="${view.lessons.length}" aria-label="Прогрес курсу"></progress>
     <span>${done} із ${view.lessons.length} завершено</span></div>
   </header>
@@ -238,6 +241,8 @@ async function copyCommand(id){
   }
 }
 function bindLesson(){
+  const review=root.querySelector('#luna-review');
+  if(review)review.onclick=()=>{if(!working)selectLesson(review.dataset.id);};
   root.querySelector('#lesson').onchange=event=>selectLesson(event.target.value);
   root.querySelector('#change-distro').onclick=()=>{changingDistro=true;render();root.querySelector('#find-distros').focus();};
   for(const [id,handler] of [
@@ -361,6 +366,7 @@ window.recallSaveTutor=()=>!working&&!polling;
 async function start(){
   try{
     view=await api('state');
+    practiceIds=await window.recallTutorChat?.practice?.().catch(()=>[])??[];
     selected=view.lessons[view.available].id;
     report=current().report;
     render();

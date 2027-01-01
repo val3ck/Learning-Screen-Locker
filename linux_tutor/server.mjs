@@ -91,6 +91,26 @@ function checkedReport(row){
     row.passed===row.checks.every(check=>check.passed);
 }
 
+// Count submissions, not individual checks or preview runs. Older installations
+// have just the latest report, so seed the counters before replacing it.
+function gradeTotals(doc,id,report){
+  const saved=doc.gradeTotals?.[id],previous=doc.reports[id];
+  let checks=0,misses=0;
+  if(Number.isSafeInteger(saved?.checks)&&Number.isSafeInteger(saved.misses)&&
+    saved.misses>=0&&saved.checks>=saved.misses){
+    checks=saved.checks;
+    misses=saved.misses;
+  }else if(typeof previous?.passed==='boolean'&&!previous.technical){
+    checks=1;
+    misses=Number(!previous.passed);
+  }
+  if(!report.technical&&typeof report.passed==='boolean'){
+    checks++;
+    if(!report.passed)misses++;
+  }
+  return {...doc.gradeTotals,[id]:{checks,misses}};
+}
+
 export class CourseProgress {
   constructor(directory,job=wslJob,list=distros){
     this.directory=directory;
@@ -175,9 +195,17 @@ export class CourseProgress {
       if(input.action==='poll')return null;
       if(!existing.technical)return {view:current,report:existing};
     }
+    // A manual submission replaces the displayed report, but the CLI inbox
+    // can still contain the same previously graded submission on every poll.
+    if(input.action==='poll'&&existing?.lastImportedTag===tag)return null;
     if(!importing){
       const report=await this.verify(distro,source,lesson.visible);
-      if(input.action==='test'||input.action==='test-file'||!report.passed)return {view:current,report:{...report,stage:'local',source}};
+      if(input.action==='test'||input.action==='test-file'||!report.passed){
+        if(!report.passed&&(input.action==='submit'||input.action==='submit-file')){
+          await this.commit({...this.document,gradeTotals:gradeTotals(this.document,lesson.id,report)});
+        }
+        return {view:current,report:{...report,stage:'local',source}};
+      }
     }
     let report;
     try{
@@ -185,7 +213,12 @@ export class CourseProgress {
     }catch(error){
       report={technical:true,message:String(error.message||error),source,digest,tag,revision:lesson.revision};
     }
+    if(importing&&!report.technical)report.lastImportedTag=tag;
+    else if(existing?.lastImportedTag)report.lastImportedTag=existing.lastImportedTag;
+    else if(existing?.tag&&!existing.technical)report.lastImportedTag=existing.tag;
+    const duplicate=importing&&existing?.lastImportedTag===tag;
     const next={...this.document,reports:{...this.document.reports,[lesson.id]:report},
+      gradeTotals:duplicate?this.document.gradeTotals:gradeTotals(this.document,lesson.id,report),
       completed:{...this.document.completed}};
     if(report.passed&&!next.completed[lesson.id])next.completed[lesson.id]=new Date().toISOString();
     await this.commit(next);

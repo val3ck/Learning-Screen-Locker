@@ -207,6 +207,17 @@ body:not(.focus-session) > #app > .main { margin-left: var(--workspace-rail); pa
 .track-card-meter { appearance: none; }
 .track-card-meter::-webkit-progress-bar { background: #e7eee4; border-radius: 4px; }
 .track-card-meter::-webkit-progress-value { border-radius: 4px; }
+.difficulty-report { margin: 0 0 18px; }
+.difficulty-report .panel-heading { flex-wrap: wrap; gap: 10px; }
+.difficulty-report h2 { margin: 0; }
+.difficulty-report p { color: var(--workspace-text); font-size: 14px; margin: 8px 0 14px; }
+.difficulty-report details { padding: 10px 0; border-top: 1px solid #dae4d9; }
+.difficulty-report summary { cursor: pointer; font-weight: 600; color: #224d3d; }
+.difficulty-report small { display: inline-block; margin-left: 8px; background: #edf3e9; min-width: 26px; text-align: center; padding: 2px 6px; border-radius: 6px; }
+.difficulty-report ol { padding: 0 5px 0 22px; max-height: 340px; overflow: auto; margin: 10px 0 0; }
+.difficulty-report li { margin: 0 0 9px; line-height: 1.5; overflow-wrap: anywhere; }
+.difficulty-report li span { font-size: 13px; display: block; color: #4f6559; }
+.difficulty-report #difficulty-status { font-size: 13px; margin: 14px 0 0; }
 .study-overview { margin-bottom: 16px; }
 .study-overview > article { display: flex; align-items: center; gap: 16px; padding: 19px 22px; border-radius: 15px; background: #e6f1e3; border-color: #cfdfcf; }
 .study-overview .recall-icon { width: 26px; height: 26px; color: #32684f; }

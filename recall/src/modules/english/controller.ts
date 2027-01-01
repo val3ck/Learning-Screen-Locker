@@ -6,6 +6,8 @@ import * as EngineModule from './vendor/engine';
 import * as Course from './vendor/course';
 import * as Learning from './vendor/learning';
 import {PRACTICE_VERSION,practiceTask,practiceMessage} from './practice';
+import {englishDifficulty} from '../../core/difficulty';
+import {personalizeReview} from './adaptive-review';
 import {canWrapSpeaking,creditedSpeaking,dialogueKey,isSpeakingDialogue,speakingBrief,speakingQuestion,speakingDone,type SpeakingDialogue} from './dialogue';
 import {kyivDayKey} from '../../core/calendar';
 import {envelopeValid,type LearningAction,type LearningController,type LearningEnvelope,type LearningOutcome,type ActivityState} from '../../core/learning';
@@ -61,6 +63,8 @@ export class EnglishController implements LearningController {
   document:EnglishDocument;private engine:any;
   // Desktop publishes grades outside course JSON. Only aggregates stay in memory.
   recordedGrades?:EnglishGradeSummary;
+  // Desktop archives graded answers on save. Only the standalone engine keeps all checks in state.
+  get practiceDifficulty(){return this.recordedGrades?.difficulty??englishDifficulty(this.document.course.gradeJournal?.entries??[]);}
   constructor(state:unknown=newEnglishDocument(),private now:()=>Date=()=>new Date(),private configuredMinutes=()=>defaultDuration('english')){
     this.document=validateEnglishDocument(state);const adapter={getItem:(key:string)=>key==='english_daily_v1'?JSON.stringify(this.document.course):null,setItem:(key:string,value:string)=>{if(key==='english_daily_v1')this.document.course=JSON.parse(value);}};
     this.engine=new Engine(adapter,this.now,kyivDayKey);
@@ -141,6 +145,7 @@ export class EnglishController implements LearningController {
     this.restorePrimary();
     const existing=this.current(),attempt=existing||this.engine.start();
     if(!attempt){day.fulfilled=true;this.changed();return;}
+    if(!existing)personalizeReview(this.engine.state,attempt,this.practiceDifficulty);
     if(existing&&old?.dayKey!==key)attempt.blockIndex=this.firstUnfinished();
     day.targetMinutes=this.configuredMinutes();
     const run=this.createRun(mode,attempt.lessonId,'lesson');

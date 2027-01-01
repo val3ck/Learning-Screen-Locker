@@ -70,6 +70,9 @@ test('Приклади нових уроків і додаткові вправ�
       assert.equal((await executeSQL(db,task,lesson.example,true)).status,'correct',lesson.title);
     }
     const moduleState=state(),session=createSession(postgresql,moduleState,[],'2026-11-13','practice',now,88);session.solved.fill(true);addSpeedBonus(postgresql,moduleState,[],session,5,now,91);
-    const task=session.tasks.at(-1)!;assert.equal((await executeSQL(db,task,postgresql.taskProvider.solution(task),true)).status,'correct');
+    const task=session.tasks.at(-1)!;
+    const bug=(task.payload as import('../src/modules/postgresql/types').SQLPayload).bug;
+    if(bug)task.diagnosis={line:bug.line,kind:bug.kind};
+    assert.equal((await executeSQL(db,task,postgresql.taskProvider.solution(task),true)).status,'correct');
   }finally{await db.close();}
 });

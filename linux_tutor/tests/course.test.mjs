@@ -7,6 +7,26 @@ import {createHash} from 'node:crypto';
 import {lessons} from '../course.mjs';
 import {CourseProgress} from '../server.mjs';
 
+test('legacy report is counted once and rejected submissions survive a later pass',async t=>{
+  const directory=await mkdtemp(join(tmpdir(),'recall-linux-retries-'));
+  t.after(()=>rm(directory,{recursive:true,force:true}));
+  const id=lessons[0].id;
+  let passed=false;
+  const job=async()=>({passed,checks:[{passed,name:'stdout',expected:'ok',actual:passed?'ok':'bad'}]});
+  const course=await new CourseProgress(directory,job).load();
+  await course.commit({version:1,distro:'test-wsl',completed:{},reports:{[id]:{passed:false}}});
+  const source='cat README.txt';
+  await course.action({action:'test',id,source});
+  assert.equal(course.document.gradeTotals,undefined);
+  await course.action({action:'submit',id,source});
+  assert.deepEqual(course.document.gradeTotals[id],{checks:2,misses:2});
+  passed=true;
+  await course.action({action:'submit',id,source});
+  const restored=await new CourseProgress(directory,job).load();
+  assert.deepEqual(restored.document.gradeTotals,{[id]:{checks:3,misses:2}});
+  assert.equal(restored.progress().done,1);
+});
+
 test('all 20 lessons have a distinct local check and a fresh grading case',()=>{
   assert.equal(lessons.length,20);
   assert.equal(new Set(lessons.map(row=>row.id)).size,20);
@@ -79,4 +99,9 @@ test('local tests, untouched submissions, independent grades and retry share one
   const restored=await new CourseProgress(directory,job).load();
   assert.equal(restored.progress().done,1);
   assert.equal(restored.view().available,1);
+  // One failed CLI grade, one successful retry and one manual submission.
+  // Neither the local preview, duplicate inbox reads nor a WSL error count.
+  assert.deepEqual(restored.document.gradeTotals[lesson.id],{checks:3,misses:1});
+  assert.equal(await restored.action({action:'poll',id:lesson.id}),null);
+  assert.deepEqual(restored.document.gradeTotals[lesson.id],{checks:3,misses:1});
 });

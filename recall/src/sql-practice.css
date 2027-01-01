@@ -21,10 +21,27 @@
 .exercise-grid :is(.task-panel,.editor-panel) { border: 1px solid var(--sql-line); border-radius: 16px; background: #fffefa; }
 .exercise-grid .task-panel { padding: clamp(16px, 1.7vw, 25px); }
 .task-panel h2 { margin: 10px 0; font-size: 22px; letter-spacing: -.02em; line-height: 1.25; }
-.task-panel .task-brief { font-size: 15px; line-height: 1.65; color: #314e43; overflow-wrap: anywhere; }
+.task-panel .task-brief { white-space: pre-line; font-size: 15px; line-height: 1.65; color: #314e43; overflow-wrap: anywhere; }
 .task-panel :is(.fine-print,.bonus-note) { font-size: 13px; color: var(--sql-muted); }
 .learning-step .text-button:not([hidden]) { display: block; margin-bottom: 8px; font-size: 13px; }
-#sql-learning-example pre {
+.sql-incident { margin: 12px 0 16px; padding: 14px; border: 1px solid #d2ddd4; background: #f5f8f2; border-radius: 12px; color: #204c3e; font-size: 14px; }
+.sql-incident h3 { margin: 0; font-size: 16px; }
+.sql-incident p { margin: 6px 0 12px; font-size: 14px; line-height: 1.45; }
+.sql-incident fieldset { min-width: 0; margin: 0 0 12px; border: 0; padding: 0; }
+.sql-incident legend { font-size: 13px; margin: 0 0 6px; font-weight: 600; }
+.sql-incident fieldset label { cursor: pointer; padding: 7px; display: grid; grid-template-columns: 15px 20px minmax(0,1fr); gap: 6px; border-radius: 5px; align-items: baseline; margin: 0; }
+.sql-incident fieldset label:hover { background: #eaf0e9; }
+.sql-incident label:has(input:checked) { background: #deece2; box-shadow: inset 3px 0 #287255; }
+.sql-incident input { width: 14px; height: 14px; margin: 0; accent-color: #287255; }
+.sql-incident span { color: #60756b; font-size: 12px; }
+.sql-incident code { white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/1.5 Consolas, monospace; }
+.sql-incident select { width: 100%; font-size: 14px; padding: 7px 10px; min-height: 38px; }
+.sql-brief-tools, .sql-edit-actions { display: flex; align-items: baseline; gap: 6px 14px; flex-wrap: wrap; }
+.sql-brief-tools { margin: 0 0 12px; }
+.sql-edit-actions { justify-content: space-between; }
+.sql-edit-actions .text-button, .sql-brief-tools .text-button { font-size: 13px; }
+#sql-syntax { padding: 12px 14px; border-radius: 10px; background: #edf4ea; color: #275742; font-size: 14px; }
+#sql-syntax pre, #sql-learning-example pre {
   margin: 8px 0 0;
   padding: 12px 14px;
   background: #fffef9;

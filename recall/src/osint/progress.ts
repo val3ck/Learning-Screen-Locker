@@ -1,6 +1,8 @@
 import type {TraceBook,TraceResult} from './traces';
 import {validBoard,type Board} from './board';
 import type {Day} from './types';
+import {rankedDifficulties} from '../core/adaptive-practice';
+import {osintDifficulty} from '../core/difficulty';
 import {dayKey,validRecallDate} from '../core/calendar';
 
 export type Notebook={
@@ -55,7 +57,17 @@ export function dueCards(p:Progress,days:Day[],today=dayKey(new Date())){
     const due=p.reviews[key]?.due??today;
     return due<=today?[{key,day,card,due}]:[];
   }));
-  return pending.sort((a,b)=>a.due.localeCompare(b.due)||a.day.id-b.day.id);
+  if(pending.length<2)return pending;
+  const ranked=rankedDifficulties(osintDifficulty(p,days));
+  const byCard=new Map<string,number>(),byCase=new Map<string,number>();
+  ranked.forEach(({taskId},i)=>{
+    const [day,part,index]=taskId.split(':');
+    if(part==='card')byCard.set(day+'.'+index,i);
+    else if(!byCase.has(day))byCase.set(day,i);
+  });
+  const rank=(key:string)=>byCard.get(key)??(p.reviews[key]?.streak?Infinity:byCase.get(key.split('.')[0])??Infinity);
+  // Keep overdue cards first and only personalize cards that are actually due.
+  return pending.sort((a,b)=>a.due.localeCompare(b.due)||rank(a.key)-rank(b.key)||a.day.id-b.day.id);
 }
 export function recordReview(p:Progress,key:string,correct:boolean,today=dayKey(new Date())){
   const prev=p.reviews[key];

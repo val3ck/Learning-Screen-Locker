@@ -14,8 +14,10 @@ import {solutionView} from './solution-view';
 import {sqlAISettings} from './sql-ai-view';
 import {SQLChatView} from './sql-chat-view';
 import type {Task} from './core/contracts';
-import {learningExample} from './modules/postgresql/learning-examples';
+import {learningExample,syntaxFor,syntaxEdit} from './modules/postgresql/learning-examples';
 import {learningExampleEdit,visibleBrief,requirements,wantsWordingEdit} from './modules/postgresql/review-session';
+import {bugKinds,bugScenarios} from './modules/postgresql/bug-scenarios';
+import type {SQLPayload} from './modules/postgresql/types';
 import {outputSample} from './modules/postgresql/engine';
 import {EnglishScreen} from './modules/english/view';
 import {FolderCoursesView} from './folder-courses-view';
@@ -34,7 +36,7 @@ const sqlChat=new SQLChatView(async(sessionId,taskId,question,btw,history)=>{
   const current=session;
   if(!current||current.id!==sessionId||current.tasks[current.currentIndex]?.id!==taskId)return;
   const index=current.currentIndex, task=current.tasks[index];
-  if(!btw&&(wantsWordingEdit(question)||(task.learning&&learningExampleEdit(question,history)!==undefined)))return;
+  if(!btw&&(wantsWordingEdit(question)||syntaxEdit(question,history)!==undefined||(task.learning&&learningExampleEdit(question,history)!==undefined)))return;
   current.hintLevels[index]++;
   await persist();
   // Run the reference only in the isolated worker on the public data. This is not a learner attempt.
@@ -52,6 +54,10 @@ const sqlChat=new SQLChatView(async(sessionId,taskId,question,btw,history)=>{
   if(edit.showLearningExample!==undefined){
     if(!task.learning||!learningExample(task))return false;
     setLearningExample(task,edit.showLearningExample);
+  }
+  if(edit.syntaxTopic!==undefined){
+    if(edit.syntaxTopic!==null&&!syntaxFor(task,edit.syntaxTopic))return false;
+    setSyntax(task,edit.syntaxTopic);
   }
   if(edit.wording){
     task.wording=edit.wording;
@@ -228,7 +234,8 @@ function osintCard(){
   </section>`;
 }
 function home(){
-  const progress=boot.module.progress;const count=availableTopicIds(boot.module).length;
+  const progress=boot.module.progress,known=availableTopicIds(boot.module),count=known.length;
+  const bugs=count&&!boot.activeSession?bugScenarios(new Set(known),0).length:0;
   const duration=trackDuration('postgresql',boot.settings.durationMinutes),sqlStart=boot.startTimes.postgresql;
   const reminder=sqlStart==='activity'
     ?boot.settings.sqlWarnAfter16!==false?'Запрошення SQL з’явиться після 60–120 хв активного користування ПК.':'Запрошення SQL до 16:00. Після 16:00 вправа відкривається одразу.'
@@ -240,12 +247,13 @@ function home(){
   const chapter=confirmed.length?Math.max(...confirmed.map(t=>t.chapter)):0;
   shell(`${dailyTrack('postgresql')?`<div class="meeting-strip"><span>${recallIcon('today')}${postponed}</span>${button('postpone-home','Пара / демонстрація · 30 хв','secondary',sqlStart===null)}</div>`:''}<section class="page-heading today-heading"><h1>Знання люблять <em>невеликі нагадування.</em></h1><p>Обери, що сьогодні хочеш вивчити або повторити.</p></section>${dailyTrack('postgresql')?`<section class="hero-grid"><article class="practice-card sql-practice">
   <div class="card-top"><span class="pill">${recallIcon('postgresql')} PostgreSQL</span>Щоденна практика</div>
-  <div class="sql-illustration" aria-hidden="true"></div><h2>${count?'Трохи SQL. І день твій.':'Почнемо з твого прогресу.'}</h2><p>${count?'Розігрів, тема для повторення і невеликий робочий звіт. Завдання з тренажера й теми, які ти вже відпрацював у Recall.':'Відкрий звичний тренажер або імпортуй його прогрес. Тоді тут з’являться вправи саме на вивчені теми.'}</p><div class="practice-meta"><span>${recallIcon('history')}${duration} хв</span><span>${recallIcon('task')}3 вправи</span><span>${recallIcon('hint')}Luna поруч</span></div>${button(count?'start-practice':'open-course',count?'Потренуватися зараз <span>↗</span>':'Відкрити SQL-тренажер <span>↗</span>','primary wide')}<small class="card-footnote">${count?`На весь екран на всіх моніторах. Вихід після вправ або через ${duration} хв практики.`:'Поки прогрес не підключено, повноекранні сесії не запускаються.'}</small></article><div class="right-stack"><article class="progress-card recall-block" data-recall-course="postgresql"><div class="card-top"><h3>Прогрес у PostgreSQL</h3><span class="icon-box">${recallIcon('progress')}</span></div><div class="progress-number">${count}<span>/ ${module().catalog.length} тем</span></div><p>${count?`Доступні теми до розділу ${chapter}.<br>Нові навчальні кроки додаються після правильної перевірки.`:'Підключи прогрес — і ми почнемо<br>з того місця, де ти зараз.'}</p><div class="wide-progress"><i style="width:${count/module().catalog.length*100}%"></i></div><div class="card-divider"></div><div class="mini-stat"><span>Уже повторено</span><strong>${reviewed} тем</strong></div><div class="mini-stat"><span>Останнє повернення</span><strong>${last?new Date(last.startedAt).toLocaleDateString('uk-UA'):'Попереду'}</strong></div></article><article class="quiet-card recall-block"><span class="leaf">${recallIcon('hint')}</span><div><h3>Повторення — не іспит</h3><p>Не потрібно пам’ятати все одразу. Підказка — частина навчання, а не помилка.</p></div></article></div></section>`:''}${osintCard()}${learningCards()}${!LEARNING_TRACKS.some(track=>dailyTrack(track.id))?`<section class="panel"><h2>${LEARNING_TRACKS.some(track=>trackEnabled(track.id))?'Щоденних уроків немає':'Усі курси вимкнено'}</h2>${button('choose-tracks',LEARNING_TRACKS.some(track=>trackEnabled(track.id))?'Налаштувати навчання':'Увімкнути курси','primary')}</section>`:''}${dailyTrack('postgresql')?`<section class="below-grid"><article class="flow-card"><div class="section-caption">ЯК ПРОХОДИТЬ SQL-СЕСІЯ</div><div class="flow-steps"><div><span>01</span><h4>Згадати знайоме</h4><p>Спокійний розігрів.</p></div><div><span>02</span><h4>Освіжити деталі</h4><p>Тема, до якої час повернутися.</p></div><div><span>03</span><h4>Поєднати навички</h4><p>Невеликий робочий сценарій.</p></div></div></article><article class="sync-card"><div class="section-caption">ЗВ’ЯЗОК ІЗ ТРЕНАЖЕРОМ</div><p>${progress?'Остання синхронізація: '+new Date(progress.syncedAt).toLocaleString('uk-UA'):'Навчання залишається у твоєму тренажері. Тут — повторення.'}</p><button class="text-button" id="import-progress">Імпортувати JSON <span>↗</span></button>${count?'<button class="text-button" id="open-course">Відкрити тренажер <span>↗</span></button>':''}</article></section>`:''}${!boot.settings.setupComplete?`<section class="setup-strip"><div><strong>Зробимо повторення звичкою?</strong><p>Запрошення з’являтимуться за розкладом у налаштуваннях.</p></div><label class="checkbox"><input type="checkbox" id="setup-autostart" checked> Запускати разом із Windows</label>${button('finish-setup','Зберегти налаштування','secondary')}</section>`:''}`);
+  <div class="sql-illustration" aria-hidden="true"></div><h2>${count?'Трохи SQL. І день твій.':'Почнемо з твого прогресу.'}</h2><p>${count?'Розігрів, тема для повторення і невеликий робочий звіт. Завдання з тренажера й теми, які ти вже відпрацював у Recall.':'Відкрий звичний тренажер або імпортуй його прогрес. Тоді тут з’являться вправи саме на вивчені теми.'}</p><div class="practice-meta"><span>${recallIcon('history')}${duration} хв</span><span>${recallIcon('task')}3 вправи</span><span>${recallIcon('hint')}Luna поруч</span></div>${button(count?'start-practice':'open-course',count?'Потренуватися зараз <span>↗</span>':'Відкрити SQL-тренажер <span>↗</span>','primary wide')}${bugs>=3?button('start-sql-review','Рев’ю SQL · знайди помилку','secondary wide'):''}<small class="card-footnote">${count?`На весь екран на всіх моніторах. Вихід після вправ або через ${duration} хв практики.`:'Поки прогрес не підключено, повноекранні сесії не запускаються.'}</small></article><div class="right-stack"><article class="progress-card recall-block" data-recall-course="postgresql"><div class="card-top"><h3>Прогрес у PostgreSQL</h3><span class="icon-box">${recallIcon('progress')}</span></div><div class="progress-number">${count}<span>/ ${module().catalog.length} тем</span></div><p>${count?`Доступні теми до розділу ${chapter}.<br>Нові навчальні кроки додаються після правильної перевірки.`:'Підключи прогрес — і ми почнемо<br>з того місця, де ти зараз.'}</p><div class="wide-progress"><i style="width:${count/module().catalog.length*100}%"></i></div><div class="card-divider"></div><div class="mini-stat"><span>Уже повторено</span><strong>${reviewed} тем</strong></div><div class="mini-stat"><span>Останнє повернення</span><strong>${last?new Date(last.startedAt).toLocaleDateString('uk-UA'):'Попереду'}</strong></div></article><article class="quiet-card recall-block"><span class="leaf">${recallIcon('hint')}</span><div><h3>Повторення — не іспит</h3><p>Не потрібно пам’ятати все одразу. Підказка — частина навчання, а не помилка.</p></div></article></div></section>`:''}${osintCard()}${learningCards()}${!LEARNING_TRACKS.some(track=>dailyTrack(track.id))?`<section class="panel"><h2>${LEARNING_TRACKS.some(track=>trackEnabled(track.id))?'Щоденних уроків немає':'Усі курси вимкнено'}</h2>${button('choose-tracks',LEARNING_TRACKS.some(track=>trackEnabled(track.id))?'Налаштувати навчання':'Увімкнути курси','primary')}</section>`:''}${dailyTrack('postgresql')?`<section class="below-grid"><article class="flow-card"><div class="section-caption">ЯК ПРОХОДИТЬ SQL-СЕСІЯ</div><div class="flow-steps"><div><span>01</span><h4>Згадати знайоме</h4><p>Спокійний розігрів.</p></div><div><span>02</span><h4>Освіжити деталі</h4><p>Тема, до якої час повернутися.</p></div><div><span>03</span><h4>Поєднати навички</h4><p>Невеликий робочий сценарій.</p></div></div></article><article class="sync-card"><div class="section-caption">ЗВ’ЯЗОК ІЗ ТРЕНАЖЕРОМ</div><p>${progress?'Остання синхронізація: '+new Date(progress.syncedAt).toLocaleString('uk-UA'):'Навчання залишається у твоєму тренажері. Тут — повторення.'}</p><button class="text-button" id="import-progress">Імпортувати JSON <span>↗</span></button>${count?'<button class="text-button" id="open-course">Відкрити тренажер <span>↗</span></button>':''}</article></section>`:''}${!boot.settings.setupComplete?`<section class="setup-strip"><div><strong>Зробимо повторення звичкою?</strong><p>Запрошення з’являтимуться за розкладом у налаштуваннях.</p></div><label class="checkbox"><input type="checkbox" id="setup-autostart" checked> Запускати разом із Windows</label>${button('finish-setup','Зберегти налаштування','secondary')}</section>`:''}`);
   $('choose-tracks')?.addEventListener('click',()=>navigate('settings'));
   $('open-english')?.addEventListener('click',()=>navigate('english'));$('postpone-home')?.addEventListener('click',()=>void postpone());
   $('start-node')?.addEventListener('click',()=>void action(()=>window.recall.nodePractice()));
   for(const id of ['git','vim','linux'] as const)$('start-'+id)?.addEventListener('click',()=>void action(()=>window.recall.browserPractice(id)));
   $('start-tickets')?.addEventListener('click',()=>void action(()=>window.recall.openDailyTickets()));
+  $('start-sql-review')?.addEventListener('click',()=>void start(true));
   $('start-practice')?.addEventListener('click',()=>void start());bindCourse();bindImport();
   $('finish-setup')?.addEventListener('click',()=>void action(async()=>{await window.recall.configure({autoStart:$<HTMLInputElement>('setup-autostart')!.checked});await refresh();notice='Готово. Розклад працюватиме після підключення прогресу.';render();}));
 }
@@ -347,6 +355,19 @@ function showWording(task:Task) {
   if(undo)undo.hidden=!task.wording;
 }
 
+function setSyntax(task:Task,topic:string|null){
+  const panel=$('sql-syntax'),toggle=$('sql-syntax-toggle');
+  if(!panel||!toggle)return;
+  const snippet=topic?syntaxFor(task,topic):undefined;
+  if(snippet)task.syntaxTopic=topic!;
+  else delete task.syntaxTopic;
+  panel.hidden=!snippet;
+  panel.querySelector('code')!.textContent=snippet??'';
+  toggle.textContent=snippet?'Сховати синтаксис':'Додати синтаксис';
+  toggle.setAttribute('aria-expanded',String(!!snippet));
+  toggle.onclick=()=>{setSyntax(task,snippet?null:'auto');void persist();};
+}
+
 function setLearningExample(task:Task,visible:boolean) {
   const panel=$('sql-learning-example'),show=$('sql-show-example');
   if(!task.learning||!panel||!show)return;
@@ -382,6 +403,18 @@ async function enrichReview(current:SessionRecord,task:Task,result:ExecutionResu
   if(text){text.textContent=note;text.hidden=false;}
   await persist();
 }
+function incidentPanel(task:Task,locked:boolean){
+  if(!(task.payload as SQLPayload)?.bug)return '';
+  return `<section class="sql-incident"><h3>Запит колеги</h3>
+    <p>Вибери рядок, де виникла помилка, та її тип. Виправ запит у редакторі й натисни «Перевірити».</p>
+    <fieldset ${locked?'disabled':''}><legend>Початковий SQL</legend>
+    ${task.starter.split('\n').map((line,i)=>`<label><input type="radio" name="sql-line" value="${i+1}" ${task.diagnosis?.line===i+1?'checked':''}><span>${i+1}</span><code>${escape(line)}</code></label>`).join('')}
+    </fieldset>
+    <label>Тип помилки<select id="sql-issue-kind" ${locked?'disabled':''}><option value="">Вибери тип…</option>
+    ${Object.entries(bugKinds).map(([id,label])=>`<option value="${id}" ${task.diagnosis?.kind===id?'selected':''}>${escape(label)}</option>`).join('')}</select></label>
+  </section>`;
+}
+
 function exercise(){
   if(!session){page='home';home();return;}
   if(session.pauseUntil!==undefined){
@@ -390,9 +423,15 @@ function exercise(){
     return;
   }
   const i=session.currentIndex,task=session.tasks[i];
-  shell(`<section class="session-heading"><div><div class="eyebrow">${session.mode==='daily'?'ЩОДЕННЕ ПОВТОРЕННЯ':session.mode==='demo'?'ДЕМОНСТРАЦІЙНА ПРАКТИКА':'ПРАКТИКА У ПОВНОЕКРАННОМУ РЕЖИМІ'}</div><h1>Одна вправа за раз.</h1></div><div class="session-timing"><span class="session-clock" id="session-clock">${time(session.activeMs)} / ${time(sqlDuration(session)*minuteMs)}</span>${button('sql-break','Пауза · '+englishPauseMinutes(boot.settings.englishPauseMinutes)+' хв','secondary',busy||!ready)}</div></section><div class="step-track" style="grid-template-columns:repeat(${session.tasks.length},minmax(0,1fr))">${session.tasks.map((_,index)=>['Розігрів','Освіжити деталі','Поєднати навички'][index]||`Додаткова ${index-2}`).map((name,index)=>`<div class="step ${index===i?'current':''} ${session!.solved[index]?'done':''}"><span>${session!.solved[index]?'✓':String(index+1).padStart(2,'0')}</span>${name}</div>`).join('')}</div><p class="session-plan">Три основні вправи. Якщо впораєшся швидше ніж за ${Math.min(boot.settings.minPracticeMinutes,sqlDuration(session))} хв — додамо до двох вправ: на слабку тему або один новий навчальний крок.</p><p class="focus-reminder">Заверши вправи або збережи й вийди після 15 активних хвилин.</p><section class="exercise-grid"><article class="task-panel recall-block" data-recall-course="postgresql" data-ai-target="prompt"><div class="section-caption">${recallIcon('task')} ВПРАВА ${i+1} ІЗ ${session.tasks.length}</div><h2>${escape(task.review?task.title.split(' · ')[0]+' · Запит команди':task.title)}</h2>${!task.review&&task.selectionReason?`<p class="bonus-note">${escape(task.selectionReason)}</p>`:''}${task.learning?`<aside class="notice learning-step"><strong>Новий навчальний крок · ${escape(task.learning.title)}</strong><p>${escape(task.learning.explanation)}</p><div id="sql-learning-example" hidden><strong>Приклад синтаксису · інша таблиця</strong><pre><code></code></pre><button type="button" class="text-button" id="sql-hide-example">Прибрати приклад</button></div><button type="button" class="text-button" id="sql-show-example" hidden>Показати приклад синтаксису</button><small>Після правильної перевірки ця тема стане доступною для подальшої практики.</small></aside>`:''}${(task.payload as any)?.ai?`<p class="fine-print">AI · ${escape((task.payload as any).ai.model)} · еталон перевірено локально</p>`:''}<p id="sql-task-brief" class="task-brief">${escape(visibleBrief(task))}</p><button id="sql-undo-wording" class="text-button" ${task.wording?'':'hidden'}>Повернути початкове формулювання</button>${teamReview(session,task)}<details class="schema-panel" open><summary>${escape(module().presentation.contextLabel)} · ${task.tables.length} таблиці</summary>${renderTables(task.tables,true)}</details></article><article class="editor-panel"><div class="editor-header"><span><span class="status-dot ${ready?'':'loading'}"></span> ${escape(module().presentation.answerLabel)}</span><span id="engine-status">${ready?module().manifest.title+' готовий':'Завантажуємо рушій…'}</span></div><div class="editor-wrap"><div class="editor-gutter" id="gutter" aria-hidden="true"></div><textarea id="answer" wrap="soft" spellcheck="false" aria-label="${escape(module().presentation.answerLabel)}" ${busy||session.solved[i]?'readonly':''}>${escape(session.answers[i])}</textarea></div><div class="editor-actions"><span class="key-hint">Ctrl + Enter — запуск</span><div>${button('run','Запустити','secondary',!ready||busy||session.solved[i])}${button('check',busy?'Перевіряємо…':'Перевірити ↗','primary',!ready||busy||session.solved[i])}</div></div><div class="results-panel"><div class="results-heading">РЕЗУЛЬТАТ <span>${feedback?.tables?.reduce((n,t)=>n+t.rows.length,0)||0} рядків</span></div><div id="feedback" class="feedback ${feedback?.status||''}" role="status" data-ai-target="feedback">${feedback?escape(feedback.message):'Подивися на таблиці, сформулюй запит і перевір результат.'}</div><div id="results">${feedback?.tables?renderTables(feedback.tables):'<div class="result-placeholder"><span>⌘</span><p>Тут буде результат твого запиту.</p></div>'}</div></div>${session.solved[i]?`<div class="next-action">${button('next',i===session.tasks.length-1?'Завершити повторення ✓':'Наступна вправа ↗','primary')}<button class="text-button" id="show-solution">Розбір і варіанти</button>${showSolution?`${solutionView(module(),task,availableTopicIds(boot.module),session.answers[i])}`:''}</div>`:''}</article></section><div class="surrender-bar"><p id="surrender-message">${surrenderMessage(session)||''}</p><button id="surrender" class="text-button" ${!canSurrender(session)?'hidden':''}>Зберегти й вийти ↗</button></div>`);
+  shell(`<section class="session-heading"><div><div class="eyebrow">${session.mode==='daily'?'ЩОДЕННЕ ПОВТОРЕННЯ':session.mode==='demo'?'ДЕМОНСТРАЦІЙНА ПРАКТИКА':'ПРАКТИКА У ПОВНОЕКРАННОМУ РЕЖИМІ'}</div><h1>Одна вправа за раз.</h1></div><div class="session-timing"><span class="session-clock" id="session-clock">${time(session.activeMs)} / ${time(sqlDuration(session)*minuteMs)}</span>${button('sql-break','Пауза · '+englishPauseMinutes(boot.settings.englishPauseMinutes)+' хв','secondary',busy||!ready)}</div></section><div class="step-track" style="grid-template-columns:repeat(${session.tasks.length},minmax(0,1fr))">${session.tasks.map((t,index)=>(t.payload as SQLPayload)?.bug?'Рев’ю '+(index+1):['Розігрів','Освіжити деталі','Поєднати навички'][index]||`Додаткова ${index-2}`).map((name,index)=>`<div class="step ${index===i?'current':''} ${session!.solved[index]?'done':''}"><span>${session!.solved[index]?'✓':String(index+1).padStart(2,'0')}</span>${name}</div>`).join('')}</div><p class="session-plan">${session.tasks.every(t=>(t.payload as SQLPayload)?.bug)?'Три запити від колег. Перевір кожен на тестових даних.':'Три основні вправи. Впораєшся швидше ніж за '+Math.min(boot.settings.minPracticeMinutes,sqlDuration(session))+' хв — отримаєш до двох додаткових вправ на повторення, нову тему або рев’ю запиту.'}</p><p class="focus-reminder">Заверши вправи або збережи й вийди після 15 активних хвилин.</p><section class="exercise-grid"><article class="task-panel recall-block" data-recall-course="postgresql" data-ai-target="prompt"><div class="section-caption">${recallIcon('task')} ВПРАВА ${i+1} ІЗ ${session.tasks.length}</div><h2>${escape(task.review?task.title.split(' · ')[0]+' · Запит команди':task.title)}</h2>${!task.review&&task.selectionReason?`<p class="bonus-note">${escape(task.selectionReason)}</p>`:''}${task.learning?`<aside class="notice learning-step"><strong>Новий навчальний крок · ${escape(task.learning.title)}</strong><p>${escape(task.learning.explanation)}</p><div id="sql-learning-example" hidden><strong>Приклад синтаксису · інша таблиця</strong><pre><code></code></pre><button type="button" class="text-button" id="sql-hide-example">Прибрати приклад</button></div><button type="button" class="text-button" id="sql-show-example" hidden>Показати приклад синтаксису</button><small>Після правильної перевірки ця тема стане доступною для подальшої практики.</small></aside>`:''}${(task.payload as any)?.ai?`<p class="fine-print">AI · ${escape((task.payload as any).ai.model)} · еталон перевірено локально</p>`:''}<p id="sql-task-brief" class="task-brief">${escape(visibleBrief(task))}</p><div class="sql-brief-tools"><button type="button" id="sql-syntax-toggle" aria-controls="sql-syntax" class="text-button">Додати синтаксис</button><button id="sql-undo-wording" class="text-button" ${task.wording?'':'hidden'}>Повернути початкове формулювання</button></div><aside id="sql-syntax" hidden aria-live="polite"><strong>Синтаксис · підстав свої дані</strong><pre><code></code></pre></aside>${incidentPanel(task,busy||session.solved[i])}${teamReview(session,task)}<details class="schema-panel" open><summary>${escape(module().presentation.contextLabel)} · ${task.tables.length} таблиці</summary>${renderTables(task.tables,true)}</details></article><article class="editor-panel"><div class="editor-header"><span><span class="status-dot ${ready?'':'loading'}"></span> ${escape(module().presentation.answerLabel)}</span><span id="engine-status">${ready?module().manifest.title+' готовий':'Завантажуємо рушій…'}</span></div><div class="editor-wrap"><div class="editor-gutter" id="gutter" aria-hidden="true"></div><textarea id="answer" wrap="soft" spellcheck="false" aria-label="${escape(module().presentation.answerLabel)}" ${busy||session.solved[i]?'readonly':''}>${escape(session.answers[i])}</textarea></div><div class="editor-actions"><span class="key-hint">Ctrl + Enter — запуск</span><div>${button('run','Запустити','secondary',!ready||busy||session.solved[i])}${button('check',busy?'Перевіряємо…':'Перевірити ↗','primary',!ready||busy||session.solved[i])}</div></div><div class="results-panel"><div class="results-heading">РЕЗУЛЬТАТ <span>${feedback?.tables?.reduce((n,t)=>n+t.rows.length,0)||0} рядків</span></div><div id="feedback" class="feedback ${feedback?.status||''}" role="status" data-ai-target="feedback">${feedback?escape(feedback.message):'Подивися на таблиці, сформулюй запит і перевір результат.'}</div><div id="results">${feedback?.tables?renderTables(feedback.tables):'<div class="result-placeholder"><span>⌘</span><p>Тут буде результат твого запиту.</p></div>'}</div></div>${session.solved[i]?`<div class="next-action">${button('next',i===session.tasks.length-1?'Завершити повторення ✓':'Наступна вправа ↗','primary')}<button class="text-button" id="show-solution">Розбір і варіанти</button>${showSolution?`${solutionView(module(),task,availableTopicIds(boot.module),session.answers[i])}`:''}</div>`:''}</article></section><div class="surrender-bar"><p id="surrender-message">${surrenderMessage(session)||''}</p><button id="surrender" class="text-button" ${!canSurrender(session)?'hidden':''}>Зберегти й вийти ↗</button></div>`);
   $<HTMLTextAreaElement>('answer')?.setAttribute('data-ai-target','answer');
   $('check')?.setAttribute('data-ai-target','check');
+  setSyntax(task,task.syntaxTopic??null);
+  document.querySelectorAll<HTMLInputElement>('input[name="sql-line"]').forEach(input=>input.onchange=()=>{
+    task.diagnosis={...task.diagnosis,line:Number(input.value)};queueSave();
+  });
+  const kind=$<HTMLSelectElement>('sql-issue-kind');
+  if(kind)kind.onchange=()=>{task.diagnosis={...task.diagnosis,kind:kind.value};queueSave();};
   if(task.learning)setLearningExample(task,task.learning.showExample===true);
   $('sql-undo-wording')?.addEventListener('click',()=>{delete task.wording;showWording(task);void persist();});
   if(session.moduleId==='postgresql')sqlChat.mount(session.id,task.id,feedback?.message,boot.chatModels?.postgresql);
@@ -415,6 +454,11 @@ async function changeSqlBreak(resume:boolean){
 }
 async function run(check:boolean){
   if(!session||!runner||busy||session.paused||session.pauseUntil!==undefined||session.solved[session.currentIndex])return;
+  const current=session.tasks[session.currentIndex];
+  if(check&&(current.payload as SQLPayload)?.bug&&(!current.diagnosis?.line||!current.diagnosis.kind)){
+    feedback={status:'incorrect',message:'Спочатку вибери рядок і тип помилки у блоці «Запит колеги».'};
+    exercise();$('sql-issue-kind')?.scrollIntoView({block:'center'});return;
+  }
   busy=true;exercise();
   await window.recall.activity('waiting');const waiting=setInterval(()=>void window.recall.activity('waiting'),5000);let result:ExecutionResult;
   try{if(sampling)await sampling;result=await runner.run(session.tasks[session.currentIndex],session.answers[session.currentIndex],check);}catch(error){result={status:'error',technical:true,message:String(error)};}finally{clearInterval(waiting);await window.recall.activity('interaction');}
@@ -452,7 +496,7 @@ function nextLessonView(record:SessionRecord|null|undefined):string {
   const lesson=module().taskProvider.nextLesson?.(availableTopicIds(boot.module));if(!lesson)return '';
   return `<details class="next-lesson"><summary>Наступний крок · ${escape(lesson.title)}</summary><p>${escape(lesson.explanation)}</p><p class="task-brief">${escape(lesson.brief)}</p><pre><code>${escape(lesson.example)}</code></pre><details><summary>Таблиці прикладу</summary>${renderTables(lesson.tables,true)}</details><p class="fine-print">Це необов’язкове знайомство з темою. Воно не змінює прогрес курсу; підтвердити навичку можна вправою в тренажері.</p>${button('lesson-course','Відкрити тренажер ↗','secondary')}</details>`;
 }
-async function start(){await action(async()=>{boot=await window.recall.start(boot.demo?'demo':'practice');session=boot.activeSession;page='session';feedback=null;await initializeRunner();});}
+async function start(review=false){await action(async()=>{boot=await window.recall.start(review?'sql-review':boot.demo?'demo':'practice');session=boot.activeSession;page='session';feedback=null;await initializeRunner();});}
 async function initializeRunner(){
   if(!session)return;
   const id=session.id,current=module().runner.create();
@@ -490,10 +534,43 @@ function studyDuration(ms:number){
   return total?total+' хв':ms>0?'< 1 хв':'0 хв';
 }
 
+type Trouble=NonNullable<StudyStatistics['subjects'][number]['difficulty']>[number];
+
+function reviewItems(subject:StudyStatistics['subjects'][number]){
+  return (subject.difficulty??[]).filter(row=>row.misses||row.hints||row.latestScore!==undefined&&row.latestScore<70)
+    .sort((a,b)=>b.misses-a.misses||b.hints-a.hints||(a.latestScore??100)-(b.latestScore??100));
+}
+function evidenceText(item:Trouble){
+  const values:string[]=[];
+  if(item.basis==='latest')values.push('остання перевірка');
+  if(item.basis==='progress')values.push('за прогресом');
+  if(item.checks&&item.basis==='history')values.push('перевірок '+item.checks);
+  if(item.misses)values.push('невдалих спроб '+item.misses);
+  if(item.hints)values.push('підказок '+item.hints);
+  if(item.latestScore!==undefined)values.push('оцінка '+item.latestScore+'/100');
+  if(item.elapsedMs)values.push(studyDuration(item.elapsedMs));
+  return values.join(' · ');
+}
+function difficultyPanel(stats:StudyStatistics){
+  const courses=stats.subjects.map(subject=>({subject,items:reviewItems(subject)})).filter(group=>group.items.length);
+  if(!courses.length)return '<section class="panel difficulty-report"><h2>Що варто повторити</h2><p>Тут з’являться завдання з невдалими спробами, підказками або оцінкою нижче 70 зі 100.</p></section>';
+  return `<section class="panel difficulty-report" aria-labelledby="difficulty-heading">
+    <div class="panel-heading"><h2 id="difficulty-heading">Що варто повторити</h2>
+      <button class="button secondary" id="copy-difficulty">Скопіювати зведення для ШІ</button></div>
+    <p>Завдання з невдалими спробами, підказками або оцінкою нижче 70 зі 100. Деякі курси зберігають тільки останню перевірку.</p>
+    ${courses.map(({subject,items})=>`<details>
+      <summary>${escape(subject.title)} <small>${items.length}</small></summary>
+      <ol>${items.map(item=>`<li><strong>${escape(item.label)}</strong><span>${escape(evidenceText(item))}</span></li>`).join('')}</ol>
+    </details>`).join('')}
+    <p role="status" id="difficulty-status">У зведенні лише назви завдань і показники. Тексти відповідей залишаються в Recall.</p>
+  </section>`;
+}
+
 function studyOverview(stats:StudyStatistics){
   return `<div class="stats-overview study-overview">
     <article>${recallIcon('history')}<div><span>Активне навчання за весь час</span><strong>${escape(studyDuration(stats.activeMs))}</strong></div></article>
   </div>
+  ${difficultyPanel(stats)}
   <div class="study-subjects">${stats.subjects.map(subject=>`<article class="panel study-subject" data-study-subject="${escape(subject.id)}" data-recall-course="${escape(subject.id)}">
     <h2><span class="recall-course-icon" aria-hidden="true">${trackIcon(subject.id)}</span>${escape(subject.title)}</h2>
     <strong class="study-subject-time">${subject.activeMs?escape(studyDuration(subject.activeMs)):'<span title="Час ще не зафіксовано">—</span>'}</strong>
@@ -508,7 +585,19 @@ function statistics(){
   shell(`<section class="compact-heading"><h1>Навчальна статистика</h1><p>Активний час і збережений прогрес у Recall.</p></section><div id="study-overview"><p role="status">Завантажую статистику…</p></div><section class="panel"><div class="panel-heading"><h2>Теми ${escape(module().manifest.title)}</h2>${button('open-statistics','Відкрити папку ↗','secondary')}</div><div class="table-scroll"><table class="history-table"><thead><tr><th>Тема</th><th>Стан</th><th>Самостійно</th><th>Із допомогою</th><th>Наступне повторення</th></tr></thead><tbody>${module().catalog.map(t=>{const h=history[t.id];return `<tr><td><small>РОЗДІЛ ${t.chapter}</small>${escape(t.title)}</td><td><span class="topic-state ${confirmed.includes(t.id)?'known':''}">${confirmed.includes(t.id)?h?'У повторенні':'Ще не повторював':'Попереду'}</span></td><td>${h?.independent||'—'}</td><td>${h?.assisted||'—'}</td><td>${h?new Date(h.dueAt).toLocaleDateString('uk-UA'):'—'}</td></tr>`;}).join('')}</tbody></table></div></section><section class="panel"><h2>Останні сесії</h2>${sessions.length?sessions.slice(-15).reverse().map(s=>`<div class="session-row"><span>${new Date(s.startedAt).toLocaleString('uk-UA')}</span><span>${s.solved.filter(Boolean).length}/${s.tasks.length} вправ · ${time(s.activeMs)}</span><span>${s.outcome==='completed'?'Виконано':s.outcome==='surrendered'?'Завершено раніше':s.outcome==='technical'?'Технічна пауза':'Перервано'}</span>${['completed','surrendered'].includes(s.outcome||'')?`<button class="text-button" data-review-session="${escape(s.id)}">Розбір ↗</button>`:''}</div>`).join(''):'<p class="muted">Перші записи з’являться після практики.</p>'}</section>`);
   const overview=$('study-overview')!;
   void window.recall.studyStatistics().then(stats=>{
-    if(overview.isConnected)overview.innerHTML=studyOverview(stats);
+    if(!overview.isConnected)return;
+    overview.innerHTML=studyOverview(stats);
+    $('copy-difficulty')?.addEventListener('click',async()=>{
+      const status=$('difficulty-status')!;
+      const report=stats.subjects.flatMap(subject=>{
+        const items=reviewItems(subject);
+        return items.length?[subject.title,...items.map(item=>'- '+item.label+' — '+evidenceText(item))]:[];
+      });
+      try{
+        await navigator.clipboard.writeText(['Допоможи скласти план повторення за цими результатами.',...report].join('\n'));
+        status.textContent='Зведення скопійовано. Можеш вставити його у вибраний чат.';
+      }catch{status.textContent='Не вдалося скопіювати зведення. Можеш виділити текст у списку.';}
+    });
   }).catch(()=>{
     if(overview.isConnected)overview.textContent='Не вдалося завантажити зведення навчання.';
   });

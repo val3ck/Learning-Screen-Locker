@@ -21,6 +21,7 @@ export type PublicQuestion = Pick<Question,'id'|'prompt'|'kind'> & {
   passed:boolean;
   due:boolean;
   misses:number;
+  recentSuccesses?:number;
 };
 
 export interface FolderCourseView {

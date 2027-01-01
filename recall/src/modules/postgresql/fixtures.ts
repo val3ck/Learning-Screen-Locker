@@ -1,3 +1,4 @@
+import {extraDomains} from './extra-domains';
 import type {DataTable} from '../../core/contracts';
 export interface Domain {id:string; title:string; actors:string; items:string; events:string; lines:string; names:string[]; categories:string[]; actorLabel:string; itemLabel:string}
 export const domains:Domain[]=[
@@ -6,7 +7,8 @@ export const domains:Domain[]=[
  {id:'support',title:'Служба підтримки',actors:'clients',items:'services',events:'invoices',lines:'invoice_lines',names:['Аудит SQL','Налаштування','Підтримка','Міграція','Консультація','Моніторинг','Навчання','Звіт'],categories:['Бази даних','Сервіс','Розробка','Аналітика'],actorLabel:'клієнтів',itemLabel:'послуг'},
  {id:'education',title:'Навчальний центр',actors:'students',items:'courses',events:'enrollments',lines:'enrollment_items',names:['Основи SQL','Фільтри','Python','Мережі','Практикум','Архітектура','Алгоритми','Аналітика'],categories:['Бази даних','Код','Системи','Практика'],actorLabel:'студентів',itemLabel:'курсів'},
  {id:'warehouse',title:'Склад',actors:'suppliers',items:'materials',events:'shipments',lines:'shipment_items',names:['Кабель','Адаптер','Папір','Коробка','Етикетка','Термінал','Пакування','Кріплення'],categories:['Електроніка','Витратні','Пакування','Обладнання'],actorLabel:'постачальників',itemLabel:'матеріалів'},
- {id:'booking',title:'Бронювання',actors:'guests',items:'rooms',events:'bookings',lines:'booking_items',names:['Студія','Люкс','Сімейний','Стандарт','Міні','Панорама','Комфорт','Мансарда'],categories:['Преміум','Стандарт','Сімейні','Економ'],actorLabel:'гостей',itemLabel:'номерів'}
+ {id:'booking',title:'Бронювання',actors:'guests',items:'rooms',events:'bookings',lines:'booking_items',names:['Студія','Люкс','Сімейний','Стандарт','Міні','Панорама','Комфорт','Мансарда'],categories:['Преміум','Стандарт','Сімейні','Економ'],actorLabel:'гостей',itemLabel:'номерів'},
+ ...extraDomains,
 ];
 export function random(seed:number):()=>number {let x=seed>>>0;return()=>{x+=0x6D2B79F5;let t=Math.imul(x^(x>>>15),1|x);t^=t+Math.imul(t^(t>>>7),61|t);return ((t^(t>>>14))>>>0)/4294967296;};}
 const lit=(value:unknown):string=>value===null?'NULL':typeof value==='number'?String(value):`'${String(value).replaceAll("'","''")}'`;

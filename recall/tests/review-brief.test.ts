@@ -8,10 +8,10 @@ import { combineTask, makeTask, VARIANTS_PER_TOPIC } from '../src/modules/postgr
 
 test('every local variant gets a business request without changing its SQL contract', () => {
   const seen = new Set<string>();
-  for (const seed of [0,1,2,4,7,14]) {
+  for (const [seed,domain] of domains.entries()) {
     for (const [index,topic] of topicIds.entries()) {
       for (let v=0;v<VARIANTS_PER_TOPIC;v++) {
-        const task = makeTask(index,v,seed);
+        const task = makeTask(index,v,seed,1,domain.id);
         const original = structuredClone(task);
         const text = reviewBrief(task);
         assert.ok(text && text.length < 240, task.templateId);
@@ -29,13 +29,13 @@ test('every local variant gets a business request without changing its SQL contr
 });
 
 test('stock filters survive combination without imposing the output layout up front',()=>{
-  const task = makeTask(topicIds.indexOf('columns'),0,0);
+  const task = makeTask(topicIds.indexOf('columns'),0,0,1,'library');
   combineTask(task,new Set(['where','ordering']));
   const brief = reviewBrief(task)!;
   assert.match(brief,/книжок/);
   assert.match(brief,/в наявності/);
   assert.doesNotMatch(brief,/name|price|stock|порядку|зростанням/);
-  const joins = reviewBrief(makeTask(topicIds.indexOf('joins'),0,0))!;
+  const joins = reviewBrief(makeTask(topicIds.indexOf('joins'),0,0,1,'library'))!;
   assert.match(joins,/покупок/);
   assert.match(joins,/ім’я/);
   assert.doesNotMatch(joins,/customer_id|order_id|members|purchases/);

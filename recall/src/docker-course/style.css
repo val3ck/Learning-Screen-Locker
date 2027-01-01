@@ -78,6 +78,11 @@ progress::-webkit-progress-value { background: #357653; border-radius: 7px; }
 .meta { font-size: .86rem; font-weight: 680; margin-bottom: .55rem; color: var(--muted); }
 .hero .meta { color: #2a624c; }
 .panel { background: #fffefa; border: 1px solid var(--border); }
+.panel.luna-warmup { border-left: 4px solid #8365ad; background:#fbf9ff; margin-block: .7rem; }
+.luna-warmup strong { color:#534174; }
+.luna-warmup .actions { display:flex; flex-wrap:wrap; gap:.5rem; }
+.luna-warmup .actions[hidden], .luna-warmup p:empty { display:none; }
+.luna-warmup button { white-space:normal; height:auto; }
 .setup, .route, .work, .steps { margin-top: .85rem; }
 .setup p, .work p, .step p { margin-top: .45rem; }
 .section-heading { justify-content: space-between; flex-wrap: wrap; }

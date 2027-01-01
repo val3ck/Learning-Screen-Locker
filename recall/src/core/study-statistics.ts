@@ -9,6 +9,7 @@ export interface StudySubject {
   activeMs:number;
   progress:string;
   highlights?:string[];
+  difficulty?:import('./difficulty').DifficultyItem[];
 }
 export interface StudyStatistics {
   activeMs:number;

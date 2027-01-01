@@ -1,4 +1,9 @@
 import type {StudyTimeLog} from './study-time';
+import {rankedDifficulties,type DifficultyItem} from '../src/core/adaptive-practice';
+// @ts-expect-error Standalone browser course has no TypeScript declarations.
+import {course as gitMissions} from '../../git_tutor/lib/course.mjs';
+// @ts-expect-error Standalone browser course has no TypeScript declarations.
+import {lessons as linuxLessons} from '../../linux_tutor/course.mjs';
 import {PracticeTimer} from '../src/core/practice-timer';
 import {BrowserWindow,WebContentsView,ipcMain,screen} from 'electron';
 import {randomUUID} from 'node:crypto';
@@ -18,7 +23,47 @@ import {dispatchAssistHighlight} from './assist-highlight';
 export const BROWSER_TUTORS=['git','vim','linux'] as const;
 export type BrowserTutorId=typeof BROWSER_TUTORS[number];
 type Tutor={id:BrowserTutorId;title:string;root:string;data:string;initialTotal:number};
-type Progress={done:number;total:number};
+type Progress={done:number;total:number;difficulty?:DifficultyItem[]};
+
+type CourseItem={id:string;title:string};
+function tutorDifficulty(id:BrowserTutorId,doc:Record<string,any>):DifficultyItem[]{
+  const rows:DifficultyItem[]=[];
+  if(id==='git'){
+    // attempts counts commands, not failed missions. Only terminal entries have
+    // a reliable result, and the tutor retains at most 45 per workspace.
+    for(const {id:taskId,title:label} of gitMissions as CourseItem[]){
+      const mission=doc.missions?.[taskId];
+      const history=Array.isArray(mission?.terminal)?mission.terminal.slice(-45).filter((r:unknown)=>
+        typeof (r as {failed?:unknown})?.failed==='boolean'):[];
+      const hints=Number.isSafeInteger(mission?.help)&&mission.help>0?mission.help:0;
+      if(history.length||hints)rows.push({taskId,label,checks:history.length,
+        misses:history.filter((r:{failed:boolean})=>r.failed).length,hints,recentSuccesses:mission?.completed?1:0,basis:'history'});
+    }
+  }else if(id==='linux'){
+    for(const {id:taskId,title:label} of linuxLessons as CourseItem[]){
+      const totals=doc.gradeTotals?.[taskId];
+      if(Number.isSafeInteger(totals?.checks)&&totals.checks>0&&Number.isSafeInteger(totals.misses)&&
+        totals.misses>=0&&totals.misses<=totals.checks){
+        rows.push({taskId,label,checks:totals.checks,misses:totals.misses,hints:0,recentSuccesses:doc.reports?.[taskId]?.passed?1:0,basis:'history'});
+        continue;
+      }
+      const report=doc.reports?.[taskId];
+      if(typeof report?.passed!=='boolean'||report.technical)continue;
+      rows.push({taskId,label,checks:1,misses:report.passed?0:1,hints:0,basis:'latest'});
+    }
+  }else{
+    const chapters=doc.state?.examChecks;
+    if(Array.isArray(chapters))chapters.slice(0,32).forEach((chapter,i)=>{
+      if(Array.isArray(chapter))chapter.slice(0,3).forEach((stats,j)=>{
+        if(!Number.isSafeInteger(stats?.checks)||stats.checks<1||!Number.isSafeInteger(stats.misses)||
+          stats.misses<0||stats.misses>stats.checks)return;
+        rows.push({taskId:'exam-'+(i+1)+'-'+(j+1),label:'Розділ '+(i+1)+' · Практика '+(j+1),
+          checks:stats.checks,misses:stats.misses,hints:0,recentSuccesses:stats.successes??0,basis:'history'});
+      });
+    });
+  }
+  return rows;
+}
 type Endpoint={version:1;id:BrowserTutorId;pid:number;origin:string;token?:string};
 type Offer={day:string;offered:boolean;snoozedUntil?:number};
 type Schedule={version:1;offers:Partial<Record<BrowserTutorId,Offer>>};
@@ -68,6 +113,13 @@ export class BrowserTutors {
       this.asking.add(run);
       try{return await this.options.chat(run.tutor.id,value);}
       finally{this.asking.delete(run);}
+    });
+    ipcMain.handle('recall:tutor-practice',async event=>{
+      const run=this.session;
+      if(!run||!this.isTutorSender(run,event)||run.closing)return [];
+      const stats=await this.progress(run.tutor.id);
+      if(this.session!==run||run.closing)return [];
+      return rankedDifficulties(stats?.difficulty??[]).map(row=>row.taskId);
     });
     ipcMain.handle('recall:tutor-chat-preferences',async(event,value:unknown)=>{
       const run=this.session;
@@ -195,13 +247,13 @@ export class BrowserTutors {
       const value=JSON.parse(await readFile(name+suffix,'utf8'));
       if(value.version===1){
         if(id==='git'&&value.missions&&typeof value.missions==='object'&&!Array.isArray(value.missions)){
-          return {done:Math.min(tutor.initialTotal,Object.values(value.missions).filter(row=>(row as {completed?:boolean})?.completed===true).length),total:tutor.initialTotal};
+          return {difficulty:tutorDifficulty(id,value),done:Math.min(tutor.initialTotal,Object.values(value.missions).filter(row=>(row as {completed?:boolean})?.completed===true).length),total:tutor.initialTotal};
         }
         if(id==='linux'&&value.completed&&typeof value.completed==='object'&&!Array.isArray(value.completed)){
-          return {done:Math.min(tutor.initialTotal,Object.values(value.completed).filter(value=>typeof value==='string'&&Number.isFinite(Date.parse(value))).length),total:tutor.initialTotal};
+          return {difficulty:tutorDifficulty(id,value),done:Math.min(tutor.initialTotal,Object.values(value.completed).filter(value=>typeof value==='string'&&Number.isFinite(Date.parse(value))).length),total:tutor.initialTotal};
         }
         const s=value.summary;
-        if(id==='vim'&&Number.isInteger(s?.done)&&Number.isInteger(s.total)&&s.done>=0&&s.done<=s.total&&s.total>0)return s;
+        if(id==='vim'&&Number.isInteger(s?.done)&&Number.isInteger(s.total)&&s.done>=0&&s.done<=s.total&&s.total>0)return {done:s.done,total:s.total,difficulty:tutorDifficulty(id,value)};
       }
       damaged=true;
     }catch(error){if((error as NodeJS.ErrnoException).code!=='ENOENT')damaged=true;}

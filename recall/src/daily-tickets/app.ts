@@ -4,6 +4,9 @@ import '../../../shared/recall-design.css';
 import '../../../shared/tutor-luna.css';
 import '../docker-course/style.css';
 import './style.css';
+import {createWarmup} from '../practice-warmup';
+import {ticketDifficulty} from '../core/difficulty';
+const warmup=createWarmup();
 import type {TicketView} from '../core/daily-tickets';
 import {showAssistHighlight} from '../assist-overlay';
 import type {AssistTarget} from '../core/study-assist';
@@ -136,6 +139,7 @@ test('${ticket.id}', async () => {
       <label>Номер опублікованого PR <input id="pr-no" value="${state.live.pr??''}" type="number" min="1"></label>
       <div class="actions">${button('live-refresh','Оновити стан GitHub')}</div>
     </section>`:''}`;
+  if(!ticket||result?.report.passed)warmup(work,ticketDifficulty(state).filter(row=>state.results[row.taskId]?.report.passed));
   showTime();
 }
 

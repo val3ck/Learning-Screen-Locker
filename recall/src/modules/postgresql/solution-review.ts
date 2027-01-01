@@ -53,6 +53,22 @@ const advice:[string,string,string][]=[
 
 export function reviewSolution(task:Task):SolutionReview {
   const generated=task.payload as SQLPayload;
+  if(generated.bug){
+    const bug=generated.bug;
+    return {recommended:{id:'fix',title:'Виправлення в рядку '+bug.line,code:generated.solution,explanation:bug.explanation,
+      whenToUse:'Зістав початковий рядок з виправленням.',requiredTopicIds:task.topicIds},alternatives:[],
+      principles:[bug.explanation],pitfalls:['Запит може виконуватися без помилок і повертати неправильні дані.'],
+      performanceNote:'Після виправлення перевір межі вибірки та побічні зміни.'};
+  }
+  if(generated.scenario){
+    const write=generated.scenario.kind==='write',ddl=!!generated.catalog;
+    const steps=ddl?['Спочатку задай структуру, типи та обмеження нової таблиці.','Заповни таблицю та перевір, що шаблон відхиляє некоректні дані.']
+      :write?['Для кожного кроку визнач, які саме рядки мають змінитися.','Коли видаляєш пов’язані дані, починай із залежних рядків. Контролюй зміни в решті таблиць.']
+      :['Визнач, що означає один рядок звіту та які записи треба зберегти.','Зістав дані й порахуй показники. Впорядкуй готовий результат, якщо цього вимагає звіт.'];
+    return {recommended:{id:'scenario',title:write?'Повний скрипт змін':'Запит для звіту',code:formatSQL(generated.solution),explanation:steps[0],whenToUse:steps[1],requiredTopicIds:task.topicIds},
+      alternatives:[],principles:steps,pitfalls:[ddl?'Самих правильних рядків недостатньо, перевір обмеження схеми.':write?'Перед зміною даних перевір вибірку рядків за тією ж умовою.':'Після з’єднання один запис може з’явитися кілька разів і завищити підсумок.'],
+      performanceNote:'Перевіряй результат також на інших наборах даних.'};
+  }
   if(generated.ai)return {recommended:{id:'ai-reference',title:'Прямий запис вимог задачі',code:formatSQL(generated.solution),explanation:'Еталон побудовано програмою зі структурованого плану AI та виконано на трьох наборах даних.',whenToUse:'Для цього контракту колонок, умов і порядку.',requiredTopicIds:task.topicIds},alternatives:[],principles:['Визнач зерно результату: один рядок на запис або на групу.','Явно називай колонки й розв’язуй нічиї при обмеженні результату.'],pitfalls:['Дані прихованих перевірок відрізняються: готовий список значень замість запиту не підходить.'],performanceNote:'Без плану виконання й вимірювання немає підстав називати один еквівалентний SQL швидшим.'};
 
   const p=task.payload as SQLPayload;

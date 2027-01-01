@@ -1,3 +1,4 @@
+import {extraTerms} from './extra-domains';
 import type { Task } from '../../core/contracts';
 import { describeCondition, describeExpression, type TaskPlan } from './ai-task-text';
 import { domains, random, type Domain } from './fixtures';
@@ -6,6 +7,7 @@ import type { SQLPayload } from './types';
 // Keep the request in the language of the business. The detailed contract is
 // still available on task.brief and the checker always uses the original task.
 const terms: Record<string, [string, string, string]> = {
+  ...extraTerms,
   // One actor, many events, one event (genitive)
   shop: ['покупця', 'замовлень', 'замовлення'],
   library: ['учасника', 'покупок', 'покупки'],
@@ -260,6 +262,8 @@ function aiRequest(task: Task, plan: TaskPlan, d: Domain): string | null {
 export function reviewBrief(task: Task): string | null {
   if (task.moduleId !== 'postgresql' || task.learning) return null;
   const payload = task.payload as SQLPayload | undefined;
+  if (payload?.bug) return null;
+  if (payload?.scenario) return payload.scenario.kind==='report' ? task.brief.split('\n\n')[0] : null;
   const domain = domains.find(d=>d.id===payload?.domainId);
   if (!domain || !terms[domain.id]) return null;
   if (payload?.ai) {

@@ -27,6 +27,7 @@ export interface DockerCheck {
 }
 
 export interface DockerReport {
+  history?: import('./check-history').CheckHistory;
   passed: boolean;
   checks: DockerCheck[];
   checkedAt: string;

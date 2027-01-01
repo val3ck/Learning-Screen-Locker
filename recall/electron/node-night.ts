@@ -14,7 +14,10 @@ import { access, readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { nightPlan } from '../../nodejs/src/lib/night-plan';
 import { lessonById } from '../../nodejs/src/content/catalog';
-import { parseProgress } from '../../nodejs/src/lib/progress';
+import { parseProgress, type Progress as BackendProgress } from '../../nodejs/src/lib/progress';
+import type {DifficultyItem} from '../src/core/difficulty';
+import {nodeDifficulties} from '../../nodejs/src/lib/adaptive-review';
+import {rankedDifficulties} from '../src/core/adaptive-practice';
 import { defaultDuration, defaultStart, minuteMs } from '../src/core/tracks';
 import { isClockTime, kyivDayKey, type ClockTime } from '../src/core/calendar';
 import path from 'node:path';
@@ -61,6 +64,7 @@ export class NodeNight {
   private stateProbeAt = 0;
   private promptNight: string | null = null;
   private preview = false;
+  private reviewPriority:string[]=[];
   private loadTimer: ReturnType<typeof setTimeout> | null = null;
   private timer:PracticeTimer|null=null;
   private readonly origin: string;
@@ -138,24 +142,37 @@ export class NodeNight {
 
   private get durationMinutes(){return this.options.durationMinutes?.()??defaultDuration('nodejs');}
 
+  private async reviewDifficulty(saved?:BackendProgress):Promise<DifficultyItem[]>{
+    const journal=await this.options.store.read<{entries:Record<string,unknown>[]}>(
+      'modules/nodejs/assessment-journal.json',{entries:[]},raw=>{
+        const doc=raw as {version?:number;entries?:unknown[]};
+        return doc?.version===1&&Array.isArray(doc.entries);
+      }).catch(()=>({entries:[]}));
+    return nodeDifficulties(saved,journal.entries);
+  }
+
   async progress(){
     if(this.options.isolated&&!this.options.testPort)return null;
-    const summarize=(course:CourseNight)=>{
+    const summarize=async(course:CourseNight,saved?:BackendProgress)=>{
       const lessons=course.completed.filter(id=>id.endsWith('/check'));
       return {done:course.completedModules,total:course.totalModules,lessons:lessons.length,
+        difficulty:await this.reviewDifficulty(saved),
         highlights:lessons.slice(-3).map(id=>lessonById.get(id.split('/')[0])?.title).filter((title):title is string=>!!title)};
     };
-    if(this.running&&this.course)return summarize(this.course);
     if(!this.options.isolated){
       const localData=process.env.LOCALAPPDATA||path.join(homedir(),'AppData','Local');
       const file=path.join(process.env.BACKEND_PATH_DATA_DIR||path.join(localData,'Backend Path'),'progress-v1.json');
       for(const suffix of ['', '.bak']){
         try{
           const saved=JSON.parse(await readFile(file+suffix,'utf8'));
-          if(saved.version===1&&Number.isInteger(saved.revision)&&saved.revision>0)return summarize(nightPlan(parseProgress(saved.progress)));
+          if(saved.version===1&&Number.isInteger(saved.revision)&&saved.revision>0){
+            const parsed=parseProgress(saved.progress);
+            return summarize(this.running&&this.course?this.course:nightPlan(parsed),parsed);
+          }
         }catch{/* Try the saved backup or the local bridge. */}
       }
     }
+    if(this.running&&this.course)return summarize(this.course);
     try{return summarize(await this.readCourse(500));}catch{return null;}
   }
 
@@ -507,6 +524,7 @@ export class NodeNight {
       steps: [this.course.candidate], passed: [],
     };
     this.latestAssistContext=undefined;
+    this.reviewPriority=[];
     this.running = run;
     this.stateProbeAt = 0;
     this.timer=new PracticeTimer(this.durationMinutes);
@@ -516,7 +534,9 @@ export class NodeNight {
         this.fail('Не вдалося зберегти нічну сесію.'); throw Error('Не вдалося зберегти нічну сесію.');
       }
     }
+    const progress=await this.progress().catch(()=>null);
     if (!this.browser || this.running !== run) throw Error('Сесію вже закрито.');
+    this.reviewPriority=rankedDifficulties(progress?.difficulty??[]).map(row=>row.taskId);
     this.phase = 'learning';
     this.resume();
     this.publish();
@@ -530,7 +550,7 @@ export class NodeNight {
     const goal = nightLessonGoal(run, course);
     const section: NightSection = goal.lectureRead ? 'practice' : 'lecture';
     const step = {...start, section, title:goal.lectureRead?'Виконай критерії практики й заверши урок':'Прочитай лекцію'};
-    return {deadline:run.deadline,phase:this.phase,step,...goal,chatModel:this.ai.selectedModel(),practice:this.timer?.view(this.options.pauseMinutes())};
+    return {deadline:run.deadline,phase:this.phase,step,...goal,reviewPriority:this.reviewPriority,chatModel:this.ai.selectedModel(),practice:this.timer?.view(this.options.pauseMinutes())};
   }
 
   private publish() {
@@ -898,7 +918,8 @@ export class NodeNight {
       if(this.preview)return {answer:'Демо Luna. Скористайся підказками до поточного завдання та перевір один приклад.',provider:'demo',model:this.ai.selectedModel()};
       if (input.lesson !== lesson && (input.code || input.testOutput)) throw Error('Відкрий урок із цією чернеткою.');
       return this.ai.ask(input.question, input.code, context, plan, lesson, input.btw === true, input.luna, this.options.helper().adaptive,
-        input.section === 'check' ? input.testOutput : undefined);
+        input.section === 'check' ? input.testOutput : undefined,async()=>
+          (await this.progress().catch(()=>null))?.difficulty??[]);
     });
     app.on('before-quit', () => this.closeInvitation());
   }

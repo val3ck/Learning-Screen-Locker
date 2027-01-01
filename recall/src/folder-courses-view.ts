@@ -2,6 +2,8 @@ import {recallIcon} from '../../shared/recall-design.mjs';
 import type {DesktopAPI} from './core/contracts';
 import type {FolderCourseLibrary,FolderCourseView,PublicQuestion} from './core/folder-courses';
 import './folder-courses.css';
+import {rankedDifficulties} from './core/adaptive-practice';
+import {folderDifficulty} from './core/difficulty';
 import {dockerCourseId,dockerCourseTitle} from './core/docker-course';
 
 const escape=(text:string)=>text.replace(/[&<>"']/g,character=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[character]!));
@@ -20,9 +22,12 @@ function lessonBody(text:string){
 }
 
 const complete=(lesson:FolderCourseView['lessons'][number])=>lesson.activities.every(activity=>activity.passed);
-const dueQuestions=(course:FolderCourseView)=>course.lessons.flatMap(lesson=>lesson.activities
-  .filter(activity=>activity.due).map(activity=>({lesson,activity})))
-  .sort((a,b)=>b.activity.misses-a.activity.misses);
+function dueQuestions(course:FolderCourseView){
+  const rank=new Map(rankedDifficulties(folderDifficulty(course)).map((row,i)=>[row.taskId,i]));
+  return course.lessons.flatMap(lesson=>lesson.activities.filter(activity=>activity.due)
+    .map(activity=>({lesson,activity,rank:rank.get(lesson.id+':'+activity.id)??Infinity})))
+    .sort((a,b)=>a.rank-b.rank);
+}
 
 export class FolderCoursesView {
   private library:FolderCourseLibrary|null=null;
@@ -160,7 +165,7 @@ export class FolderCoursesView {
       <nav class="folder-course-toolbar" aria-label="Уроки курсу">${course.lessons.map((value,index)=>`<button type="button" class="button ${!this.review&&lesson.id===value.id?'primary':'secondary'}" data-course-lesson="${escape(value.id)}" ${!this.review&&lesson.id===value.id?'aria-current="step"':''}>${index+1}. ${escape(value.title)}${complete(value)?' ✓':''}</button>`).join('')}
       <button type="button" class="button ${this.review?'primary':'secondary'}" data-course-review ${this.review?'aria-current="step"':''}>${recallIcon('history')} Повторення · ${reviews.length}</button></nav>
       ${message}${this.review
-        ?`<article class="panel folder-course-lesson recall-block"><h2>${recallIcon('book')} Повторення</h2>${next?`<p>${escape(next.lesson.title)}</p>${this.question(next.lesson.id,next.activity)}`:'<p>Наразі немає вправ до повторення. Пройдені завдання з’являються тут наступного навчального дня.</p>'}</article>`
+        ?`<article class="panel folder-course-lesson recall-block"><h2>${recallIcon('book')} Повторення</h2>${next?`<p>${Number.isFinite(next.rank)?'Luna радить повторити · ':''}${escape(next.lesson.title)}</p>${this.question(next.lesson.id,next.activity)}`:'<p>Наразі немає вправ до повторення. Пройдені завдання з’являються тут наступного навчального дня.</p>'}</article>`
         :`<article class="panel folder-course-lesson recall-block"><h2>${recallIcon('book')} ${escape(lesson.title)}</h2>${lessonBody(lesson.body)}</article>
           <section aria-label="Перевірка знань">${lesson.activities.map(activity=>this.question(lesson.id,activity)).join('')}</section>`}`;
   }

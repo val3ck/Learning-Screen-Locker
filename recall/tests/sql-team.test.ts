@@ -82,7 +82,7 @@ test('one discrepancy at a time, no duplicate or leaked hidden samples, real PGl
     assert.equal(pass.status,'correct');
     assert.equal(pass.requirement,undefined);
 
-    const exercise=(topic:string,v=0)=>prepareReview(makeTask(topicIds.indexOf(topic),v,15),'daily',{[topic]:history(11).ordering});
+    const exercise=(topic:string,v=0)=>prepareReview(makeTask(topicIds.indexOf(topic),v,15,1,'library'),'daily',{[topic]:history(11).ordering});
     const twoKeys=await executeSQL(db,exercise('ordering'),'SELECT name,price FROM books ORDER BY price,name',true);
     assert.match(twoKeys.requirement!,/«price» за спаданням.*«name» за зростанням/);
     const notes=await executeSQL(db,exercise('create-table'),'CREATE TABLE notes(id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,body text NOT NULL)',true);

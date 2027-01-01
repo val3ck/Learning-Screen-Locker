@@ -82,7 +82,7 @@ export async function readFolderCourses(root:string){
   return {courses,issues};
 }
 
-type Mark={misses:number;passedOn?:string;reviewedOn?:string};
+type Mark={misses:number;recentSuccesses?:number;passedOn?:string;reviewedOn?:string};
 type Progress={version:1;marks:Record<string,Mark>};
 const day=(v:unknown)=>v===undefined||typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v);
 const validProgress=(v:unknown)=>object(v)&&v.version===1&&object(v.marks)&&Object.values(v.marks).every(
@@ -103,7 +103,7 @@ export class FolderCourseLibrary {
       id:lesson.id,title:lesson.title,body:lesson.body,activities:lesson.activities.map(activity=>{
         const mark=progress.marks[`${lesson.id}/${activity.id}`];
         return {id:activity.id,prompt:activity.prompt,kind:activity.kind,options:activity.kind==='choice'?activity.options:undefined,
-          passed:!!mark?.passedOn,misses:mark?.misses??0,due:!!(activity.recall&&mark?.passedOn&&(mark.reviewedOn??mark.passedOn)<today)};
+          passed:!!mark?.passedOn,misses:mark?.misses??0,recentSuccesses:mark?.recentSuccesses??0,due:!!(activity.recall&&mark?.passedOn&&(mark.reviewedOn??mark.passedOn)<today)};
       }),
     }))};
   }
@@ -133,9 +133,10 @@ export class FolderCourseLibrary {
     const mark=progress.marks[key]??{misses:0};
     const today=kyivDayKey(this.now());
     if(correct){
+      if((mark.reviewedOn??mark.passedOn)!==today)mark.recentSuccesses=Math.min(2,(mark.recentSuccesses??0)+1);
       if(!mark.passedOn)mark.passedOn=today;
       else if(mark.passedOn<today)mark.reviewedOn=today;
-    }else mark.misses++;
+    }else {mark.misses++;mark.recentSuccesses=0;}
     progress.marks[key]=mark;
     await this.store.write(`course-library/${course.id}.json`,progress);
     return {correct,feedback:activity.feedback,course:this.view(course,progress)};

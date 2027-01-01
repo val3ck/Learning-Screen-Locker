@@ -2,6 +2,8 @@ import {BrowserWindow,ipcMain,shell} from 'electron';
 import path from 'node:path';
 import {dockerDays,dockerUrl,isDockerDay,type DockerProgress} from '../src/core/docker-course';
 import {FocusClock} from '../src/core/learning';
+import {dockerDifficulty} from '../src/core/difficulty';
+import {recordCheck} from '../src/core/check-history';
 import {DockerPractice,newDockerProgress,validDockerProgress} from './docker-practice';
 import type {StudyAssist} from './study-assist';
 import {LinuxTerminalFocus} from './linux-terminal-focus';
@@ -30,6 +32,7 @@ export class DockerCourseWindow {
     updated: () => void; assist?:StudyAssist; assistContext?:(context:ExerciseContext)=>void;assistContextEnabled?:()=>boolean;
   }) {}
 
+  get difficulty(){return dockerDifficulty(this.progress);}
   get done() { return Object.values(this.progress.completed).length; }
 
   async init() {
@@ -77,7 +80,8 @@ export class DockerCourseWindow {
           const report = await this.practice.check(value,this.progress);
           const completed = {...this.progress.completed};
           if (report.passed) completed[value] ??= report.checkedAt;
-          await this.save({...this.progress,reports:{...this.progress.reports,[value]:report},completed});
+          const history=recordCheck(previous,report.passed,report.checkedAt);
+          await this.save({...this.progress,reports:{...this.progress.reports,[value]:{...report,history}},completed});
           this.seenCheck=true;this.revision++;
           const failedCheck=report.checks.find(check=>!check.passed);
           this.setExerciseContext({course:'Docker',lessonId:'docker-day-'+value,lessonTitle:dockerDays[value-1].title,taskId:'docker-day-'+value,

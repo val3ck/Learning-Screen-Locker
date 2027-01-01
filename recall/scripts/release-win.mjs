@@ -89,6 +89,7 @@ async function publish(directory){
   delete env.ELECTRON_RUN_AS_NODE;
   await run(['scripts/smoke-desktop.mjs'],env);
   await run(['scripts/test-sql-learning.mjs'],env);
+  await run(['scripts/test-sql-review.mjs'],env);
   await run(['scripts/test-osint.mjs'],env);
   await run(['scripts/test-english-reading-ui.mjs'],env);
   await run(['scripts/test-english-checks.mjs'],env);
@@ -119,7 +120,13 @@ async function release(){
   try{
     await ensureDependencies(npm);
     await run([npm,'run','build']);
-    await run([path.join(modules,'tsx','dist','cli.mjs'),'--test','--test-concurrency=1',
+    // Limit parallel WebAssembly compilation on hosts with little free memory.
+    const runner=process.env.RECALL_LOW_MEMORY==='1'
+      ? ['--wasm-num-compilation-tasks=1','--no-wasm-tier-up','--liftoff-only','--wasm-lazy-compilation',
+        '--no-wasm-dynamic-tiering','--v8-pool-size=1','--max-semi-space-size=2','--import','tsx']
+      : [path.join(modules,'tsx','dist','cli.mjs')];
+    await run([...runner,'--test','--test-concurrency=1',
+      'tests/difficulty.test.ts','tests/sql-*.test.ts','tests/review-brief.test.ts','tests/focus-and-bonus.test.ts',
       'tests/core.test.ts','tests/live-help.test.ts','tests/daily-focus.test.ts','tests/english*.test.ts','tests/curriculum-quality.test.ts','tests/learning-duration.test.ts','tests/track-clock.test.ts',
       'tests/osint*.test.ts','tests/local-release.test.ts','tests/node-night.test.ts','tests/progress.test.ts','tests/storage.test.ts','tests/folder-courses.test.ts','tests/docker-practice.test.ts','tests/study-assist.test.ts','tests/recall-followup.test.ts',
     ]);

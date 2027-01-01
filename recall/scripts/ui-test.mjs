@@ -95,7 +95,12 @@ try{
       assert.equal(await modelBadge.locator('.chat-model-icon').textContent(),'❧');
       await page.locator('.sql-chat-close').click();
     }
-    await page.getByRole('textbox',{name:'Твій SQL'}).fill(session.tasks[index].payload.solution);
+    const {bug,solution}=session.tasks[index].payload;
+    if(bug){
+      await page.locator('input[name=sql-line][value="'+bug.line+'"]').check();
+      await page.locator('#sql-issue-kind').selectOption(bug.kind);
+    }
+    await page.getByRole('textbox',{name:'Твій SQL'}).fill(solution);
     await page.getByRole('button',{name:'Перевірити ↗',exact:true}).click();
     await page.locator('#feedback.correct').waitFor({timeout:60000});
     assert.equal(await page.evaluate(()=>window.recall.bootstrap().then(data=>data.activeSession?.currentIndex)),index);

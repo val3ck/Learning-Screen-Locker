@@ -19,6 +19,9 @@ declare global {
   }
 }
 
+import {createWarmup} from '../practice-warmup';
+import {dockerDifficulty} from '../core/difficulty';
+const warmup=createWarmup();
 const api = window.recallDocker;
 api.onAssistHighlight(target=>{
   const result=showAssistHighlight(target);
@@ -152,6 +155,7 @@ function render() {
     return;
   }
   page.innerHTML = progress.day ? renderLesson(progress,progress.day) : renderHome(progress);
+  if(!progress.day&&progress.prepared)warmup(page,dockerDifficulty(progress));
   ask.hidden = !chat;
   assistant.hidden = !chatOpen;
   root.classList.toggle('chat-open',chatOpen);

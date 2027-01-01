@@ -29,6 +29,12 @@ let sandboxSaved = typeof saved.sandbox === 'string' ? saved.sandbox : sandboxTe
 let dialogues = Array.isArray(saved.dialogues) ? saved.dialogues.filter(d => d && (d.kind || typeof d.text === 'string')).slice(-150).map(d => d.kind ? d : ({ kind:d.tone === 'success' ? 'success' : d.chapter < 0 ? 'sandbox' : 'mission', chapter:Math.max(0, Math.min(8, d.chapter || 0)), step:Math.max(0, Math.min(chapters[Math.max(0,Math.min(8,d.chapter||0))].missions.length-1,d.step||0)) })) : [];
 let chapter = 0, step = 0, sandbox = false, engine, solved = false, context = {};
 let examIndex=null,examSession=null,examCompleted=chapters.map((_,i)=>[0,1,2].map(j=>Array.isArray(saved.examCompleted?.[i])?saved.examCompleted[i][j]===true:j<(Number(saved.examProgress?.[i])||0)));
+// A completed test run counts once, regardless of how many cases it contains.
+const examChecks=chapters.map((_,i)=>[0,1,2].map(j=>{
+  const row=saved.examChecks?.[i]?.[j];
+  return Number.isSafeInteger(row?.checks)&&Number.isSafeInteger(row.misses)&&row.misses>=0&&row.checks>=row.misses
+    ?{checks:row.checks,misses:row.misses,successes:[1,2].includes(row.successes)?row.successes:0}:{checks:0,misses:0,successes:0};
+}));
 let examProgress=examCompleted.map(row=>row.filter(Boolean).length);
 let codeLanguage=CODE_LANGUAGES[saved.codeLanguage]?saved.codeLanguage:'javascript',referenceOpen=false,examPanelOpen=true;
 let runnerState=null,runnerJob=null,menuIntroduced=!!saved.menuIntroduced;
@@ -54,7 +60,7 @@ function sessionPosition() {
   return learningPosition({chapter,step,exam:examIndex,solved,sandbox,completed:examCompleted[chapter]},chapters);
 }
 function persist() {
-  const snapshot={progress,examProgress,examCompleted,practice:examSession?.snapshot(),codeLanguage,menuIntroduced,sandbox:sandboxSaved,dialogues,language,audio:sound.settings,audioRevision:2,experience:4,session:sessionPosition()};
+  const snapshot={progress,examProgress,examCompleted,examChecks,practice:examSession?.snapshot(),codeLanguage,menuIntroduced,sandbox:sandboxSaved,dialogues,language,audio:sound.settings,audioRevision:2,experience:4,session:sessionPosition()};
   let localSaved=false;
   try{localStorage.setItem(storageKey,JSON.stringify(snapshot));localSaved=true;}catch{/* Continue in memory. */}
   sharedProgress.enqueue(snapshot);
@@ -329,11 +335,29 @@ async function runExamTests(){
   try{
     const result=await runCode(session.codeLanguage,code,tests,{signal:job.signal,onStatus:()=>{runnerState={status:'running',message:ex('loading')};renderExam();}});
     if(runnerJob!==job||examSession!==session||session.main.text!==code||session.tests.text!==testsText)return;
-    session.setResults(result);runnerState={result};renderExam();persist();if(session.done)finishMission();
+    session.setResults(result);
+    if(result.results.length&&result.results.every(test=>typeof test.passed==='boolean')){
+      const stats=examChecks[chapter][examIndex];
+      stats.checks++;
+      if(result.results.some(test=>!test.passed)){stats.misses++;stats.successes=0;}
+      else stats.successes=Math.min(2,stats.successes+1);
+    }
+    runnerState={result};renderExam();persist();if(session.done)finishMission();
   }catch(error){if(job.signal.aborted)return;runnerState={error:ex('failed')+'\n'+String(error.message||error)};renderExam();}
   finally{if(runnerJob===job)runnerJob=null;}
 }
-function stagesContent(){return `<div class="stage-list">${chapters.map((c,i)=>`<details class="stage" ${!sandbox&&i===chapter?'open':''}><summary><span class="stage-number">${String(i+1).padStart(2,'0')}</span><span>${html(chapterTitle(language,i))}</span><span class="stage-progress">${progress[i]===c.missions.length&&examProgress[i]===3?'✓':`${progress[i]}/${c.missions.length} · ${examProgress[i]}/3`}</span></summary><div class="mission-list">${c.missions.map((m,j)=>`<button class="mission-choice ${!sandbox&&examIndex===null&&i===chapter&&j===step?'active':''}" data-action="mission" data-chapter="${i}" data-step="${j}"><span>${String(j+1).padStart(2,'0')}</span>${html(missionTitle(language,i,j))}<span class="mission-check">${j<progress[i]?'✓':''}</span></button>`).join('')}<div class="practice-divider">${ex('practice')}</div>${[0,1,2].map(j=>`<button class="mission-choice exam-choice ${examIndex===j&&i===chapter?'active':''}" data-action="exam" data-chapter="${i}" data-exam="${j}"><span>${j+1}</span>${examName(i,j,language)}<span class="mission-check">${examCompleted[i][j]?'✓':''}</span></button>`).join('')}</div></details>`).join('')}</div>`;}
+let practiceIds=[];
+window.recallTutorChat?.practice?.().then(ids=>{practiceIds=ids;if(menuOpen&&menuTab==='stages')renderMenu();}).catch(()=>{});
+function recommendedExam(){
+  for(const id of practiceIds){
+    const [,c,n]=id.split('-'),i=Number(c)-1,j=Number(n)-1;
+    const stats=examChecks[i]?.[j];
+    if(!stats?.misses||stats.successes>=2||(chapter===i&&examIndex===j))continue;
+    return `<button class="mission-choice exam-choice" data-action="exam" data-chapter="${i}" data-exam="${j}"><span>☾</span>${language==='en'?'Luna · Review':'Luna · Повторити'} · ${examName(i,j,language)}<span>→</span></button>`;
+  }
+  return '';
+}
+function stagesContent(){return `<div class="stage-list">${recommendedExam()}${chapters.map((c,i)=>`<details class="stage" ${!sandbox&&i===chapter?'open':''}><summary><span class="stage-number">${String(i+1).padStart(2,'0')}</span><span>${html(chapterTitle(language,i))}</span><span class="stage-progress">${progress[i]===c.missions.length&&examProgress[i]===3?'✓':`${progress[i]}/${c.missions.length} · ${examProgress[i]}/3`}</span></summary><div class="mission-list">${c.missions.map((m,j)=>`<button class="mission-choice ${!sandbox&&examIndex===null&&i===chapter&&j===step?'active':''}" data-action="mission" data-chapter="${i}" data-step="${j}"><span>${String(j+1).padStart(2,'0')}</span>${html(missionTitle(language,i,j))}<span class="mission-check">${j<progress[i]?'✓':''}</span></button>`).join('')}<div class="practice-divider">${ex('practice')}</div>${[0,1,2].map(j=>`<button class="mission-choice exam-choice ${examIndex===j&&i===chapter?'active':''}" data-action="exam" data-chapter="${i}" data-exam="${j}"><span>${j+1}</span>${examName(i,j,language)}<span class="mission-check">${examCompleted[i][j]?'✓':''}</span></button>`).join('')}</div></details>`).join('')}</div>`;}
 function manualEntries(){
   const query=manualQuery.toLowerCase().trim(),topics=sandbox?[]:chapters[chapter].topics,all=localizedWiki(language);
   const ordered=[...all.filter(w=>topics.includes(w.id)),...all.filter(w=>!topics.includes(w.id))];

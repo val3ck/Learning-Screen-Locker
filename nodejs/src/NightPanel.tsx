@@ -25,6 +25,7 @@ export interface NightView {
   criteriaRequired: number;
   lessonDone: boolean;
   chatModel?:string;
+  reviewPriority?:string[];
   practice?:{remainingMs:number;pausedUntil?:number;canExit:boolean;pauseMinutes:number};
 }
 type Ask = { lesson: string; section: Step; question: string; code: string; testOutput?: string; btw?: boolean; luna?:LunaOptions };

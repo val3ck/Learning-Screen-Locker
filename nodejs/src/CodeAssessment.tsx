@@ -113,7 +113,7 @@ export function CodeReview({ lesson, onDraft, onAssessment, onChatDraft }: {
   onChatDraft: (draft: NodeDraft | null) => void;
   lesson: string;
   onDraft: (draftId: string) => void;
-  onAssessment: (assessment: ReviewEvidence) => void;
+  onAssessment: (assessment: ReviewEvidence,mode?:'check'|'cached'|'revised') => void;
 }) {
   const headingId = useId();
   const inputId = useId();
@@ -176,7 +176,7 @@ export function CodeReview({ lesson, onDraft, onAssessment, onChatDraft }: {
     const accepted={...current,score:revision.proposedScore,summary:revision.summary,findings:revision.findings,
       reviewAdjustment:{...revision,applied:true}};
     setReview({code,result:accepted});
-    onAssessment({score:accepted.score,checkedAt:new Date().toISOString(),draftId:draft.current.id,submissionId:crypto.randomUUID()});
+    onAssessment({score:accepted.score,checkedAt:new Date().toISOString(),draftId:draft.current.id,submissionId:crypto.randomUUID()},'revised');
   }
 
   async function submit(event: FormEvent) {
@@ -193,7 +193,7 @@ export function CodeReview({ lesson, onDraft, onAssessment, onChatDraft }: {
       if (!isCodeAssessment(result)) throw Error('Для нової рубрики потрібен перезапуск Recall або локального сервера Backend Path.');
       if (mounted.current) setReview({ code, result });
       if (mounted.current && draft.current === submitted) {
-        onAssessment({ score: result.score, checkedAt: new Date().toISOString(), draftId: submitted.id, submissionId });
+        onAssessment({ score: result.score, checkedAt: new Date().toISOString(), draftId: submitted.id, submissionId },result.cached?'cached':'check');
       }
     } catch (reason) {
       submitted.submitted = false;

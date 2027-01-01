@@ -1,7 +1,8 @@
 import type {GenerationContext,LessonPreview,SessionRecord,Task} from '../../core/contracts';
 import {SQL_DIFFICULTY_CHECKS,taskCheckEvidence} from '../../core/session';
 import {catalog} from './catalog';
-import {makeTask,VARIANTS_PER_TOPIC} from './templates';
+import {makeTask,practiceCandidates,differentExercises} from './templates';
+import {reviewQueue} from './bug-scenarios';
 import {random} from './fixtures';
 import {distinctPractice} from './practice-profile';
 import {formatSQL} from './solution-review';
@@ -16,7 +17,11 @@ export function extraTask(context:GenerationContext,session:SessionRecord):Task 
     if(preview){const index=catalog.findIndex(t=>t.id===preview.topicId),task=makeTask(index,0,context.seed,1);task.learning={topicId:preview.topicId,title:preview.title,explanation:preview.explanation};task.selectionReason='Наступне поняття для практики. Після правильної перевірки ця тема з’являтиметься в наступних повтореннях Recall.';return task;}
   }
   const known=new Set(context.confirmedTopicIds),r=random(context.seed);
-  const candidates=catalog.flatMap((_,index)=>Array.from({length:VARIANTS_PER_TOPIC},(_,variant)=>makeTask(index,variant,Math.floor(r()*0xffffffff),2))).filter(t=>t.topicIds.every(id=>known.has(id)));
+  if(!weak&&!session.tasks.some(t=>(t.payload as SQLPayload).bug)){
+    const [review]=reviewQueue(known,context.sessions,context.seed,1);
+    if(review)return review;
+  }
+  const candidates=practiceCandidates(known,r,2);
   if(!candidates.length)throw new Error('Немає підтверджених тем для додаткової вправи.');
   const weakness=(topicId:string)=>{
     const h=context.history[topicId];
@@ -27,8 +32,7 @@ export function extraTask(context:GenerationContext,session:SessionRecord):Task 
   };
   const targeted=candidates.filter(task=>needsReview.some(item=>item.topicId===task.topicIds[0]));
   const eligible=targeted.length?targeted:candidates;
-  const unused=eligible.filter(t=>!session.tasks.some(old=>old.templateId.split(':').slice(0,2).join(':')===t.templateId));
-  const pool=distinctPractice(unused.length?unused:eligible,session.tasks);
+  const pool=distinctPractice(differentExercises(eligible,session.tasks),session.tasks);
   pool.sort((a,b)=>weakness(b.topicIds[0])-weakness(a.topicIds[0])||Number(session.tasks.some(t=>t.topicIds[0]===a.topicIds[0]))-Number(session.tasks.some(t=>t.topicIds[0]===b.topicIds[0]))||catalog.findIndex(t=>t.id===b.topicIds[0])-catalog.findIndex(t=>t.id===a.topicIds[0]));
   const task=pool[0];
   task.selectionReason=weakness(task.topicIds[0])>0?'Повернемося до теми, де знадобилася допомога або були помилки.':'Є ще трохи часу — закріпимо іншу вже вивчену навичку.';

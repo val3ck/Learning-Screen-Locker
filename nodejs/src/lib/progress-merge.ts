@@ -26,6 +26,7 @@ export function mergeProgress(base: Progress, current: Progress, edited: Progres
     const remoteReview = remote.codeReview?.draftId === codeDraftId ? remote.codeReview : undefined;
     const codeReview = localReview && (!remoteReview ||
       Date.parse(localReview.checkedAt) > Date.parse(remoteReview.checkedAt)) ? localReview : remoteReview;
+    const reviewStats=(local.reviewStats?.checks??0)>(remote.reviewStats?.checks??0)?local.reviewStats:remote.reviewStats;
     const completion = remote.completedAt || (local.codeDraftId === codeDraftId ? local.completedAt : null);
     next.lessons[id] = {
       read: remote.read || local.read,
@@ -38,6 +39,7 @@ export function mergeProgress(base: Progress, current: Progress, edited: Progres
       reviewCount: original.reviewCount !== local.reviewCount ? local.reviewCount : remote.reviewCount,
       ...(codeDraftId && { codeDraftId }),
       ...(codeReview && { codeReview }),
+      ...(reviewStats && { reviewStats }),
     };
   }
   for (const [id, checks] of Object.entries(edited.projects)) {

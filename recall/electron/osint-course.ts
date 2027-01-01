@@ -3,6 +3,8 @@ import {openCaseDisk} from './osint-disk';
 import {BrowserWindow,ipcMain} from 'electron';
 import path from 'node:path';
 import {FocusClock} from '../src/core/learning';
+import {lunaPracticeContext} from '../src/core/adaptive-practice';
+import {osintDifficulty} from '../src/core/difficulty';
 import {days} from '../src/osint/catalog';
 import {fresh,validProgress,summary} from '../src/osint/progress';
 import type {Store} from './store';
@@ -80,7 +82,7 @@ export class OsintCourse {
         const sources=day.sources.filter(s=>pins.includes(s.id)).map(({title,date,body,rows})=>({title,date,body,rows}));
         if(this.mentorBusy)throw Error('Перевірка триває.');
         this.mentorBusy=true;
-        try{return await this.options.review(JSON.stringify({brief:day.brief,criteria:day.report.rubric,sources,report:input.report}));}
+        try{return await this.options.review(JSON.stringify({brief:day.brief,criteria:day.report.rubric,practiceFocus:lunaPracticeContext(osintDifficulty(this.progress,days)),sources,report:input.report}));}
         finally{this.mentorBusy=false;}
       }
       throw Error('Невідома дія.');

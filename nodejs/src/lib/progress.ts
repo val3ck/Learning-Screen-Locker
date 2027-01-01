@@ -1,5 +1,6 @@
 import { lessons, lessonById, modules, prerequisitesFor } from '../content/catalog';
 import type { Lesson } from '../content/schema';
+import { plannedReviews } from './adaptive-review';
 import { NODE_REVIEW_PASS } from '../../../shared/node-code-review';
 
 export const STORAGE_KEY = 'backend-path.strong-junior.v1';
@@ -16,6 +17,7 @@ export interface LessonProgress {
   step: Step; completedAt: string | null; nextReviewAt: string | null; reviewCount: number;
   codeDraftId?: string;
   codeReview?: ReviewEvidence;
+  reviewStats?: { checks:number; misses:number; successes:number };
 }
 export interface Progress {
   version: 1;
@@ -30,10 +32,7 @@ export const freshProgress = (): Progress => ({ version: 1, lessons: {}, project
 export const getLessonProgress = (progress: Progress, id: string) => progress.lessons[id] ?? emptyLesson();
 export const isComplete = (progress: Progress, id: string) => !!progress.lessons[id]?.completedAt;
 export const isUnlocked = (progress: Progress, lesson: Lesson) => prerequisitesFor(lesson).every(id => isComplete(progress, id));
-export const dueReviews = (progress: Progress, now = new Date()) => lessons.filter(l => {
-  const p = progress.lessons[l.id];
-  return p?.completedAt && p.nextReviewAt && Date.parse(p.nextReviewAt) <= now.getTime();
-});
+export const dueReviews = (progress: Progress, now = new Date()) => plannedReviews(progress,now).queue;
 export function nextLesson(progress: Progress): Lesson | undefined {
   const current = progress.lastLessonId ? lessonById.get(progress.lastLessonId) : undefined;
   if (current && !isComplete(progress, current.id) && isUnlocked(progress, current)) return current;
@@ -50,11 +49,24 @@ export const currentCodeReview = (lesson: LessonProgress) =>
 export const passedCodeReview = (lesson: LessonProgress) =>
   (currentCodeReview(lesson)?.score ?? -1) >= NODE_REVIEW_PASS;
 
-export function recordCodeReview(progress: Progress, id: string, evidence: ReviewEvidence): Progress {
+export function recordCodeReview(progress: Progress, id: string, evidence: ReviewEvidence, mode:'check'|'cached'|'revised'='check'): Progress {
   const lesson = getLessonProgress(progress, id);
   if (lesson.codeDraftId !== evidence.draftId || lesson.completedAt ||
       (evidence.submissionId && lesson.codeReview?.submissionId === evidence.submissionId)) return progress;
-  return updateLesson(progress, id, { codeReview: evidence });
+  const old=lesson.codeReview?.score;
+  if (evidence.score===null || (mode==='cached' && old===evidence.score && lesson.codeReview?.draftId===evidence.draftId))
+    return updateLesson(progress,id,{codeReview:evidence});
+  const prev=lesson.reviewStats??{checks:Number(old!=null),misses:Number(old!=null&&old<NODE_REVIEW_PASS),successes:Number(old!=null&&old>=NODE_REVIEW_PASS)};
+  const passed=evidence.score>=NODE_REVIEW_PASS;
+  if (mode==='revised' && old!=null) {
+    const oldMiss=Number(old<NODE_REVIEW_PASS);
+    return updateLesson(progress,id,{codeReview:evidence,reviewStats:{
+      checks:prev.checks,misses:prev.misses-oldMiss+Number(!passed),successes:passed?Math.max(1,prev.successes):0,
+    }});
+  }
+  return updateLesson(progress, id, {codeReview:evidence, reviewStats:{
+    checks:prev.checks+1, misses:prev.misses+Number(!passed), successes:passed?prev.successes+1:0,
+  }});
 }
 
 export function canComplete(progress: Progress, lesson: Lesson) {
@@ -74,6 +86,12 @@ export function reviewLesson(progress: Progress, id: string, remembered: boolean
   const days = [1, 3, 7, 14, 30][Math.min(count, 4)];
   const next = updateLesson(progress, id, { reviewCount: count, nextReviewAt: new Date(now.getTime() + (remembered ? days * 86400000 : 4 * 3600000)).toISOString() });
   return { ...next, activity: [...next.activity, { date: now.toISOString(), lessonId: id, kind: 'review' as const }].slice(-2000) };
+}
+
+// The warm-up must not move the study cursor back to the previous lesson.
+export function finishWarmup(progress:Progress,id:string,remembered:boolean,now=new Date()) {
+  const next=reviewLesson(progress,id,remembered,now);
+  return next===progress?progress:{...next,lastLessonId:progress.lastLessonId};
 }
 
 function object(value: unknown): value is Record<string, unknown> { return !!value && typeof value === 'object' && !Array.isArray(value); }
@@ -98,6 +116,12 @@ export function parseProgress(input: unknown): Progress {
     const legacyDone = raw.quizPassed && checks.length === lesson.criteria.length;
     if (raw.completedAt && !lessonDone && !legacyDone) throw new Error(`Завершений урок ${id} має неповну перевірку.`);
     clean.lessons[id] = { read: raw.read, quizPassed: raw.quizPassed, notes: raw.notes, step: raw.step as Step, checks, reviewCount: Number(raw.reviewCount), completedAt: raw.completedAt as string | null, nextReviewAt: raw.nextReviewAt as string | null };
+    if (object(raw.reviewStats)) {
+      const {checks,misses,successes}=raw.reviewStats;
+      if (typeof checks==='number'&&typeof misses==='number'&&typeof successes==='number'&&
+          [checks,misses,successes].every(n=>Number.isSafeInteger(n)&&n>=0)&&checks>0&&misses+successes<=checks)
+        clean.lessons[id].reviewStats={checks,misses,successes};
+    }
     if (validReviewId(raw.codeDraftId)) clean.lessons[id].codeDraftId = raw.codeDraftId;
     if (raw.codeReview !== undefined) {
       const evidence = raw.codeReview;

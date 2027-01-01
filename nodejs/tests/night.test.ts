@@ -162,7 +162,11 @@ test('Luna sends only the active editor or the manual snippet, never side-questi
 
 test('Node course bridge forwards current code and visible test output to the provider', async t => {
   const dir = await mkdtemp(join(tmpdir(), 'backend-path-drafts-'));
-  let prompt: { code?: string; testOutput?: string } = {};
+  const progress=updateLesson(freshProgress(),lessons[0].id,{
+    codeReview:{score:45,checkedAt:'2026-11-05T01:00:00Z'},notes:'DO_NOT_SEND_NOTES',
+  });
+  await writeFile(join(dir,'progress-v1.json'),JSON.stringify({version:1,revision:1,progress}));
+  let prompt: { code?: string; testOutput?: string; practiceFocus?:unknown } = {};
   const bridge = createCourseBridge(process.cwd(), dir, async ({ user }) => {
     prompt = JSON.parse(user);
     return { answer: 'Перевір вхідні дані.' };
@@ -179,11 +183,14 @@ test('Node course bridge forwards current code and visible test output to the pr
       testOutput: 'Failed: password=private' }),
   });
   assert.equal((await ask('check')).status, 200);
+  assert.deepEqual(prompt.practiceFocus,[{task:lessons[0].title,checks:1,misses:1,hints:0,score:45}]);
+  assert.doesNotMatch(JSON.stringify(prompt),/DO_NOT_SEND_NOTES/);
   assert.ok(prompt.code?.endsWith('latest'));
   assert.equal(prompt.testOutput, 'Failed: password=[secret removed]');
   assert.equal((await ask('practice')).status, 200);
   assert.equal(prompt.testOutput, undefined);
   assert.equal((await ask('check', true)).status, 200);
+  assert.equal(prompt.practiceFocus, undefined);
   assert.equal(prompt.code, undefined);
   assert.equal(prompt.testOutput, undefined);
   assert.equal((await ask('check', false, 'unknown-lesson')).status, 400);
