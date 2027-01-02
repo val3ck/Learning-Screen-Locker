@@ -1,14 +1,20 @@
 import './style.css';
+import './sites.css';
+import {mountSites,siteSelection} from './site-frame';
 import {closeTrace,traceDialog} from './trace-dialog';
 import type {TraceBook} from './traces';
 let briefings:TraceBook;
 import {fieldBoard,startTool,closeTool} from './field';
-import {playBoard} from './game';
+import {playBoard,getPressLunaContext} from './game';
+import {caseContext,reviewContext,type LunaContext} from './luna-context';
+import {mountLuna} from './luna';
+import {getFieldLunaContext} from './field-luna';
 import {days} from './catalog';
 import {illustrations} from './illustrations';
 import {evaluate} from './search';
 import type {Day,Check} from './types';
-import {esc,icon,num,lookup,banner,library} from './ui';
+import {webSources,webById} from './web-index';
+import {esc,icon,num,banner,library,paperCopy,type SearchView} from './ui';
 import {notebook,dueCards,finish,recordReview,type OsintApi,type Progress,type Notebook} from './progress';
 
 declare global {interface Window {osint:OsintApi}}
@@ -18,9 +24,29 @@ let playing=false, stopBoard:(()=>void)|undefined;
 let progress:Progress, d:Day, n:Notebook, step=0;
 let source='',compare='',query='',searchDraft='',trail:string[]=[];
 let hint=false,feedback:{ok:boolean;message:string}|undefined;
-let browse=false,notesOpen=false,helpOpen=false,attested:number[]=[],mentor='',pending=false;
+const view:SearchView={origin:'search'};
+let notesOpen=false,helpOpen=false,attested:number[]=[],mentor='',pending=false;
 let reviewing=false,queue:ReturnType<typeof dueCards>=[],card=0,response:string[]=[];
 let toastTimer:number,saves=0;
+let luna:ReturnType<typeof mountLuna>;
+function currentContext():LunaContext{
+  if(playing){
+    const game=getPressLunaContext();
+    if(game)return game;
+  }
+  if(reviewing)return reviewContext(queue[card],response,feedback?.message);
+  const field=getFieldLunaContext();
+  const c=caseContext({day:d,book:n,step,query:searchDraft,sources:[source,compare,view.pairing?.source??''],
+    field,rubric:attested,feedback:feedback?.message||(n.solved.includes(step)?d.checks[step]?.why:'')});
+  if(!field){
+    const library=root.querySelector('.library');
+    if(library){
+      c.results=Array.from(library.querySelectorAll<HTMLElement>('.result[data-source]'),el=>el.dataset.source!);
+      c.selection=siteSelection(library);
+    }
+  }
+  return c;
+}
 function toast(text:string,sticky=false){
   const el=document.getElementById('status')!;
   el.textContent=text;
@@ -40,7 +66,7 @@ function selectDay(id:number){
   step=d.checks.findIndex((_,i)=>!n.solved.includes(i));
   if(step<0)step=d.checks.length;
   source=compare=query=searchDraft=mentor='';
-  trail=[];attested=[];browse=false;helpOpen=notesOpen=reviewing=hint=false;feedback=undefined;
+  trail=[];attested=[];view.origin='search';view.page=1;view.order='rank';view.pairing=undefined;helpOpen=notesOpen=reviewing=hint=false;feedback=undefined;
   if(d.checks[step]?.query)searchDraft=query=n.answers[step]?.[0]??'';
 }
 function viewDay(id:number){
@@ -72,7 +98,7 @@ function controls(c:Check,values:string[],readOnly:boolean){
   return `<h3>${esc(c.q)}</h3>
     ${c.choices?`<small>${many?'Обери всі правильні варіанти':'Обери один варіант'}</small>
       <div class="choices">${c.choices.map((v,i)=>`<label><input id="option-${i}" type="${many?'checkbox':'radio'}" name="option" value="${esc(v)}" ${values.includes(v)?'checked':''} ${disabled}><span>${esc(v)}</span></label>`).join('')}</div>`:
-    c.query?`<p class="muted">Введи запит у «Пошук джерел». Перевірка застосує його до всього індексу цієї справи.</p>
+    c.query?`<p class="muted">Введи запит у «Слід». Перевірка врахує результати з усіх сайтів, зокрема на наступних сторінках.</p>
       ${readOnly?`<code>${esc(values[0]??'')}</code>`:''}`:
     `<input id="reply" maxlength="1000" aria-label="Твоя відповідь" placeholder="Твоя відповідь" value="${esc(values[0]??'')}" ${disabled}>`}
     ${readOnly?'':`<div class="tools"><button class="primary" data-act="check">${c.query?'Перевірити запит':'Перевірити'}</button>
@@ -103,8 +129,10 @@ function checklist(){
     <div class="steps">${[...d.checks,null].map((_,i)=>`<button data-step="${i}" aria-current="${step===i?'step':'false'}" class="${n.solved.includes(i)?'checked':''}">${i===d.checks.length?'Підсумок':(n.solved.includes(i)?'✓ ':'')+(i+1)}</button>`).join('')}</div>
     ${c?controls(c,n.answers[step]??[],n.solved.includes(step)):report()}
   </section>
-  <section class="panel pins"><div class="row"><h2>${icon('pin')} Докази</h2><small>${n.pins.length} / ${d.evidence.length}</small></div>
-    ${n.pins.map(id=>`<div class="row"><button class="link" data-source="${id}">${esc(lookup(d,id)!.title)}</button>${n.finished?'':`<button data-pin="${id}" aria-label="Прибрати доказ">×</button>`}</div>`).join('')||'<p class="muted">Відкрий джерело, щоб додати його до справи.</p>'}
+  <div id="field">${fieldBoard(d,n,briefings[d.id].tool)}</div>`;
+}
+function notes(){
+  return `<section class="panel pins">
     <details id="notes" ${notesOpen?'open':''}><summary>${icon('note')} Нотатки ${n.notes?'· збережено':''}</summary><textarea id="memo" rows="6" maxlength="6000" placeholder="Версія, дата, цитата…">${esc(n.notes)}</textarea></details>
   </section>`;
 }
@@ -120,12 +148,12 @@ function render(){
   closeTrace();closeTool();stopBoard?.();stopBoard=undefined;
   if(playing){
     root.innerHTML=navigation()+'<main id="detective"></main>';
-    stopBoard=playBoard(root.querySelector('#detective')!,progress,save);
+    stopBoard=playBoard(root.querySelector('#detective')!,progress,save,showFigure);
     return;
   }
   const top=root.querySelector('nav')?.scrollTop;
-  root.innerHTML=navigation()+(reviewing?review():`<main>${banner(d)}<div id="field">${fieldBoard(d,n,briefings[d.id].tool)}</div>
-    <div class="desk"><section class="panel library">${library(d,n.pins,query,source,compare,browse)}</section>
+  root.innerHTML=navigation()+(reviewing?review():`<main>${banner(d)}
+    <div class="desk"><div class="search-desk"><section class="panel library">${library(d,n,query,source,compare,view)}</section>${notes()}</div>
       <div id="right">${checklist()}</div></div></main>`);
   const nav=root.querySelector('nav')!;
   if(top)nav.scrollTop=top;
@@ -134,6 +162,7 @@ function render(){
   if(guide)guide.open=helpOpen;
   const field=root.querySelector<HTMLInputElement>('#search');
   if(field)field.value=searchDraft;
+  if(!reviewing)connectLibrary();
 }
 function updateField(){
   const wall=root.querySelector('#field');
@@ -150,20 +179,59 @@ function right(){
   const el=document.querySelector('#right');
   if(el)el.innerHTML=checklist();
 }
+// A comparison search has its own draft and trail. Returning to the first
+// document must also restore its results, even if the second search was run.
+function endPair(second?:string){
+  const first=view.pairing;
+  if(!first)return;
+  view.pairing=undefined;
+  ({source,query,searchDraft,trail}=first);
+  view.origin=first.origin;view.page=first.page;view.order=first.order;
+  compare=second??first.compare;
+  refreshLibrary();
+}
+function visitSource(id:string){
+  if(!webById.get(id))return;
+  if(view.pairing?.source===id){toast('Для порівняння вибери іншу сторінку.');return;}
+  n.visited=[id,...(n.visited??[]).filter(key=>key!==id)];
+  save(true);
+  if(view.pairing)return endPair(id);
+  if(id!==source)trail.push(source);
+  source=id;compare='';refreshLibrary();
+}
+function selectSector(sector:string){
+  if(d.id!==10)return;
+  if(n.solved.includes(1)){toast('Сектор уже перевірено.');return;}
+  n.answers[1]=[sector];setStep(1);save();
+  root.querySelectorAll<HTMLElement>('.sector').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.sector===sector)));
+}
+function connectLibrary(){
+  const el=root.querySelector<HTMLElement>('.library');
+  if(!el||!source)return;
+  mountSites(el,{day:d.id,sources:webSources,fallback:paperCopy,visit:visitSource,zoom:showFigure,sector:selectSector});
+}
 function refreshLibrary(){
   const el=root.querySelector('.library')!;
-  el.innerHTML=library(d,n.pins,query,source,compare,browse);
+  el.innerHTML=library(d,n,query,source,compare,view);
+  connectLibrary();
   root.querySelector<HTMLInputElement>('#search')!.value=searchDraft;
   el.scrollTop=0;
   if(el.getBoundingClientRect().top<64)el.scrollIntoView({block:'start'});
 }
 function runSearch(text:string){
-  browse=true;
+  view.origin='search';view.page=1;view.order='rank';
   searchDraft=query=text.trim();
-  if(d.checks[step]?.query&&!n.solved.includes(step)){n.answers[step]=[query];save(true);}
+  if(!view.pairing&&d.checks[step]?.query&&!n.solved.includes(step)){n.answers[step]=[query];save(true);}
   source=compare='';trail=[];refreshLibrary();
 }
+function focusSearch(){
+  const input=root.querySelector<HTMLInputElement>('#search')!;
+  input.focus({preventScroll:true});
+  if(input.getBoundingClientRect().top<72||input.getBoundingClientRect().bottom>innerHeight)
+    input.scrollIntoView({block:'center'});
+}
 function setStep(i:number){
+  endPair();
   step=i;feedback=undefined;hint=false;
   if(d.checks[i]?.query)runSearch(n.answers[i]?.[0]??'');
   right();root.querySelector('#right')?.scrollIntoView({block:'nearest'});
@@ -171,10 +239,10 @@ function setStep(i:number){
 function check(){
   const c=reviewing?queue[card].card:d.checks[step];
   if(reviewing&&feedback||!reviewing&&n.solved.includes(step))return;
-  if(c.query){runSearch(searchDraft);n.answers[step]=[query];}
+  if(c.query){endPair();runSearch(searchDraft);n.answers[step]=[query];}
   const values=reviewing?response:n.answers[step]??[];
   if(!values.some(x=>x.trim())){toast('Спершу дай відповідь.');return;}
-  feedback=evaluate(c,values,d.sources);
+  feedback=evaluate(c,values,webSources);
   if(reviewing){
     recordReview(progress,queue[card].key,feedback.ok);
     if(!feedback.ok)feedback.message+=' '+c.why;
@@ -182,7 +250,7 @@ function check(){
   }else{
     n.attempts++;
     if(feedback.ok)n.solved.push(step);
-    right();updateField();
+    right();
   }
   save();
 }
@@ -205,14 +273,19 @@ function showFigure(id:string){
   modal.onclose=()=>modal.remove();document.body.append(modal);modal.showModal();
 }
 function useSelection(quote:boolean){
-  const sel=window.getSelection(),text=sel?.toString().trim();
-  const paper=sel?.anchorNode?.parentElement?.closest('.paper');
-  if(!text||!paper||!paper.contains(sel!.focusNode)){toast('Спершу виділи фразу в одному джерелі.');return;}
+  const selected=siteSelection(root);
+  const sel=window.getSelection();
+  const paper=sel?.anchorNode?.parentElement?.closest('.site-copy');
+  const text=selected?.text??(paper?.contains(sel!.focusNode)?sel!.toString().trim():'');
+  if(!text){toast('Спершу виділи фразу в одному джерелі.');return;}
   if(!quote){runSearch(text.slice(0,500));return;}
-  const url=paper.querySelector('.url')!.textContent;
+  const site=selected&&webById.get(selected.id);
+  const url=site?site.url+(webSources.some(s=>s!==site&&s.url===site.url)?' · '+site.date:''):paper?.querySelector('.url')?.textContent;
   const updated=n.notes+(n.notes?'\n':'')+'«'+text+'» — '+url;
   if(updated.length>6000){toast('Нотатки вміщують до 6000 символів.');return;}
-  n.notes=updated;notesOpen=true;save();right();toast('Цитату збережено з адресою джерела.');
+  n.notes=updated;notesOpen=true;save();
+  root.querySelector('.search-desk .pins')!.outerHTML=notes();
+  toast('Цитату збережено з адресою джерела.');
 }
 root.addEventListener('submit',e=>{
   e.preventDefault();if((e.target as HTMLElement).id==='find')runSearch(searchDraft);
@@ -234,7 +307,7 @@ root.addEventListener('input',e=>{
   }
   if(el.id==='search'){
     searchDraft=el.value;
-    if(d.checks[step]?.query&&!n.solved.includes(step)){n.answers[step]=[searchDraft];save(true);}
+    if(!view.pairing&&d.checks[step]?.query&&!n.solved.includes(step)){n.answers[step]=[searchDraft];save(true);}
     return;
   }
   if(el.id==='memo'){n.notes=el.value;save(true);return;}
@@ -255,10 +328,20 @@ root.addEventListener('input',e=>{
 });
 root.addEventListener('change',e=>{
   const el=e.target as HTMLSelectElement;
-  if(el.id==='compare'){compare=el.value;refreshLibrary();}
+  if(el.id==='search-order'){
+    view.order=el.value==='newest'||el.value==='oldest'?el.value:'rank';
+    view.page=1;refreshLibrary();root.querySelector<HTMLElement>('#search-order')?.focus({preventScroll:true});
+  }
+  if(el.id==='compare'){
+    if(el.value==='find'){
+      view.pairing={source,compare,origin:view.origin,page:view.page,order:view.order,query,searchDraft,trail};
+      view.origin='search';view.page=1;view.order='rank';searchDraft=query=compare=source='';trail=[];
+      refreshLibrary();focusSearch();
+    }else{compare=el.value;refreshLibrary();}
+  }
 });
 root.addEventListener('mousedown',e=>{
-  if((e.target as HTMLElement).closest('[data-act=pivot],[data-act=quote]'))e.preventDefault();
+  if((e.target as HTMLElement).closest('[data-act=pivot],[data-act=quote],[data-act=ask-luna]'))e.preventDefault();
 });
 root.addEventListener('click',e=>{
   const button=(e.target as Element).closest<HTMLButtonElement>('button');
@@ -266,24 +349,44 @@ root.addEventListener('click',e=>{
   const a=button.dataset;
   if(a.day){viewDay(+a.day);return;}
   if(a.step!=null){setStep(+a.step);return;}
-  if(a.file){
-    trail.push(source);source=a.file;compare='';refreshLibrary();
-    root.querySelector('.library')?.scrollIntoView({block:'start'});return;
+  if(a.page){
+    view.page=Number(a.page);refreshLibrary();
+    root.querySelector<HTMLElement>('.library .result')?.focus({preventScroll:true});return;
   }
-  if(a.source){trail.push(source);source=a.source;compare='';refreshLibrary();return;}
-  if(a.pin){
-    if(n.finished){toast('Цю добірку збережено із завершеною справою.');return;}
-    if(n.pins.includes(a.pin))n.pins=n.pins.filter(x=>x!==a.pin);
-    else n.pins.push(a.pin);
-    mentor='';attested=[];if(!d.checks[step])feedback=undefined;
-    save();right();refreshLibrary();updateField();return;
-  }
-  if(a.sector&&d.id===10){
-    if(n.solved.includes(1)){toast('Сектор уже перевірено.');return;}
-    n.answers[1]=[a.sector];setStep(1);save();
-    root.querySelectorAll('.sector').forEach(x=>x.setAttribute('aria-pressed',String(x===button)));
+  if(a.filter){
+    const input=root.querySelector<HTMLInputElement>('#search')!;
+    const prefix=input.value.trim();
+    const line=(prefix?prefix+' ':'')+a.filter;
+    if(line.length>input.maxLength){toast('Скороти пошуковий запит.');return;}
+    input.value=line;
+    input.dispatchEvent(new Event('input',{bubbles:true}));
+    focusSearch();
+    const start=input.value.length-a.filter.length;
+    const offset=a.filter.startsWith('"')||a.filter.startsWith('-')?1:a.filter.indexOf(':')+1;
+    input.setSelectionRange(start+offset,input.value.length-(a.filter.endsWith('"')?1:0));
     return;
   }
+  if(a.file){
+    visitSource(a.file);
+    root.querySelector('.library')?.scrollIntoView({block:'start'});return;
+  }
+  if(a.source){visitSource(a.source);return;}
+  const pin=a.pin??a.remove;
+  if(pin&&webById.has(pin)){
+    if(n.finished){toast('Цю добірку збережено із завершеною справою.');return;}
+    if(n.pins.includes(pin))n.pins=n.pins.filter(x=>x!==pin);
+    else n.pins.push(pin);
+    mentor='';attested=[];if(!d.checks[step])feedback=undefined;
+    save();right();
+    const held=n.pins.includes(pin);
+    const toggle=root.querySelector<HTMLButtonElement>('.library [data-pin="'+pin+'"]');
+    if(toggle){
+      toggle.classList.toggle('active',held);toggle.setAttribute('aria-pressed',String(held));
+      toggle.innerHTML=icon(held?'ok':'pin')+(held?' Долучено · прибрати':' Долучити доказ');
+    }else if(!source)refreshLibrary();
+    return;
+  }
+  if(a.sector){selectSector(a.sector);return;}
   if(a.zoom){showFigure(a.zoom);return;}
   switch(a.act){
     case 'trace':investigateFiles();break;
@@ -291,7 +394,7 @@ root.addEventListener('click',e=>{
       const start=step;
       startTool(d,n,save,q=>{
         if(!q)return;
-        const index=d.checks.findIndex(c=>c.query&&evaluate(c,[q],d.sources).ok);
+        const index=d.checks.findIndex(c=>c.query&&evaluate(c,[q],webSources).ok);
         if(index<0||n.solved.includes(index))return;
         n.answers[index]=[q];n.solved.push(index);n.attempts++;
         if(start===index)step=index+1;
@@ -299,7 +402,7 @@ root.addEventListener('click',e=>{
         updateField();
         if(step!==start){
           searchDraft=query=n.answers[step]?.[0]??'';
-          compare=source='';trail=[];feedback=undefined;hint=false;right();refreshLibrary();
+          view.pairing=undefined;view.origin='search';view.page=1;view.order='rank';compare=source='';trail=[];feedback=undefined;hint=false;right();refreshLibrary();
         }
         if(trace)investigateFiles();
         else root.querySelector<HTMLElement>('[data-act=investigate]')?.focus({preventScroll:true});
@@ -318,7 +421,11 @@ root.addEventListener('click',e=>{
     case 'case':viewDay(d.id);break;
     case 'review':startReview();break;
     case 'back':source=trail.pop()??'';compare='';refreshLibrary();break;
-    case 'browse':case 'clear':runSearch('');break;
+    case 'clear':runSearch('');focusSearch();break;
+    case 'visited':
+      view.origin='visited';view.page=1;searchDraft=query=source=compare='';trail=[];refreshLibrary();break;
+    case 'cancel-pair':endPair();break;
+    case 'ask-luna':luna.show();break;
     case 'quote':case 'pivot':useSelection(a.act==='quote');break;
     case 'hint':hint=!hint;reviewing?render():right();break;
     case 'check':check();break;
@@ -348,5 +455,6 @@ async function init(){
   briefings=data.briefings;progress=data.progress;selectDay(progress.active);
   api.onReview(openMode);
   if(data.review)openMode(data.review);else render();
+  luna=mountLuna(api,currentContext);
 }
 void init().catch(e=>{root.textContent='Не вдалося відкрити OSINT Path. '+String(e);});

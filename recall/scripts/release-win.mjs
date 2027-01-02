@@ -18,9 +18,9 @@ async function sha256(file){
   return hash.digest('hex');
 }
 
-function run(args,env=process.env){
+function run(args,env=process.env,executable=process.execPath){
   return new Promise((resolve,reject)=>{
-    const child=spawn(process.execPath,args,{cwd:root,env,stdio:'inherit',windowsHide:true});
+    const child=spawn(executable,args,{cwd:root,env,stdio:'inherit',windowsHide:true});
     child.once('error',reject);
     child.once('close',(code,signal)=>{
       if(code===0)resolve();
@@ -128,7 +128,7 @@ async function release(){
     await run([...runner,'--test','--test-concurrency=1',
       'tests/difficulty.test.ts','tests/sql-*.test.ts','tests/review-brief.test.ts','tests/focus-and-bonus.test.ts',
       'tests/core.test.ts','tests/live-help.test.ts','tests/daily-focus.test.ts','tests/english*.test.ts','tests/curriculum-quality.test.ts','tests/learning-duration.test.ts','tests/track-clock.test.ts',
-      'tests/osint*.test.ts','tests/local-release.test.ts','tests/node-night.test.ts','tests/progress.test.ts','tests/storage.test.ts','tests/folder-courses.test.ts','tests/docker-practice.test.ts','tests/study-assist.test.ts','tests/recall-followup.test.ts',
+      'tests/osint*.test.ts','tests/local-release.test.ts','tests/release-cache.test.ts','tests/node-night.test.ts','tests/progress.test.ts','tests/storage.test.ts','tests/folder-courses.test.ts','tests/docker-practice.test.ts','tests/study-assist.test.ts','tests/recall-followup.test.ts',
     ]);
     await run(['--test','../linux_tutor/tests/course.test.mjs']);
     directory=await mkdtemp(path.join(root,localPrefix));
@@ -138,6 +138,12 @@ async function release(){
     await run([path.join(modules,'electron-builder','out','cli','cli.js'),...options]);
     await publish(directory);
     published=true;
+    if(process.platform==='win32'){
+      const powershell=path.join(process.env.SystemRoot||'C:\\Windows','System32','WindowsPowerShell','v1.0','powershell.exe');
+      await run(['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',
+        path.join(root,'scripts','trim-releases.ps1'),'-Apply','-Keep',path.basename(directory)],process.env,powershell)
+        .catch(error=>console.warn('Збірку опубліковано, але очищення кешу не завершено. '+error.message));
+    }
   }finally{
     try{
       if(!published&&directory&&path.dirname(directory)===root&&path.basename(directory).startsWith(localPrefix)){

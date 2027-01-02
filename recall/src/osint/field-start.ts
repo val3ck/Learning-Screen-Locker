@@ -1,7 +1,10 @@
 import './field-start.css';
 import type {FieldTool} from './field-types';
 import {illustrations} from './illustrations';
-import {search,evaluate} from './search';
+import {evaluate} from './search';
+import {proves} from './progress';
+import {webSources} from './web-index';
+import {findPages} from './finder';
 import {date,esc} from './ui';
 import type {Source} from './types';
 
@@ -10,7 +13,7 @@ const findList=(rows:Source[])=>rows.map(s=>`<button data-hit="${s.id}"><small>$
 
 const pivot:FieldTool={
   name:'Пошук за фрагментом',
-  brief:'Віднови вказівку для пасажирів. Від знімка перейди до чинного документа й постав тимчасову зупинку на мапі.',
+  brief:'Читачці треба встигнути на роботу. За номером на обрізаному фото знайди повний текст оголошення й познач на схемі, де їй чекати на Т7 14 вересня.',
   guide:'Рухай повзунок, щоб оглянути низ знімка. Перенеси номер у пошук, відкрий документ і звір орієнтир. Так працює пошук за унікальним ідентифікатором.',
   hint:'Внизу є код із двома літерами і числом. Шукай його разом із дефісом. Відстань вимірюй від старого майданчика праворуч.',
   lesson:'Перехід від уривка до повного документа показує, що саме закрили. Тепер перевір у відомості депо, чи транспорт справді курсував.',
@@ -28,15 +31,15 @@ const pivot:FieldTool={
       e.preventDefault();
       const q=host.querySelector<HTMLInputElement>('form input')!.value.trim();
       if(!q)return miss('Введи щось із кадру, наприклад назву зупинки.');
-      const result=search(d.sources,q);
+      const result=findPages(webSources,q);
       track.innerHTML='';hits.innerHTML=findList(result.results);miss(result.error||'');
     };
     hits.onclick=e=>{
       const id=(e.target as Element).closest('button')?.dataset.hit;
       if(!id)return;
-      if(id!=='d1-order')return miss(id==='d1-old'?'Цей документ уже втратив чинність. Звір рік.':id==='d1-runs'?'Це звіт про рух. Знайди розпорядження, яке він згадує.':'Тут є переказ або уривок. Перевір підпис унизу фото.');
+      if(!proves(d,'d1-order',id))return miss(id==='d1-old'?'Цей документ уже втратив чинність. Звір рік.':id==='d1-runs'?'Це звіт про рух. Знайди розпорядження, яке він згадує.':'Звір місто, дату й видавця з оголошенням. Збігу номера недостатньо.');
       miss('');
-      hits.innerHTML=findList(d.sources.filter(s=>s.id===id));
+      hits.innerHTML=findList(webSources.filter(s=>s.id===id));
       track.innerHTML=`<b>Де чекати на Т7?</b><span>Захід ←　Крок 60 м　→ Схід</span>
         <div>${[-120,-60,0,60,120,180].map(n=>`<button data-stop="${n}"><i></i>${n===0?'Стара':(n>0?'+':'')+n+' м'}</button>`).join('')}</div>`;
       track.scrollIntoView({block:'nearest'});
@@ -52,7 +55,7 @@ const pivot:FieldTool={
 
 const audit:FieldTool={
   name:'Інспектор робочої копії',
-  brief:'Підготуй пакет ЛМ-42 до передачі. Виправ п’ять порушень регламенту в навчальній копії, збережи номер проєкту й оригінал.',
+  brief:'Редакція чекає матеріали проєкту ЛМ-42. Разом із ними можна випадково передати особисті дані або пошкодити оригінал. Виправ п’ять порушень у робочому профілі, переглядачі й копії. Залиш номер проєкту.',
   guide:'Відкрий регламент. Клацай значення параметрів для зміни стану. Перед передачею окремо перевір профіль, вкладення й метадані копії. Дії стосуються тільки макета.',
   hint:'У профілі є три ризики, у переглядачі один, у копії ще один. Не стирай номер справи й не дозволяй змінювати оригінал.',
   lesson:'У властивостях файлу перевіряй саме копію для поширення. Оригінал має зберігатися без змін. У теці залишено матеріали до аудиту.',
@@ -84,7 +87,7 @@ const audit:FieldTool={
 
 const filter:FieldTool={
   name:'Конструктор запитів',
-  brief:'Серед п’яти публікацій відбери затверджену схему перевізника «Обрій». Потрібен один PDF із точною фразою «синій павільйон», без чернеток.',
+  brief:'Пасажири просять схему підходу до зупинки. У пошуку є чернетки, а за ними легко піти не туди. З п’яти публікацій відбери один затверджений PDF «Обрію» з точною фразою «синій павільйон».',
   guide:'Натискай оператори, щоб додати або прибрати їх. Стеж за видачею. site: обмежує домен, filetype: задає формат, лапки зберігають порядок слів, мінус відкидає слово.',
   hint:'Сам збіг у заголовку не доводить авторства. Перевір домен перевізника, формат, лапки й виняток для чернетки.',
   lesson:'Кожен оператор звузив видачу. Перевір статус документа в тексті. Запит збережено як першу перевірку, а наступний ти складеш сам.',
@@ -97,9 +100,9 @@ const filter:FieldTool={
     const hits=host.querySelector<HTMLElement>('.fs-hits')!;
     function refresh(){
       const q=[...active].join(' ');
-      const {results}=search(d.sources,q);
-      command.textContent=(q||'Усі публікації')+'　→　'+results.length+' / '+d.sources.length;
-      hits.innerHTML=findList(results);
+      const {results}=q?findPages(webSources,q):{results:[]};
+      command.textContent=q?q+'　→　'+results.length:'Обери перший фільтр';
+      hits.innerHTML=q?findList(results):'<p>Застосуй умову пошуку, щоб побачити збіги.</p>';
       miss('');
     }
     host.querySelectorAll<HTMLButtonElement>('[data-token]').forEach((btn,i)=>btn.onclick=()=>{
@@ -110,7 +113,7 @@ const filter:FieldTool={
     hits.onclick=e=>{
       if(!(e.target as Element).closest('button'))return;
       const q=[...active].join(' ');
-      const result=evaluate(d.checks[0],[q],d.sources);
+      const result=evaluate(d.checks[0],[q],webSources);
       if(!result.ok)return miss(result.message);
       win(q);
     };
@@ -121,7 +124,7 @@ const filter:FieldTool={
 
 const dates:FieldTool={
   name:'Часовий фільтр',
-  brief:'Виділи на шкалі 10–12 вересня включно. Збери акти у PDF, які згадують пандус або прохід. Відділи дату огляду від дати публікації.',
+  brief:'Чи можна вже обіцяти пасажирам вільний прохід до зупинки? Знайди PDF про пандус або прохід, опубліковані 10–12 вересня включно. Звір дати оглядів у тексті обох актів.',
   guide:'Пересунь обидві межі. Вони виключні, тобто after і before не охоплюють саму дату. Об’єднай дві назви через OR. Порівняй, як змінюється список.',
   hint:'Для діапазону 10–12 установи межі 9 і 13. Об’єднання має захопити обидва варіанти в різних актах. Відкрий пізніший акт і прочитай перше речення.',
   lesson:'У локальному індексі фільтри працюють за датою публікації. У тексті може бути зовсім інша дата події. Запит уже зараховано.',
@@ -141,13 +144,13 @@ const dates:FieldTool={
       q=`(пандус${get('[data-mode]').value}прохід) filetype:pdf after:${iso(a)} before:${iso(b)}`;
       get('.fs-days').innerHTML=[8,9,10,11,12,13,14].map(n=>`<b class="${n>a&&n<b?'in':''}">${n}</b>`).join('');
       get('.fs-command').textContent=q;
-      const rows=search(d.sources,q).results;
+      const rows=findPages(webSources,q).results;
       get('.fs-hits').innerHTML=rows.map(s=>`<details><summary>${date(s.date)} · ${esc(s.title)}</summary>${esc(s.body)}</details>`).join('')||'<p>Порожня добірка. Перевір умову об’єднання та межі.</p>';
       miss('');
     };
     host.oninput=refresh;
     get('[data-window]').onclick=()=>{
-      const result=evaluate(d.checks[0],[q],d.sources);
+      const result=evaluate(d.checks[0],[q],webSources);
       if(!result.ok)return miss(result.message);
       win(q);
     };

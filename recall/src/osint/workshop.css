@@ -30,7 +30,14 @@ body:has(.case-workshop[open]){overflow:hidden}
 .discovered p{margin:8px 0}
 .discovered p:last-child{color:#48624d;font-size:14px}
 .press-search{gap:6px}
-.press-search input{flex:1;background:white}
+.press-search input{flex:1;min-width:0;background:white}
+.press-search .press-brand{border:none;padding:5px 10px;color:#205940;background:none;font:700 24px/1 Georgia,serif}
+.press-start{display:grid;justify-items:center;gap:8px;text-align:center;padding:32px 16px;margin:14px 0;border:1px dashed #c5d4c8;border-radius:14px;background:#f4f8f0}
+.press-start>span{display:grid;place-items:center;width:46px;height:46px;background:#e1eddd;color:#275a43;border-radius:50%}
+.press-start>span svg{width:24px;height:24px}
+.press-start strong{font:700 21px/1.3 Georgia,serif}
+.press-start p{max-width:49ch;margin:0;color:#415b4b}
+.press-start small{color:#576c60}
 .press-search button:disabled{cursor:default;opacity:.48}
 .press-tabs,.press-info,.press-tools{flex-wrap:wrap}
 .press-tabs{margin-top:12px;gap:3px}
@@ -42,8 +49,9 @@ body:has(.case-workshop[open]){overflow:hidden}
 .press-guide summary{padding:5px 0;color:#355c46}
 .press-guide button{display:inline-flex;margin:3px 0;padding:5px 8px;font:13px/1.35 Consolas,monospace}
 .press-label{font-size:11px;text-transform:uppercase;margin:15px 0 10px}
+.press-more{margin:16px auto 0;border-radius:20px;color:var(--green)}
 .press-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
-button.press-item{justify-content:flex-start;gap:14px;background:white;padding:13px;border-color:#d9e3d7}
+button.press-item{align-items:flex-start;text-align:left;justify-content:flex-start;gap:14px;background:white;padding:13px;border-color:#d9e3d7}
 .press-item>span:last-child{min-width:0;display:flex;flex-direction:column;gap:3px;overflow-wrap:anywhere}
 .press-item small,.press-byline time{font-weight:500;font-size:12px;color:#576c60}
 .press-item strong{font:700 17px/1.3 Georgia,serif}
@@ -55,10 +63,13 @@ button.press-item{justify-content:flex-start;gap:14px;background:white;padding:1
 .press-pair{overflow-wrap:anywhere;padding:16px;background:white;border:1px solid #cbdaca;border-radius:12px}
 .press-pair h3{font:700 21px/1.25 Georgia,serif;margin:12px 0 3px}
 .press-pair p{margin:10px 0}
-.press-pair mark{background:#ffedac;color:inherit;border-radius:3px}
+.press-pair p,.press-body{white-space:pre-line}
+.press-item span .press-extract{font:inherit;font-size:14px;font-weight:400;line-height:1.4;color:#304438}
+.press-item mark,.press-pair mark{background:#ffedac;color:inherit;border-radius:3px}
 .press-pair .press-byline{flex-wrap:wrap}
 .press-address{margin-top:15px;background:#e8eee4;border:1px solid #cedbcf;border-radius:10px 10px 0 0;padding:9px 18px;font:14px/1.4 Consolas,monospace;overflow-wrap:anywhere}
 .press-article{padding:19px 22px;border:1px solid #cedbcf;border-top:0;border-radius:0 0 10px 10px;background:#fff}
+.press-byline b{min-width:0;overflow-wrap:anywhere}
 .press-byline time{margin-left:auto}
 .press-article h3{font:700 25px/1.2 Georgia,serif;margin:14px 0 8px}
 .press-article .press-body{font-size:17px;line-height:1.65;color:#304438;user-select:text;margin:0 0 16px}
@@ -75,6 +86,8 @@ button.press-item{justify-content:flex-start;gap:14px;background:white;padding:1
   .work-head h2{font-size:22px}
   .press-search button,.press-tabs button{padding:8px}
   .press-search input{padding:8px;font-size:14px}
+  .press-search .press-brand{padding:3px;font-size:19px}
+  .press-start{padding:20px 12px}
   .press-tabs [data-disk]{margin-left:0}
   .press-article{padding:12px}
   .press-byline{flex-wrap:wrap}

@@ -53,7 +53,7 @@ import {FocusGuard} from './focus-guard';
 import {NodeNight} from './node-night';
 import {sharedStatisticsPath,resolveCoursePath,resolveEnglishPath,resolveNodePath,resolveBrowserTutorPath,readRecallAiEnv,legacyStatisticsRoots,configureCourseStorage,folderCoursesPath} from './locations';
 import {FolderCourseLibrary} from './folder-courses';
-import {reviewReport} from './osint-mentor';
+import {askOsint,reviewReport} from './osint-mentor';
 import {lunaPracticeContext,practiceGuidance} from '../src/core/adaptive-practice';
 import {OsintCourse,osintId} from './osint-course';
 import {DockerCourseWindow} from './docker-course-window';
@@ -68,7 +68,9 @@ import {randomUUID} from 'node:crypto';
 import type {EnglishAttempt} from '../src/modules/english/types';
 const demo=process.argv.includes('--demo');
 const smoke=process.argv.includes('--smoke');
-const projectRoot=path.resolve(__dirname,'..');
+// Node resolves __dirname through NTFS junctions. Keep the launcher's path
+// when locating the sibling course folders and shared provider settings.
+const projectRoot=app.isPackaged?app.getAppPath():path.resolve(__dirname,'..');
 function setRecallLoginItem(openAtLogin:boolean){
   const name='SQL Recall';
   if(process.platform==='win32'){
@@ -1396,6 +1398,9 @@ if(launchLock)void app.whenReady().then(async()=>{
   osint=new OsintCourse({store,studyTime,scheduled:calendarActive,changed:()=>emit('progress'),review:async context=>{
     if(demo||smoke)throw Error('Офлайн-перевірка');
     return reviewReport(englishAI,context);
+  },ask:async context=>{
+    if(demo||smoke)throw Error('Офлайн-підказка');
+    return askOsint(englishAI,context);
   }});
   await osint.init();
   dailyTickets=new DailyTicketsWindow({store,studyTime,preloadRoot:__dirname,motion:()=>settings.interfaceMotion===true,

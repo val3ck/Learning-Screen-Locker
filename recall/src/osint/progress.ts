@@ -1,3 +1,5 @@
+import type {LunaRequest,LunaResponse} from './luna-context';
+import {webById} from './web-index';
 import type {TraceBook,TraceResult} from './traces';
 import {validBoard,type Board} from './board';
 import type {Day} from './types';
@@ -6,6 +8,7 @@ import {osintDifficulty} from '../core/difficulty';
 import {dayKey,validRecallDate} from '../core/calendar';
 
 export type Notebook={
+  visited?:string[];
   trace?:{draft:string;solved:boolean;misses:number;hinted:boolean};
   field?:{won:boolean;misses:number;hinted:boolean};
   pins:string[]; answers:Record<number,string[]>; solved:number[]; attempts:number;
@@ -14,12 +17,16 @@ export type Notebook={
 export type Review={due:string; streak:number; attempts:number; correct:number};
 export type Progress={version:1; board?:Board; active:number; cases:Record<number,Notebook>; reviews:Record<string,Review>};
 export type Summary={active:number; title:string; done:number; total:number; due:number; attempts:number; correct:number};
+export type SiteRequest={day:number;id:string;compare?:string};
 export type OsintApi={
+  site(request:SiteRequest):Promise<{url:string;home:string}>;
+  openSite(request:SiteRequest,home:boolean):Promise<void>;
   openDisk(day?:number):Promise<string>;
   openTrace(day:number,terminal:boolean):Promise<string>;
   checkTrace(day:number,answer:string):Promise<TraceResult>;
   load():Promise<{progress:Progress;review:boolean|'board';briefings:TraceBook}>;
   save(state:Progress,draft?:boolean):Promise<void>;
+  ask(input:LunaRequest):Promise<LunaResponse>;
   mentor(day:number,report:string,pins:string[]):Promise<string>;
   onReview(cb:(target:boolean|'board')=>void):void;
 };
@@ -38,7 +45,8 @@ export function validProgress(value:unknown,days:Day[]):value is Progress{
     if(n?.trace!==undefined&&(!n.trace||typeof n.trace.draft!=='string'||n.trace.draft.length>120||
       typeof n.trace.solved!=='boolean'||typeof n.trace.hinted!=='boolean'||!count(n.trace.misses)))return false;
     if(n?.field!==undefined&&(!n.field||typeof n.field.won!=='boolean'||typeof n.field.hinted!=='boolean'||!count(n.field.misses)))return false;
-    if(!day||!n||!strings(n.pins)||!unique(n.pins)||!n.pins.every(s=>day.sources.some(x=>x.id===s))||
+    if(!day||!n||!strings(n.pins)||!unique(n.pins)||!n.pins.every(id=>webById.has(id))||
+      (n.visited!==undefined&&(!strings(n.visited)||!unique(n.visited)||!n.visited.every(id=>webById.has(id))))||
       !dict(n.answers)||!Array.isArray(n.solved)||!unique(n.solved)||!n.solved.every(i=>count(i)&&day.checks[i])||
       !Object.entries(n.answers).every(([i,v])=>/^\d+$/.test(i)&&day.checks[+i]&&strings(v))||
       !count(n.attempts)||typeof n.report!=='string'||n.report.length>3200||typeof n.notes!=='string'||n.notes.length>6000||
@@ -83,10 +91,16 @@ export function summary(p:Progress,days:Day[],scheduled:boolean):Summary {
     attempts:reviews.reduce((v,r)=>v+r.attempts,0),correct:reviews.reduce((v,r)=>v+r.correct,0)};
 }
 
+export function proves(day:Day,expected:string,id:string){
+  return expected===id||!!day.evidenceAlternatives?.[expected]?.includes(id);
+}
 export function evidenceFeedback(day:Day,n:Notebook){
-  const missing=day.evidence.filter(id=>!n.pins.includes(id));
-  const extra=n.pins.filter(id=>!day.evidence.includes(id));
-  if(extra.length)return 'Переглянь зайві джерела у добірці. Одне з них — «'+day.sources.find(s=>s.id===extra[0])?.title+'».';
+  const remaining=new Set(n.pins);
+  const missing=day.evidence.filter(expected=>{
+    const used=[...remaining].find(id=>proves(day,expected,id));
+    return !used||!remaining.delete(used);
+  });
+  if(remaining.size)return 'У добірці є зайві матеріали. Звір видавця, дату, місце й номер документа з умовою. Для кожного доказу залиш одну відповідну публікацію.';
   if(missing.length)return 'Ще потрібно джерел — '+missing.length+'. Зверни увагу на формат «'+day.sources.find(s=>s.id===missing[0])?.kind+'».';
   return '';
 }

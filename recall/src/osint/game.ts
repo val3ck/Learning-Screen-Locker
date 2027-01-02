@@ -4,9 +4,15 @@ import {documents,headlines,hints,leads} from './dossier';
 import {portrait} from './portraits';
 import type {Progress} from './progress';
 import {slots as slotOrder,canPlay} from './missions';
-import {pages} from './press';
 import {createWorkshop,missionTile} from './workshop';
 import {date,esc,icon} from './ui';
+import {boardContext} from './press-luna';
+import type {LunaContext} from './luna-context';
+
+let activeContext:(()=>LunaContext)|undefined;
+export function getPressLunaContext(){
+  return activeContext?.();
+}
 
 const find=(id:string)=>documents.find(d=>d.id===id)!;
 const colors={editor:'#64ded5',artist:'#ff9876',unknown:'#f2d16b'};
@@ -21,12 +27,16 @@ function profile(id:Subject){
       `${portrait(id)}<span><small>${labels[id]}</small><strong>Марта Коваль</strong><em>${who}</em></span>`}
     </button>`;
 }
-export function playBoard(container:HTMLElement,p:Progress,save:(later?:boolean)=>void){
-  const workshop=createWorkshop();
+export function playBoard(container:HTMLElement,p:Progress,save:(later?:boolean)=>void,zoom?:(id:string)=>void){
+  const workshop=createWorkshop(zoom);
   let b=p.board??=newBoard();
   let selected=b.pins[0], tab:'file'|'archive'|'verdict'|'memo'=b.solved?'verdict':'file';
   let notice='',resetting=false;
   const decisions:Subject[]=[];
+  const context=()=>workshop.context()??boardContext(b,{
+    selected,tab,decisions,notice,query:container.querySelector<HTMLInputElement>('#clue')?.value??'',
+  });
+  activeContext=context;
   const $=<T extends HTMLElement=HTMLElement>(selector:string)=>container.querySelector<T>(selector)!;
   let drag:{id:string;mode:'move'|'cord';startX:number;startY:number;left:number;top:number;moved:boolean}|undefined;
   function evidence(id:string){
@@ -54,13 +64,13 @@ export function playBoard(container:HTMLElement,p:Progress,save:(later?:boolean)
       <div class="case-text">${doc.body}</div>
       <div class="cord-title"><strong>Куди веде нитка?</strong>${b.links[selected]&&!b.solved?'<button data-game="unlink">Від’єднати</button>':''}</div>
       <div class="connect">${subjects.map(s=>`<button style="--string:${colors[s]}" data-link="${s}" aria-pressed="${b.links[selected]===s}" ${b.solved?'disabled':''}><i></i>${labels[s]}</button>`).join('')}</div>
-      <div class="keywords"><strong>Шукати в архіві</strong>${leads[selected].map(lead=>`<button data-lead="${lead}">${icon('search')} ${lead}</button>`).join('')}</div>
+      <div class="keywords"><strong>Шукати у «Сліді»</strong>${leads[selected].map(lead=>`<button data-lead="${lead}">${icon('search')} ${lead}</button>`).join('')}</div>
       ${b.solved?'':b.hints.includes(selected)?`<aside>${hints[selected]}</aside>`:'<button class="link reveal" data-game="hint">Взяти підказку</button>'}`;
   }
   function archive(){
-    return `<form id="archive-search"><input id="clue" aria-label="Пошук у теці" placeholder="Слово, назва або код" maxlength="120">
+    return `<form id="archive-search"><input id="clue" aria-label="Пошук на всіх навчальних сайтах" placeholder="Слово, назва або код" maxlength="120">
       <button class="primary" aria-label="Шукати">${icon('search')}</button></form>
-      <button class="game-wide" data-game="explore">${icon('file')} Відкрити теку · ${pages.length}</button>
+      <button class="game-wide" data-game="explore">${icon('search')} Відкрити пошук «Слід»</button>
       <p class="case-meta">На дошці · ${b.pins.length}</p>
       ${b.pins.map(id=>`<button class="archive-match" data-open="${id}"><span><small>${find(id).kind} · ${date(find(id).date)}</small><strong>${find(id).title}</strong></span>${icon('arrow')}</button>`).join('')}`;
   }
@@ -71,7 +81,7 @@ export function playBoard(container:HTMLElement,p:Progress,save:(later?:boolean)
       <p>Помилка «Маякк» повторилася в обох дописах. Другий прямо цитує «Гомін». Підстав називати когось джерелом витоку немає.</p>
       <small>Спроб · ${b.attempts+1}　Підказок · ${b.hints.length}　Рекорд · ${b.best}/3</small>
       <button class="primary game-wide" data-act="return">Повернутися до курсу</button></div>`;
-    if(b.pins.length<documents.length||missingLink(b))return `<h2>Редакція чекає</h2><p>Збери шість матеріалів. Пов’яжи кожен із людиною або відклади до непідтверджених. Після цього зможеш подати висновок.</p>
+    if(b.pins.length<documents.length||missingLink(b))return `<h2>Редакція чекає</h2><p>Відкривай завдання на дошці, щоб зібрати шість матеріалів. З’єднай кожен із портретом, якщо джерело підтверджує роль цієї людини. Якщо бракує доказів, обери «Не доведено».</p>
       <button class="primary game-wide" data-game="resume">Продовжити пошук</button>`;
     return `<h2>Що можна публікувати?</h2>
       ${claims.map((q,i)=>`<label class="claim">${i+1}. ${q}
@@ -79,7 +89,7 @@ export function playBoard(container:HTMLElement,p:Progress,save:(later?:boolean)
       <button class="primary game-wide" data-game="submit">Передати в редакцію ${icon('arrow')}</button>`;
   }
   function panel(){
-    const tabs={file:'Доказ',archive:'Архів',memo:'Записи',verdict:'Висновок'};
+    const tabs={file:'Доказ',archive:'Пошук',memo:'Записи',verdict:'Висновок'};
     const memo=`<label>Записник редакції<textarea id="board-notes" rows="10" maxlength="1200" placeholder="Що збігається? Що ще перевірити?">${esc(b.notes)}</textarea></label><small>Записи зберігаються в Recall.</small>`;
     return `<section class="case-folder">
       <div class="case-tabs">${Object.entries(tabs).map(([key,label])=>`<button data-tab="${key}" aria-pressed="${tab===key}">${label}</button>`).join('')}</div>
@@ -99,8 +109,8 @@ export function playBoard(container:HTMLElement,p:Progress,save:(later?:boolean)
     container.innerHTML=`<div class="case-intro"><div>
       <div class="kicker">Лиманськ &nbsp; / &nbsp; Вигадана справа № 01</div>
       <h1>Дві Марти</h1>
-      <p>У «Гомоні» пишуть про витік схеми Т7. Досліди профілі, сайти й файли. Що тут справді можна довести?</p>
-      </div><div class="case-counts"><button class="primary" data-game="explore">${icon("file")} Тека справи · ${pages.length}</button><span>${icon('pin')} Докази <b>${b.pins.length} / ${total}</b></span>
+      <p>Канал «Гомін» натякає, що Марта Коваль поширила схему Т7 до друку. У місті дві Марти Коваль. Перш ніж називати когось у новині, з’ясуй, хто малював схему, хто редагував підпис і чи є докази витоку.</p>
+      </div><div class="case-counts"><button class="primary" data-game="explore">${icon("search")} Пошук «Слід»</button><span>${icon('pin')} Докази <b>${b.pins.length} / ${total}</b></span>
       <span><i>⌁</i> Нитки <b>${links} / ${total}</b></span></div></div>
       <div class="game-layout"><div class="board-col">${canvas()}
       <div class="board-footer"><span>${b.solved?'Можеш ще раз прочитати будь-який доказ.':'Тягни нитку від кнопки на картці до портрета. Пересувай картки за ⠿.'}</span>
@@ -234,5 +244,8 @@ export function playBoard(container:HTMLElement,p:Progress,save:(later?:boolean)
   };
   container.onpointercancel=()=>{if(drag){drag=undefined;render();}};
   render();
-  return ()=>{observer.disconnect();workshop.close();};
+  return ()=>{
+    if(activeContext===context)activeContext=undefined;
+    observer.disconnect();workshop.close();
+  };
 }

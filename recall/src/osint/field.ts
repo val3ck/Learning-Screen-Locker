@@ -7,38 +7,37 @@ import {mediaTools} from './field-media';
 import {editorTools} from './field-editor';
 import type {Day} from './types';
 import type {Notebook} from './progress';
+import {webById} from './web-index';
 import {esc,date,icon,num} from './ui';
 import {illustrations} from './illustrations';
 import {practices} from './practices';
 
 const tools={...startTools,...inventoryTools,...mediaTools,...editorTools};
 
-// The pin position and tilt are attached to a source, independent of its evidence status.
 export function fieldBoard(d:Day,n:Notebook,kind:ToolId){
   const tool=tools[d.id], state=n.field, practice=practices[d.id];
-  const marks=n.pins.length;
+  const pinned=n.pins.map(id=>webById.get(id)!);
   return `<div class="field-map" data-chapter="${Math.ceil(d.id/4)}">
     <div class="field-ticket">
       <div class="field-top"><span>${icon('map')} ${state?.won?'Загадку розгадано':'Польове завдання'} · ${num(d.id)}</span>
-        <span>${state?.won?'✓':num(d.sources.length)+' джерел'}</span></div>
+        <span>${state?.won?'✓':''}</span></div>
       <h2>${esc(tool.name)}</h2><p>${esc(tool.brief)}</p>
       <div class="field-opts"><button data-act="investigate">${state?.won?'Зіграти ще раз':'Почати розслідування'} ${icon('arrow')}</button>
       <button data-act="folder">${icon('file')} У Провіднику</button></div>
       ${traceButton(n,kind)}
     </div>
     <div class="field-wall">
-      <div class="field-top"><span>${icon('pin')} Дошка джерел</span><span>Докази　${marks} / ${d.evidence.length}</span></div>
-      <div class="field-cards" style="--slots:${d.sources.length}">
-        ${d.sources.map((s,i)=>{
-          const held=n.pins.includes(s.id);
-          return `<button class="field-clipping" data-file="${s.id}" data-held="${held}" title="${esc(s.title)}" aria-label="Відкрити джерело · ${esc(s.title)}${held?' · долучено':''}">
-            <i></i><small>${held?'✓ ':''}${date(s.date)}</small>
+      <div class="field-top"><span>${icon('pin')} Дошка доказів</span><span>${pinned.length} / ${d.evidence.length}</span></div>
+      ${pinned.length?`<div class="field-cards">
+        ${pinned.map(s=>`<div class="field-card">
+          <button class="field-clipping" data-file="${s.id}" title="${esc(s.title)}" aria-label="Відкрити доказ · ${esc(s.title)}">
+            <i></i><small>${date(s.date)}</small>
             ${illustrations[s.id]?`<span class="field-print">${illustrations[s.id]}</span>`:
               `<span class="field-type">${icon(s.raw?'file':s.rows?'book':'quote')} ${esc(s.kind)}</span>`}
-            <strong>${esc(s.title)}</strong></button>`;
-        }).join('')}
-      </div>
-      <div class="field-legend"><span>Відкрий картку й долучи потрібний доказ.</span><span>Перевірки　${n.solved.length} / ${d.checks.length}</span></div>
+            <strong>${esc(s.title)}</strong><small class="field-host">${esc(s.url.split('/')[0])}</small></button>
+          ${n.finished?'':`<button class="field-unpin" data-remove="${s.id}" aria-label="Прибрати доказ · ${esc(s.title)}">×</button>`}
+        </div>`).join('')}
+      </div>`:`<p class="field-empty">Знайди сторінку через «Слід» і натисни «Долучити доказ». Тут залишаться вибрані тобою матеріали.</p>`}
     </div>
   </div>
   <details class="field-practice"><summary>${icon('book')} Як повторити у власних інструментах?</summary>

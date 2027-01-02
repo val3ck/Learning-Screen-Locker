@@ -1,6 +1,11 @@
 import {briefings,checkTrace} from './osint-traces';
 import {openCaseDisk} from './osint-disk';
-import {BrowserWindow,ipcMain} from 'electron';
+import {BrowserWindow,ipcMain,shell} from 'electron';
+import {CaseSites} from './osint-sites';
+import {prepareOsintQuestion} from './osint-context';
+import {localClue} from '../src/osint/luna-context';
+import {webById} from '../src/osint/web-index';
+import type {SiteRequest} from '../src/osint/progress';
 import path from 'node:path';
 import {FocusClock} from '../src/core/learning';
 import {lunaPracticeContext} from '../src/core/adaptive-practice';
@@ -14,10 +19,12 @@ const file='modules/osint-path/progress.json';
 export const osintId='folder:osint-path';
 export class OsintCourse {
   private win?:BrowserWindow;
+  private sites?:CaseSites;
   private progress=fresh();
   private clock=new FocusClock();
   private reviewing:boolean|'board'=false;
   private mentorBusy=false;
+  private asking=false;
   private pendingDraft?:Promise<void>;
   private writeDraft?:()=>void;
   // Keep the latest edit available across window closes. Coalesce disk writes during typing.
@@ -39,6 +46,7 @@ export class OsintCourse {
   constructor(private options:{
     store:Store; studyTime:StudyTimeLog; scheduled:()=>boolean; changed:()=>void;
     review:(context:string)=>Promise<string>;
+    ask:(context:string)=>Promise<string>;
   }){}
   get stats(){return summary(this.progress,days,this.options.scheduled());}
   tick(active:boolean){
@@ -48,6 +56,13 @@ export class OsintCourse {
     this.progress=await this.options.store.read(file,fresh(),v=>validProgress(v,days));
     ipcMain.handle('recall:osint',async(event,action:unknown,value:unknown)=>{
       if(!this.win||event.sender!==this.win.webContents||event.senderFrame!==event.sender.mainFrame)throw Error('Відкрий OSINT Path у Recall.');
+      if(action==='site'||action==='open-site'||action==='open-index'){
+        const sites=this.sites??=new CaseSites();
+        const address=await sites.address(value as SiteRequest);
+        if(sites!==this.sites)throw Error('Вікно закрито.');
+        if(action==='site')return address;
+        return shell.openExternal(action==='open-index'?address.home:address.url);
+      }
       if(action==='disk'){
         if(value===undefined)return openCaseDisk();
         const day=days.find(item=>item.id===value);
@@ -74,12 +89,28 @@ export class OsintCourse {
         if(!this.win)this.options.changed();
         return;
       }
+      if(action==='ask'){
+        if(this.asking)throw Error('Luna ще відповідає.');
+        const {json,context,question}=prepareOsintQuestion(value,lunaPracticeContext(osintDifficulty(this.progress,days)));
+        this.asking=true;
+        try{
+          const text=await this.options.ask(json);
+          if(text.trim())return {text,local:false};
+        }catch{/* The investigator can keep working offline. */}
+        finally{this.asking=false;}
+        return {text:localClue(context,question),local:true};
+      }
       if(action==='mentor'){
         const input=value as {day?:unknown;pins?:unknown;report?:unknown};
         const day=days.find(d=>d.id===input?.day);
         if(!day?.report||typeof input.report!=='string'||input.report.length>3200||!Array.isArray(input.pins))throw Error('Перевір текст висновку.');
         const pins=input.pins;
-        const sources=day.sources.filter(s=>pins.includes(s.id)).map(({title,date,body,rows})=>({title,date,body,rows}));
+        if(pins.length>webById.size||new Set(pins).size!==pins.length||!pins.every(id=>typeof id==='string'&&webById.has(id)))
+          throw Error('Перевір добірку джерел.');
+        const sources=pins.map(id=>{
+          const {title,url,date,body,rows}=webById.get(id)!;
+          return {title,url,date,body,rows};
+        });
         if(this.mentorBusy)throw Error('Перевірка триває.');
         this.mentorBusy=true;
         try{return await this.options.review(JSON.stringify({brief:day.brief,criteria:day.report.rubric,practiceFocus:lunaPracticeContext(osintDifficulty(this.progress,days)),sources,report:input.report}));}
@@ -102,6 +133,7 @@ export class OsintCourse {
     win.webContents.on('will-navigate',event=>event.preventDefault());
     win.webContents.on('will-redirect',event=>event.preventDefault());
     win.on('closed',()=>{
+      this.sites?.close();this.sites=undefined;
       this.writeDraft?.();
       this.win=undefined;this.clock.reset();
       void this.options.studyTime.checkpoint(Date.now(),true).catch(()=>{});

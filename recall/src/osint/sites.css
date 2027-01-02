@@ -1,0 +1,22 @@
+
+/* The website is a separate, sandboxed document. These are Recall controls. */
+.site-reader{min-width:0;font-size:15px}
+.site-reader .site-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;background:#edf2ed;padding:9px 13px;border-block:1px solid #d8e2d7}
+.site-reader .url{color:#305c50;overflow-wrap:anywhere;min-width:85px;flex:1;font:13px/1.5 Consolas,monospace}
+.site-reader .site-toolbar button{font:600 13px/1.4 "Segoe UI",sans-serif;padding:6px 10px;color:#235340;min-height:32px;background:#fff;border:1px solid #b8cfbf}
+.site-reader .site-toolbar button:hover{background:#def0e1}
+.site-reader [hidden]{display:none}
+.site-reader iframe{display:block;width:100%;height:1px;border:0;background:white}
+.site-status{padding:18px 12px;color:#46634d}
+.site-reader.site-home~.article-actions{display:none}
+.paper.local-site{min-width:0;padding:0}
+.site-reader.site-home .pin{display:none}
+.site-reader .site-toolbar .pin.active{background:#225b43;color:#fff}
+@container(max-width:840px){.papers.split .site-reader .url{flex-basis:100%}}
+@container(max-width:485px){.site-reader .url{flex-basis:100%}}
+.paper.local-site .pin{margin:0}
+.paper.local-site .site-copy{padding:12px 18px}
+.press-article.local-site{border:1px solid #d3dfd5;padding:0;overflow:hidden;border-radius:10px}
+.press-article.local-site .article-actions,.press-article.local-site .site-copy{padding:12px 16px}
+.press-article.local-site .press-tools{margin:0}
+.press-article.local-site .press-saved:not(:empty){margin-top:8px}

@@ -1,8 +1,41 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newBoard,validBoard} from '../src/osint/board';
+import {browser,comparison,pressCopy} from '../src/osint/case-browser';
+import {webById,webSources} from '../src/osint/web-index';
 import {canPlay,collect,missions,slots} from '../src/osint/missions';
 import {localSearch,pages,people,files,directories,pageById} from '../src/osint/press';
+
+test('The two Martas can search, compare and reopen the whole network without unlocking unrelated evidence',()=>{
+  const b=newBoard();
+  const list=(query:string,limit?:number)=>browser(b,{area:'search',query,limit},[],false,false);
+  assert.equal(webById.size,webSources.length);
+  assert.doesNotMatch(list(''),/data-open=/);
+  const broad=list('Т7');
+  const more=Number(broad.match(/data-more="(\d+)"/)?.[1]);
+  assert.ok(more>0);
+  assert.ok((list('Т7',more).match(/data-open=/g)??[]).length>(broad.match(/data-open=/g)??[]).length);
+  for(const id of ['d5-old','d5-mid','d5-new'])assert.ok(list('obriy.example/signs').includes('data-open="'+id+'"'));
+  const peopleTab=browser(b,{area:'people',query:'"Марта Коваль"'},[],false,false);
+  assert.match(peopleTab,/data-open="marta-v"/);
+  assert.match(peopleTab,/data-open="marta-l"/);
+  assert.match(peopleTab,/data-open="web-/);
+  for(const s of webSources){
+    const html=browser(b,{page:s.id},[],false,false);
+    assert.ok(html.includes('data-article="'+s.id+'"'),s.id);
+    assert.equal(html.includes('data-examine='),canPlay(b.pins,s.id),s.id);
+    assert.ok(validBoard({...b,compare:[s.id]}));
+    assert.match(pressCopy(s.id),/press-body/);
+  }
+  const pair=['d1-post','marta-v'];
+  assert.ok(validBoard({...b,compare:pair}));
+  for(const id of pair)assert.ok(comparison(pair).includes('data-open="'+id+'"'));
+  assert.equal(validBoard({...b,pins:['rumor','d1-post']}),false);
+  assert.equal(validBoard({...b,compare:['missing-page']}),false);
+  const visited=browser(b,{area:'recent'},['d1-post'],false,false);
+  assert.match(visited,/data-open="d1-post"/);
+  assert.doesNotMatch(visited,/data-open="d1-order"/);
+});
 
 function ids(query:string){
   const {results,error}=localSearch(query);

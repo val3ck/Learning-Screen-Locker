@@ -1,8 +1,9 @@
 import './workshop.css';
+import {mountSites,siteSelection} from './site-frame';
 import {icon} from './ui';
 import {documents} from './dossier';
-import {browser,showMetadata,type View} from './case-browser';
-import {pageById,pages} from './press';
+import {browser,showMetadata,pressCopy,type View} from './case-browser';
+import {webById,webSources} from './web-index';
 import {canPlay,collect,missions} from './missions';
 import type {Board} from './board';
 import {mountEcho} from './echo-puzzle';
@@ -10,6 +11,8 @@ import {mountProof} from './proof-puzzle';
 import {mountRoute} from './route-puzzle';
 import {mountLog} from './log-puzzle';
 import {mountStamp} from './stamp-puzzle';
+import {workshopContext} from './press-luna';
+import type {LunaContext} from './luna-context';
 
 const labs:Record<string,typeof mountRoute>={draft:mountProof,poster:mountRoute,copy:mountEcho,log:mountLog,stamp:mountStamp};
 const lessons:Record<string,string>={
@@ -34,12 +37,14 @@ export function missionTile(id:string,pins:string[]){
   </button>`;
 }
 
-export function createWorkshop(){
+export function createWorkshop(zoom?:(id:string)=>void){
   let current:HTMLDialogElement|undefined;
+  let context:(()=>LunaContext)|undefined;
   let recent:string[]=[];
   let previous:Board|undefined;
   function close(){
     if(!current)return;
+    context=undefined;
     current.onclose=null;
     current.close();
     current.remove();
@@ -52,14 +57,23 @@ export function createWorkshop(){
     const box=current=document.createElement('dialog');
     box.className='case-workshop';
     box.setAttribute('aria-label','Тека справи «Дві Марти»');
+    // Only the game contents are replaced on navigation. Luna lives alongside
+    // them in the modal, with independent focus, form and keyboard handling.
+    const surface=document.createElement('div');
+    surface.className='work-surface';
+    box.append(surface);
+    box.addEventListener('keydown',e=>{
+      if(e.key==='Escape'&&e.target!==box&&!surface.contains(e.target as Node))e.preventDefault();
+    },true);
     document.body.append(box);
     let earned:string|undefined;
     const views:View[]=[];
-    let at=-1;
-    const $=(s:string)=>box.querySelector<HTMLElement>(s)!;
+    let at=-1,lab='';
+    context=()=>workshopContext(b,surface,views[at],focusId,lab,earned);
+    const $=(s:string)=>surface.querySelector<HTMLElement>(s)!;
     const task=missions[focusId];
     function frame(title:string,brief:string,html:string){
-      box.innerHTML=`<div class="work-head"><div><div class="kicker">Лиманськ　/　Закрита тека　·　01</div><h2>${title}</h2></div>
+      surface.innerHTML=`<div class="work-head"><div><div class="kicker">Лиманськ　/　Закрита тека　·　01</div><h2>${title}</h2></div>
         <button data-close aria-label="На дошку" title="На дошку">×</button></div>
         <div class="work-body"><div class="work-objective">${brief}</div>${html}
         <div class="work-advice" role="status"></div>
@@ -78,19 +92,25 @@ export function createWorkshop(){
       button.onclick=()=>{b.hints.push(id);save();reveal();};
     }
     function render(){
+      lab='';
       const view=views[at];
       if('page' in view)recent=[view.page,...recent.filter(id=>id!==view.page)];
-      frame(task?.title||'Тека справи',task?.brief||'Почни з допису «Гомону». Переходь між збереженими сторінками або шукай за назвою. Усі джерела вигадані.',
+      frame(task?.title||'Пошук на всіх сайтах',task?.brief||'За чутками з каналу «Гомін», хтось поширив схему Т7 до друку. Простеж, звідки взялося це твердження.',
         browser(b,view,recent,at>0,at+1<views.length));
+      mountSites(surface,{day:0,sources:webSources,zoom,fallback:s=>pressCopy(s.id),visit:id=>visit({page:id})});
       hint(focusId);
+      box.scrollTop=view.scrollTop??0;
     }
     function visit(view:View){
+      if(views[at])views[at].scrollTop=box.scrollTop;
+      if(view.query===undefined)view.query=views[at]?.query;
       views.splice(at+1,views.length,view);
       at++;
       render();
     }
     function inspect(id:string){
       if(!canPlay(b.pins,id))return;
+      lab=id;
       frame(missions[id].title,missions[id].brief,'<button class="work-back" data-return>← До джерела</button><div data-lab></div>');
       hint(id);
       const feedback=$('.work-advice');
@@ -110,23 +130,45 @@ export function createWorkshop(){
     }
     box.onclose=()=>{
       box.remove();
-      if(current===box){current=undefined;done(earned);}
+      if(current===box){current=undefined;context=undefined;done(earned);}
     };
-    box.onsubmit=e=>{
+    surface.onsubmit=e=>{
       e.preventDefault();
-      const q=($('input') as HTMLInputElement).value.trim();
-      const direct=q&&pages.find(p=>p.url===q);
-      visit(direct?{page:direct.id}:q?{area:'search',query:q}:{area:'sites'});
+      const q=($('#press-q') as HTMLInputElement).value.trim();
+      // An address can have several archive snapshots. Let the player
+      // pick a version by date instead of silently opening the first one.
+      const address=q.replace(/^https?:\/\//i,'').toLowerCase();
+      const matches=webSources.filter(p=>p.url.toLowerCase()===address);
+      const direct=matches.length===1?matches[0]:undefined;
+      const view=views[at];
+      const area=!matches.length&&'area' in view&&view.area!=='recent'&&view.area!=='compare'?view.area:'search';
+      visit(direct?{page:direct.id,query:q}:{area,query:q});
     };
-    box.onmousedown=e=>{if((e.target as Element).closest('[data-clip]'))e.preventDefault();};
-    box.onclick=async e=>{
+    surface.onmousedown=e=>{if((e.target as Element).closest('[data-clip]'))e.preventDefault();};
+    surface.onclick=async e=>{
       const btn=(e.target as Element).closest('button');
       if(!btn||!box.contains(btn))return;
       const a=btn.dataset;
       if('close' in a||'collected' in a){box.close();return;}
       if(earned)return;
-      if(a.area)visit({area:a.area as Extract<View,{area:string}>['area']});
-      if(a.step){at+=Number(a.step);render();}
+      if('home' in a||a.area){
+        const area=(a.area||'search') as Extract<View,{area:string}>['area'];
+        const query='home' in a?'':($('#press-q') as HTMLInputElement).value.trim();
+        visit({area,query});
+        if(!query&&area!=='compare'&&area!=='recent')$('#press-q').focus();
+      }
+      if(a.more){
+        const view=views[at];
+        if('area' in view){
+          view.limit=Number(a.more);
+          view.scrollTop=box.scrollTop;
+          const firstNew=box.querySelectorAll('.press-item').length;
+          render();
+          box.querySelectorAll<HTMLButtonElement>('.press-item')[firstNew]?.focus({preventScroll:true});
+        }
+        return;
+      }
+      if(a.step){views[at].scrollTop=box.scrollTop;at+=Number(a.step);render();}
       if(a.open)visit({page:a.open});
       if(a.add){
         const pair=b.compare??=[];
@@ -150,14 +192,14 @@ export function createWorkshop(){
         input.value=a.sample;input.focus();
       }
       if('return' in a)render();
-      if('properties' in a){showMetadata(box);$('[data-meta]').scrollIntoView({block:'nearest'});}
+      if('properties' in a){showMetadata(surface);$('[data-meta]').scrollIntoView({block:'nearest'});}
       if(a.examine)inspect(a.examine);
       if(a.clip){
-        const p=pageById(a.clip);
+        const p=webById.get(a.clip)!;
         const selection=window.getSelection();
-        const quote=selection&&$('.press-body').contains(selection.anchorNode)&&$('.press-body').contains(selection.focusNode)
-          ?selection.toString().trim():'';
-        const record=[b.notes,(quote||p.title)+' · '+p.url].filter(Boolean).join('\n');
+        const quote=siteSelection(surface)?.text??(selection&&surface.querySelector('.press-body')?.contains(selection.anchorNode)&&$('.press-body').contains(selection.focusNode)
+          ?selection.toString().trim():'');
+        const record=[b.notes,(quote||p.title)+' · '+p.url+' · '+p.date].filter(Boolean).join('\n');
         const status=$('.press-saved');
         if(record.length>1200)status.textContent='У записнику бракує місця. Скороти попередні записи.';
         else{b.notes=record;save();status.textContent=quote?'Цитату й адресу збережено.':'Назву й адресу збережено.';}
@@ -170,8 +212,9 @@ export function createWorkshop(){
         finally{btn.disabled=false;}
       }
     };
-    visit(page?{page}:query?{area:'search',query}:{area:'sites'});
+    visit(page?{page}:{area:'search',query:query.trim()});
     box.showModal();
+    if(!page&&!query.trim())$('#press-q').focus();
   }
-  return {open,close};
+  return {open,close,context:()=>current?.open?context?.():undefined};
 }
